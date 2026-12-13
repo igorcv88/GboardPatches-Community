@@ -24,7 +24,9 @@ class GboardClipboardTargetSourceContractTest {
             stock.mutate("\"fih\"", "\"euk\""),
             stock.mutate("\"fij\"", "\"eum\""),
             stock.mutate("receiver.getClass(), \"w\"", "receiver.getClass(), \"y\""),
-            stock.mutate("expectedRecent != currentRecent", "expectedRecent > currentRecent"),
+            stock.mutate("current.get(1).equals(expected.get(1))", "true"),
+            stock.mutate("current.get(2).equals(expected.get(2))", "true"),
+            stock.mutate("support.clipTimestamp(handles, items.get(i + 1)) >= cutoff", "false"),
             stock.mutate("name = \"call\"", "name = \"run\""),
             stock.mutate("name = \"g\"", "name = \"call\""),
             stock.mutate("Object dataHandler = receiver;", "Object dataHandler = null;"),
@@ -83,9 +85,11 @@ class GboardClipboardTargetSourceContractTest {
             "cardPreviewFeature.beforeItemBind(receiver, position)",
             "cardPreviewFeature.afterItemBind()",
             "sensitiveContentFeature.apply(",
-            "expectedRecent != currentRecent",
-            "expectedPinned != currentPinned",
-            "expectedSize != currentSize",
+            "currentRecent.size() < expectedRecent.size()",
+            "currentRecent.equals(expectedRecent.subList(0, currentRecent.size()))",
+            "current.get(1).equals(expected.get(1))",
+            "current.get(2).equals(expected.get(2))",
+            "support.clipTimestamp(handles, items.get(i + 1)) >= cutoff",
             "clearCountdownBinding(textView, Long.valueOf(clipId))")
 
         val forbidden = listOf(
