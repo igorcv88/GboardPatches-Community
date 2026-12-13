@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import dev.jason.gboardpatches.extension.rambler.GboardRambler1803OfficialSelectionRuntime;
 import dev.jason.gboardpatches.extension.rambler.GboardRambler1803StockPolicy;
 
 public final class GboardAdvancedVoice1803Runtime {
@@ -49,8 +50,10 @@ public final class GboardAdvancedVoice1803Runtime {
         }
         try {
             String flagName = readFlagName(receiver);
+            boolean ramblerSelected = GboardAdvancedVoice1803StockPolicy.isTargetFlagName(flagName)
+                    && GboardRambler1803OfficialSelectionRuntime.isRamblerSelectedForProcess();
             Object result = GboardAdvancedVoice1803StockPolicy.maybeForceStockFlag(
-                    flagName, stockResult);
+                    flagName, stockResult, ramblerSelected);
             result = GboardRambler1803StockPolicy.maybeForceStockRouteValue(flagName, result);
             if (Boolean.FALSE.equals(stockResult) && Boolean.TRUE.equals(result)) {
                 logInfo("forced " + flagName + " via nxw#g()");

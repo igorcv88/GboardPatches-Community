@@ -34,3 +34,18 @@ jobs:
           bash gradlew --build-cache -Pversion=0.0.0-review.${{ github.run_number }} \
             :extensions:extension:testDebugUnitTest :extensions:calculator:testDebugUnitTest \
             :patches:check :patches:buildAndroid :patches:verifyReleaseBundleImport
+      - name: Upload verified MPP for 24 hours
+        id: review
+        uses: actions/upload-artifact@v7
+        with:
+          path: patches/build/libs/patches-0.0.0-review.${{ github.run_number }}.mpp
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+      - name: Link device test download
+        env:
+          DOWNLOAD_URL: ${{ steps.review.outputs.artifact-url }}
+        run: |
+          echo "### [Download patches-0.0.0-review.$GITHUB_RUN_NUMBER.mpp]($DOWNLOAD_URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Import directly into Morphe. Expires after 24 hours." >> "$GITHUB_STEP_SUMMARY"

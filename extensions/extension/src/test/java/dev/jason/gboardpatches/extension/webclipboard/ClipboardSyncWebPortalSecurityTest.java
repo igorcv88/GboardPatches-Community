@@ -93,6 +93,29 @@ public final class ClipboardSyncWebPortalSecurityTest {
         }
     }
 
+    @Test
+    public void statusAndStateShareAnAttemptBudget() throws Exception {
+        ClipboardSyncWebPortal portal = new ClipboardSyncWebPortal(
+                0, 0, text -> { }, ClipboardSyncWebPortal.WebAssets.empty(),
+                new ClipboardSyncWebPortal.SecurityConfig(true, "0000", LOOPBACK_TOKEN));
+        portal.start();
+        try {
+            int port = portal.getPort();
+            Assert.assertEquals(200, get(port, "/state?code=0000").statusCode);
+            Assert.assertEquals(401, get(port, "/state?code=abcd").statusCode);
+            for (int i = 1; i < WebClipboardPairingGuard.MAX_FAILED_ATTEMPTS; i++) {
+                Assert.assertEquals(200, get(port, "/status?code=100" + i).statusCode);
+            }
+            Assert.assertEquals(401, get(port, "/state?code=0000").statusCode);
+        } finally {
+            portal.stop();
+        }
+    }
+
+    private static HttpResponse get(int port, String path) throws Exception {
+        return request(port, "GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+    }
+
     private static String phoneClipboardRequest(String text, String token, String rawBody) {
         String body = rawBody == null || rawBody.isEmpty()
                 ? "text=" + text

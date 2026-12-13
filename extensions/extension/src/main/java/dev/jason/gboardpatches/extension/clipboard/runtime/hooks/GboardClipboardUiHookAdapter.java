@@ -531,15 +531,18 @@ final class GboardClipboardUiHookAdapter {
             return;
         }
 
-        boolean shouldRestore = shouldRestoreAfterStockTrim(
-                assembly.visibleRecentCount,
-                currentRecentCount,
-                assembly.visiblePinnedCount,
-                currentPinnedVisibleCount,
-                assembly.result.size(),
-                items.size());
-        if (!shouldRestore) {
-            return;
+        // Keep Community TTL eviction, but never replace a pin/unpin or a newer edit
+        // with a stale database snapshot. Only reconcile a recent-section suffix.
+        List<List<Long>> current = sectionIds(handles, items);
+        List<List<Long>> stored = sectionIds(handles, assembly.result);
+        if (!shouldRestoreAfterStockTrim(current, stored)) {
+            if (!shouldRestoreAfterStockTrim(stored, current)) return;
+            long ttl = support.runtimeSettings().clipboardTtlMs;
+            if (ttl <= 0) return;
+            long cutoff = System.currentTimeMillis() - ttl;
+            for (int i = stored.get(0).size(); i < current.get(0).size(); i++) {
+                if (support.clipTimestamp(handles, items.get(i + 1)) >= cutoff) return;
+            }
         }
 
         items.clear();
@@ -555,13 +558,47 @@ final class GboardClipboardUiHookAdapter {
                 + ", itemCount=" + items.size());
     }
 
-    static boolean shouldRestoreAfterStockTrim(
-            int expectedRecent, int currentRecent,
-            int expectedPinned, int currentPinned,
-            int expectedSize, int currentSize) {
-        return expectedRecent != currentRecent
-                || expectedPinned != currentPinned
-                || expectedSize != currentSize;
+    static boolean shouldRestoreAfterStockTrim(List<List<Long>> current,
+            List<List<Long>> expected) {
+        if (current == null || expected == null || current.size() != 3 || expected.size() != 3
+                || current.contains(null) || expected.contains(null)) {
+            return false;
+        }
+        List<Long> currentRecent = current.get(0);
+        List<Long> expectedRecent = expected.get(0);
+        return currentRecent.size() < expectedRecent.size()
+                && currentRecent.equals(expectedRecent.subList(0, currentRecent.size()))
+                && current.get(1).equals(expected.get(1))
+                && current.get(2).equals(expected.get(2));
+    }
+
+    // Returns the clip ids of the recent, pinned and special sections, or null when the
+    // list does not have the three headers in order.
+    private List<List<Long>> sectionIds(
+            GboardClipboardRuntimeSupport.ReflectionHandles handles, List<Object> items)
+            throws Throwable {
+        int recentHeader = items.indexOf(handles.recentHeader);
+        int pinnedHeader = items.indexOf(handles.pinnedHeader);
+        int specialHeader = items.indexOf(handles.specialHeader);
+        if (recentHeader != 0 || pinnedHeader <= recentHeader || specialHeader <= pinnedHeader) {
+            return null;
+        }
+        List<List<Long>> sections = new ArrayList<List<Long>>(3);
+        sections.add(clipIds(handles, items.subList(recentHeader + 1, pinnedHeader)));
+        sections.add(clipIds(handles, items.subList(pinnedHeader + 1, specialHeader)));
+        sections.add(clipIds(handles, items.subList(specialHeader + 1, items.size())));
+        return sections;
+    }
+
+    private List<Long> clipIds(
+            GboardClipboardRuntimeSupport.ReflectionHandles handles, List<Object> clips)
+            throws Throwable {
+        List<Long> ids = new ArrayList<Long>(clips.size());
+        for (Object clip : clips) {
+            if (clip == null) return null;
+            ids.add(Long.valueOf(support.clipId(handles, clip)));
+        }
+        return ids;
     }
 
     private int distinctTimestampCountForAdapter(

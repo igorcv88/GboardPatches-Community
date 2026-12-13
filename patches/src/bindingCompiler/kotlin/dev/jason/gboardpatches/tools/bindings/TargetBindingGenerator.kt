@@ -8,10 +8,16 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 
 object TargetBindingGenerator {
+    fun requestedVersion(value: String?): String {
+        if (value == null) return "18.0.3"
+        require(value.isNotBlank() && value != "-") { "Expected an explicit Gboard target version" }
+        return value
+    }
+
     @JvmStatic
     fun main(args: Array<String>) {
-        require(args.size == 5) {
-            "Expected bindings, catalog, optional PortBundle, bindings output, and admission output"
+        require(args.size in 5..6) {
+            "Expected bindings, catalog, optional PortBundle, bindings output, admission output, and optional target version"
         }
         val profile = Path.of(args[0])
         val productCatalog = Path.of(args[1])
@@ -22,6 +28,7 @@ object TargetBindingGenerator {
             catalogText = Files.readString(productCatalog, StandardCharsets.UTF_8),
             portBundleText = portBundle?.let { Files.readString(it, StandardCharsets.UTF_8) },
             reviewedBindingsText = Files.readString(profile, StandardCharsets.UTF_8),
+            requestedTargetVersion = requestedVersion(args.getOrNull(5)),
         )
         Files.createDirectories(bindingsOutput.parent)
         Files.createDirectories(admissionOutput.parent)

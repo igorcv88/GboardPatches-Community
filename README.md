@@ -159,6 +159,8 @@ On Windows, use `gradlew.bat` instead of `./gradlew`.
 
 Pull requests are checked by the [patch bundle validation workflow](.github/workflows/validate-patch-bundle.yml), which runs relevant tests, builds the `.mpp`, and checks that the final bundle can be imported. Stable publication is handled by the [release workflow](.github/workflows/release.yml).
 
+For device tests, download the single `.mpp` from the successful Actions run and import it directly into Morphe. It expires after 24 hours. Re-run validation to generate a fresh download.
+
 ## Documentation & support
 
 - [Release management and Morphe source setup](docs/COMMUNITY_RELEASE.md)

@@ -98,20 +98,90 @@ public final class GboardClipboardRuntimeBehaviorTest {
     }
 
     @Test
-    public void reconcilesEverySmallerAndGreaterDimensionButNotEqual() throws Exception {
+    public void restoresOnlyRecentClipsDroppedFromTheEndByStockTrim() throws Exception {
         Method method = GboardClipboardUiHookAdapter.class.getDeclaredMethod(
-                "shouldRestoreAfterStockTrim",
-                int.class, int.class, int.class, int.class, int.class, int.class);
+                "shouldRestoreAfterStockTrim", List.class, List.class);
         method.setAccessible(true);
 
-        assertRestore(method, true, 1, 4, 2, 2, 9, 9);
-        assertRestore(method, true, 5, 5, 0, 2, 9, 9);
-        assertRestore(method, true, 5, 5, 2, 2, 1, 4);
-        assertRestore(method, true, 1, 4, 0, 2, 1, 4);
-        assertRestore(method, true, 6, 5, 2, 2, 9, 9);
-        assertRestore(method, true, 5, 5, 3, 2, 9, 9);
-        assertRestore(method, true, 5, 5, 2, 2, 10, 9);
-        assertRestore(method, false, 5, 5, 2, 2, 9, 9);
+        assertRestore(method, true,
+                sections(ids(1, 2), ids(10), ids(20)),
+                sections(ids(1, 2, 3, 4), ids(10), ids(20)));
+        // Pinned in the adapter, still recent in the stored list.
+        assertRestore(method, false,
+                sections(ids(), ids(1, 10), ids(20)),
+                sections(ids(1), ids(10), ids(20)));
+        // Unpinned in the adapter, still pinned in the stored list.
+        assertRestore(method, false,
+                sections(ids(10, 1), ids(), ids(20)),
+                sections(ids(1), ids(10), ids(20)));
+        // Deleted in the adapter, still in the stored list.
+        assertRestore(method, false,
+                sections(ids(1, 3), ids(10), ids(20)),
+                sections(ids(1, 2, 3, 4), ids(10), ids(20)));
+        assertRestore(method, false,
+                sections(ids(1, 2), ids(10), ids(20)),
+                sections(ids(1, 2), ids(10), ids(20)));
+        assertRestore(method, false, null, sections(ids(1, 2), ids(10), ids(20)));
+        // Malformed section lists never replace the adapter.
+        List<List<Long>> stored = sections(ids(1, 2, 3), ids(10), ids(20));
+        assertRestore(method, false, Arrays.asList(ids(1), ids(10)), stored);
+        assertRestore(method, false, sections(ids(1), null, ids(20)), stored);
+        assertRestore(method, false, sections(ids(1), ids(10), ids(20)),
+                Arrays.asList(ids(1, 2), ids(10)));
+    }
+
+    @Test
+    public void adapterKeepsAPinnedClipThatIsNotStoredYet() throws Throwable {
+        setRuntimePreferences(-1L, -1, 5, false, false, false, "newest_first", 2);
+        long now = System.currentTimeMillis();
+        Object clip = newClip(1L, now - 1_000L, 0, false, false);
+        Object older = newClip(2L, now - 2_000L, 0, false, false);
+        setQueryItems(Arrays.asList(clip, older));
+        List<Object> items = new ArrayList<Object>(Arrays.asList(
+                header("a"), older, header("b"), clip, header("c")));
+        Object adapter = newAdapter(items, 1, 0);
+
+        newUiAdapter().afterAdapterTrim(adapter);
+
+        Assert.assertEquals(Arrays.asList(header("a"), older, header("b"), clip, header("c")),
+                getField(adapter, "n"));
+        Assert.assertEquals(1, getInt(adapter, "o"));
+    }
+
+    @Test
+    public void loaderKeepsPinnedPrimaryClipOutOfRecent() throws Throwable {
+        setRuntimePreferences(60_000L, 100, 5, true, false, false,
+                "newest_first", 2);
+        long now = System.currentTimeMillis();
+        Object older = newClip(1L, now - 10_000L, 0, false, false);
+        Object pinnedPrimary = newClip(2L, now - 5_000L, 1, true, false);
+        setQueryItems(Arrays.asList(older, pinnedPrimary));
+        setStaticLong("cdl", "lastVisibleTimestamp", 0L);
+        setStaticLong("fjv", "primaryTimestamp", now - 5_000L);
+
+        List<?> result = (List<?>) newLoaderAdapter().maybeBuildLoaderResult(newLoaderReceiver());
+
+        Assert.assertEquals(5, result.size());
+        Assert.assertEquals(1, occurrences(result, pinnedPrimary));
+        Assert.assertTrue(result.indexOf(pinnedPrimary) > result.indexOf(older));
+        assertHeaderCounts(result);
+    }
+
+    @Test
+    public void loaderStillAddsExpiredUnpinnedPrimaryClipToRecent() throws Throwable {
+        setRuntimePreferences(60_000L, 100, 5, true, false, false,
+                "newest_first", 2);
+        long now = System.currentTimeMillis();
+        Object recent = newClip(1L, now - 10_000L, 0, false, false);
+        Object expiredPrimary = newClip(2L, now - 120_000L, 0, false, false);
+        setQueryItems(Arrays.asList(recent, expiredPrimary));
+        setStaticLong("cdl", "lastVisibleTimestamp", 0L);
+        setStaticLong("fjv", "primaryTimestamp", now - 120_000L);
+
+        List<?> result = (List<?>) newLoaderAdapter().maybeBuildLoaderResult(newLoaderReceiver());
+
+        Assert.assertEquals(Arrays.asList(recent, expiredPrimary), result.subList(1, 3));
+        assertHeaderCounts(result);
     }
 
     @Test
@@ -758,12 +828,20 @@ public final class GboardClipboardRuntimeBehaviorTest {
         return ((Integer) getField(owner, name)).intValue();
     }
 
-    private void assertRestore(Method method, boolean expected, int expectedRecent,
-            int currentRecent, int expectedPinned, int currentPinned, int expectedSize,
-            int currentSize) throws Exception {
-        Assert.assertEquals(Boolean.valueOf(expected), method.invoke(null,
-                expectedRecent, currentRecent, expectedPinned, currentPinned,
-                expectedSize, currentSize));
+    private void assertRestore(Method method, boolean expected, List<List<Long>> current,
+            List<List<Long>> stored) throws Exception {
+        Assert.assertEquals(Boolean.valueOf(expected), method.invoke(null, current, stored));
+    }
+
+    private static List<List<Long>> sections(List<Long> recent, List<Long> pinned,
+            List<Long> special) {
+        return Arrays.asList(recent, pinned, special);
+    }
+
+    private static List<Long> ids(long... values) {
+        List<Long> boxed = new ArrayList<Long>(values.length);
+        for (long value : values) boxed.add(Long.valueOf(value));
+        return boxed;
     }
 
     private int count(String value, String token) {

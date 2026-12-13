@@ -83,7 +83,7 @@ public final class GboardFeatureGroup implements GboardPatchesSettingsContract.F
                         child.getEntryTitle(),
                         child.getEntrySummary(),
                         true,
-                        () -> GboardPatchesSettingsContract.openFeature(host, child)));
+                        () -> child.openRootEntry(host)));
             }
             return new GboardPatchesSettingsContract.Screen(
                     entryTitle,

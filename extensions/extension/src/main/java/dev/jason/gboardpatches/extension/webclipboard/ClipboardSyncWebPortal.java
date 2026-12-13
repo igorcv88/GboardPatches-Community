@@ -12,6 +12,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStreamWriter;
+import java.io.UnsupportedEncodingException;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -43,6 +44,7 @@ public final class ClipboardSyncWebPortal {
     private final ClipboardBridge bridge;
     private final WebAssets webAssets;
     private final SecurityConfig securityConfig;
+    private final WebClipboardPairingGuard pairingGuard = new WebClipboardPairingGuard();
     private final String portalInstanceId =
             "portal-" + System.currentTimeMillis()
                     + "-" + NEXT_PORTAL_INSTANCE_SEQUENCE.getAndIncrement();
@@ -557,7 +559,7 @@ public final class ClipboardSyncWebPortal {
                         buildStatusJson(request, socket));
                 return;
             }
-            if (requiresPairing(request, socket) && !isAuthorized(request)) {
+            if (requiresPairing(request, socket) && !isAuthorized(request, socket)) {
                 writeResponse(socket, 401, "Unauthorized", "application/json; charset=utf-8",
                         "{\"ok\":false,\"error\":\"pairing_required\"}");
                 return;
@@ -658,8 +660,8 @@ public final class ClipboardSyncWebPortal {
             if (separator <= 0) {
                 continue;
             }
-            String key = URLDecoder.decode(pair.substring(0, separator), StandardCharsets.UTF_8);
-            String value = URLDecoder.decode(pair.substring(separator + 1), StandardCharsets.UTF_8);
+            String key = decodeUtf8(pair.substring(0, separator));
+            String value = decodeUtf8(pair.substring(separator + 1));
             if (!key.isBlank()) {
                 result.put(key, value);
             }
@@ -686,7 +688,7 @@ public final class ClipboardSyncWebPortal {
                 || "/phone-clipboard".equals(request.path);
     }
 
-    private boolean isAuthorized(Request request) {
+    private boolean isAuthorized(Request request, Socket socket) {
         if (!securityConfig.pairingRequired) {
             return true;
         }
@@ -706,8 +708,8 @@ public final class ClipboardSyncWebPortal {
         if (suppliedCode.isBlank()) {
             return false;
         }
-        return securityConfig.pairingCode.equals(
-                WebClipboardPreferences.sanitizePairingCode(suppliedCode));
+        return pairingGuard.authorize(socket.getInetAddress(), securityConfig.pairingCode,
+                suppliedCode).isAuthorized();
     }
 
     private boolean isLoopbackIngressAuthorized(Request request) {
@@ -820,7 +822,7 @@ public final class ClipboardSyncWebPortal {
 
     private String buildStatusJson(Request request, Socket socket) {
         JSONObject payload = new JSONObject();
-        boolean authorized = isAuthorized(request);
+        boolean authorized = isAuthorized(request, socket);
         synchronized (clientsLock) {
             try {
                 payload.put("ok", true);
@@ -940,9 +942,17 @@ public final class ClipboardSyncWebPortal {
             if (!fieldName.equals(key)) {
                 continue;
             }
-            return URLDecoder.decode(pair.substring(separator + 1), StandardCharsets.UTF_8);
+            return decodeUtf8(pair.substring(separator + 1));
         }
         return "";
+    }
+
+    private static String decodeUtf8(String value) {
+        try {
+            return URLDecoder.decode(value, "UTF-8");
+        } catch (UnsupportedEncodingException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     private String sanitizeClientId(String value) {

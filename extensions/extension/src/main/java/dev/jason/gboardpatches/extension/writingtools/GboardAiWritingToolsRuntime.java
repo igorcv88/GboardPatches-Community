@@ -26,6 +26,8 @@ public final class GboardAiWritingToolsRuntime {
             "llm_pc_supported_language_tags";
     static final String FLAG_WRITING_HELPER_MODEL_VERSION =
             "writing_helper_model_version";
+    static final String FLAG_WRITING_HELPER_VOICE_MODEL_VERSION =
+            "writing_helper_voice_input_model_version";
     static final String FLAG_WRITING_HELPER_TEXT_STYLIZATION_MODEL_VERSION =
             "writing_helper_text_stylization_model_version";
     static final String FLAG_ENABLE_WRITING_TOOLS_FOR_MINORS =
@@ -46,7 +48,7 @@ public final class GboardAiWritingToolsRuntime {
     static final String PROOFREAD_MODEL_CONFIG =
             "202408051448_prod_sd_config";
     static final String TEXT_STYLIZATION_MODEL_CONFIG =
-            "202504090000_writing_tools_config";
+            "composer_stylization_base";
 
     private static final String TAG = "GboardPatches";
     private static final String LOG_PREFIX = "[gboard-writing-tools-18.0.3] ";
@@ -127,7 +129,8 @@ public final class GboardAiWritingToolsRuntime {
                 && GboardAiWritingToolsSettings.BACKEND_GBOARD_SERVER.equals(
                         settings.backendType)
                 && originalResult instanceof String) {
-            if (FLAG_WRITING_HELPER_MODEL_VERSION.equals(flagName)) {
+            if (FLAG_WRITING_HELPER_MODEL_VERSION.equals(flagName)
+                    || FLAG_WRITING_HELPER_VOICE_MODEL_VERSION.equals(flagName)) {
                 return PROOFREAD_MODEL_CONFIG;
             }
             if (FLAG_WRITING_HELPER_TEXT_STYLIZATION_MODEL_VERSION.equals(flagName)) {
