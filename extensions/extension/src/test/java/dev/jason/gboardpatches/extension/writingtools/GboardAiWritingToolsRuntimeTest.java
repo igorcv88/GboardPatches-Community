@@ -125,8 +125,13 @@ public final class GboardAiWritingToolsRuntimeTest {
                         settings,
                         official(true, true),
                         "dev.jason.com.google.android.inputmethod.latin"));
-        String stylization = "composer_stylization_base";
-        Assert.assertEquals("202504090000_writing_tools_config",
+        Assert.assertEquals("202408051448_prod_sd_config",
+                GboardAiWritingToolsRuntime.computeOverrideValue(
+                        GboardAiWritingToolsRuntime.FLAG_WRITING_HELPER_VOICE_MODEL_VERSION,
+                        proofread, settings, official(true, true),
+                        "dev.jason.com.google.android.inputmethod.latin"));
+        String stylization = "202504090000_writing_tools_config";
+        Assert.assertEquals("composer_stylization_base",
                 GboardAiWritingToolsRuntime.computeOverrideValue(
                         GboardAiWritingToolsRuntime
                                 .FLAG_WRITING_HELPER_TEXT_STYLIZATION_MODEL_VERSION,
