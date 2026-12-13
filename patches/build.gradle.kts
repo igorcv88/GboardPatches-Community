@@ -188,7 +188,7 @@ val generateGboardVersionBindings = tasks.register<GenerateTargetBindingsTask>(
     dependsOn(bindingCompilerSourceSet.classesTaskName)
     profileFile.set(versionBindingsProfile)
     requestedTargetVersion.set(providers.gradleProperty("gboardTargetVersion")
-        .orElse(if (portBundleOverride.isPresent) "-" else "18.0.3"))
+        .orElse("18.0.3"))
     productCatalogFile.set(gboardProductCatalog)
     if (portBundleOverride.isPresent) {
         portBundleFile.set(layout.file(portBundleOverride.map { path -> file(path) }))
