@@ -44,6 +44,7 @@ public final class ClipboardSyncWebPortal {
     private final ClipboardBridge bridge;
     private final WebAssets webAssets;
     private final SecurityConfig securityConfig;
+    private final WebClipboardPairingGuard pairingGuard = new WebClipboardPairingGuard();
     private final String portalInstanceId =
             "portal-" + System.currentTimeMillis()
                     + "-" + NEXT_PORTAL_INSTANCE_SEQUENCE.getAndIncrement();
@@ -558,7 +559,7 @@ public final class ClipboardSyncWebPortal {
                         buildStatusJson(request, socket));
                 return;
             }
-            if (requiresPairing(request, socket) && !isAuthorized(request)) {
+            if (requiresPairing(request, socket) && !isAuthorized(request, socket)) {
                 writeResponse(socket, 401, "Unauthorized", "application/json; charset=utf-8",
                         "{\"ok\":false,\"error\":\"pairing_required\"}");
                 return;
@@ -687,7 +688,7 @@ public final class ClipboardSyncWebPortal {
                 || "/phone-clipboard".equals(request.path);
     }
 
-    private boolean isAuthorized(Request request) {
+    private boolean isAuthorized(Request request, Socket socket) {
         if (!securityConfig.pairingRequired) {
             return true;
         }
@@ -707,8 +708,8 @@ public final class ClipboardSyncWebPortal {
         if (suppliedCode.isBlank()) {
             return false;
         }
-        return securityConfig.pairingCode.equals(
-                WebClipboardPreferences.sanitizePairingCode(suppliedCode));
+        return pairingGuard.authorize(socket.getInetAddress(), securityConfig.pairingCode,
+                suppliedCode).isAuthorized();
     }
 
     private boolean isLoopbackIngressAuthorized(Request request) {
@@ -821,7 +822,7 @@ public final class ClipboardSyncWebPortal {
 
     private String buildStatusJson(Request request, Socket socket) {
         JSONObject payload = new JSONObject();
-        boolean authorized = isAuthorized(request);
+        boolean authorized = isAuthorized(request, socket);
         synchronized (clientsLock) {
             try {
                 payload.put("ok", true);
