@@ -159,6 +159,8 @@ On Windows, use `gradlew.bat` instead of `./gradlew`.
 
 Pull requests are checked by the [patch bundle validation workflow](.github/workflows/validate-patch-bundle.yml), which runs relevant tests, builds the `.mpp`, and checks that the final bundle can be imported. Stable publication is handled by the [release workflow](.github/workflows/release.yml).
 
+For device tests, open the successful Actions run and download the Gboard-Community-review artifact within three days. Extract the ZIP and import the `.mpp` into Morphe. The archive includes SHA256SUMS.txt. Re-run the validation workflow to refresh an expired download.
+
 ## Documentation & support
 
 - [Release management and Morphe source setup](docs/COMMUNITY_RELEASE.md)

@@ -34,3 +34,37 @@ jobs:
           bash gradlew --build-cache -Pversion=0.0.0-review.${{ github.run_number }} \
             :extensions:extension:testDebugUnitTest :extensions:calculator:testDebugUnitTest \
             :patches:check :patches:buildAndroid :patches:verifyReleaseBundleImport
+      - name: Prepare verified MPP for device testing
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          bundle="patches/build/libs/patches-0.0.0-review.$GITHUB_RUN_NUMBER.mpp"
+          test -s "$bundle"
+          mkdir -p review
+          cp "$bundle" review/
+          (cd review && sha256sum *.mpp > SHA256SUMS.txt)
+          echo "REVIEW_ID=${SOURCE_SHA:0:12}-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+      - name: Upload temporary Morphe bundle
+        id: review
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gboard-Community-review-${{ env.REVIEW_ID }}
+          path: |
+            review/*.mpp
+            review/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - name: Link device test download
+        env:
+          DOWNLOAD_URL: ${{ steps.review.outputs.artifact-url }}
+        run: |
+          {
+            echo "### [Download the Morphe review bundle]($DOWNLOAD_URL)"
+            echo "Extract the ZIP and import the .mpp into Morphe. Available for 3 days."
+            echo
+            echo '~~~'
+            cat review/SHA256SUMS.txt
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
