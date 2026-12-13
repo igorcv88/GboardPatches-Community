@@ -100,12 +100,17 @@ public final class EditorActionSession {
         try {
             InputConnection connection = editor.connection();
             if (connection == null) return false;
+            if (EditorProbe.enabled()) EditorProbe.action(action, connection, editor.allowSnapshots());
             if (action == EditorAction.COPY || action == EditorAction.CUT) {
-                CharSequence selected = connection.getSelectedText(0);
-                if (selected == null || selected.length() == 0) return false;
+                CharSequence selected = null;
+                try { selected = connection.getSelectedText(0); }
+                catch (UnsupportedOperationException ignored) { /* Host owns the selection. */ }
+                EditorProbe.event(selected == null ? "selection=unknown" :
+                        selected.length() == 0 ? "selection=empty" : "selection=present");
+                if (selected != null && selected.length() == 0) return false;
             }
             if (!current(editor, connection, expected)) return false;
-            boolean needsSnapshot = transaction != null || action == EditorAction.PASTE
+            boolean needsSnapshot = action == EditorAction.SELECT_ALL || transaction != null || action == EditorAction.PASTE
                     || action == EditorAction.CUT || action == EditorAction.UNDO || action == EditorAction.REDO;
             Snapshot before = needsSnapshot && editor.allowSnapshots() ? snapshot(connection) : null;
             if (!current(editor, connection, expected)) return false;
@@ -118,22 +123,51 @@ public final class EditorActionSession {
             if (historyAction) {
                 // Keyboard-typed history is independent of the host's undo support.
                 Boolean journaled = journalHistory(editor, connection, expected, action == EditorAction.UNDO);
-                if (journaled != null) return journaled;
+                if (journaled != null) {
+                    EditorProbe.event("route=journal applied=" + journaled);
+                    return journaled;
+                }
+                if (!current(editor, connection, expected)) return false;
                 // Once this journal has undone a replacement, only redo that exact transaction.
                 if (transaction != null) {
                     if ((action == EditorAction.UNDO) == transaction.undone) return false;
-                    return reverse(editor, connection, expected, before);
+                    boolean reversed = reverse(editor, connection, expected, before);
+                    EditorProbe.event("route=transaction applied=" + reversed);
+                    return reversed;
                 }
                 // Operations outside the observed local history remain host-owned.
                 boolean accepted = connection.performContextMenuAction(action.contextMenuId);
-                Snapshot after = before == null ? null : snapshot(connection);
-                return current(editor, connection, expected) && (before == null ? accepted
-                        : after != null && !before.same(after));
+                EditorProbe.event("route=native-context accepted=" + accepted);
+                if (before == null || !current(editor, connection, expected)) {
+                    EditorProbe.event("effect=unobservable");
+                    return false;
+                }
+                Snapshot after = snapshot(connection);
+                // Never follow an acknowledged (possibly asynchronous) command, a
+                // local refusal, a selection change or an opaque result with another edit.
+                if (!accepted && !composing && before.same(after)
+                        && current(editor, connection, expected) && editor.allowSnapshots()) {
+                    HostHistoryShortcuts.send(connection, action);
+                    after = current(editor, connection, expected) ? snapshot(connection) : null;
+                }
+                return current(editor, connection, expected) && changed(before, after);
             }
             if (action != EditorAction.COPY) clearHistory();
             boolean accepted = connection.performContextMenuAction(action.contextMenuId);
+            EditorProbe.event("route=native-context accepted=" + accepted);
+            if (action == EditorAction.SELECT_ALL && before != null && current(editor, connection, expected)) {
+                Snapshot after = snapshot(connection);
+                if (after != null && current(editor, connection, expected)) {
+                    EditorProbe.event(before.same(after) ? "selectionEffect=unchanged" : "selectionEffect=changed");
+                    if (!accepted && !composing && before.same(after) && before.text.length() > 0) {
+                        EditorProbe.event("route=selection");
+                        return connection.setSelection(0, before.text.length());
+                    }
+                }
+            }
             if (before != null && (action == EditorAction.PASTE || action == EditorAction.CUT)) {
                 Snapshot after = snapshot(connection);
+                changed(before, after);
                 if (current(editor, connection, expected) && after != null) {
                     transaction = EditorEditTransaction.capture(before.text.toString(),
                             before.start, before.end, after.text.toString(), after.start, after.end);
@@ -326,7 +360,9 @@ public final class EditorActionSession {
             raw.beginBatchEdit();
             batch = true;
             raw.finishComposingText();
-            if (!raw.setSelection(from, to) || !raw.commitText(replacement, 1)
+            if (!current(editor, connection, expected) || !raw.setSelection(from, to)
+                    || !current(editor, connection, expected) || !raw.commitText(replacement, 1)
+                    || !current(editor, connection, expected)
                     || !raw.setSelection(target.start, target.end)) {
                 wrapper.journal.clear();
                 return false;
@@ -353,6 +389,16 @@ public final class EditorActionSession {
                 new ImeEditJournal.State(after.text.toString(), after.start, after.end));
     }
 
+    private static boolean changed(Snapshot before, Snapshot after) {
+        if (after == null) {
+            EditorProbe.event("effect=unobservable");
+            return false;
+        }
+        boolean changed = !before.text.toString().contentEquals(after.text) || !before.spans.equals(after.spans);
+        EditorProbe.event(changed ? "effect=changed" : "effect=unchanged");
+        return changed;
+    }
+
     private boolean current(Editor editor, InputConnection connection, long expected) {
         return generation == expected && active.get() == editor && editor.connection() == connection;
     }
@@ -367,11 +413,8 @@ public final class EditorActionSession {
         request.hintMaxChars = EditorEditTransaction.MAX_CHARACTERS;
         request.flags = InputConnection.GET_TEXT_WITH_STYLES;
         ExtractedText value = connection.getExtractedText(request, 0);
-        if (value == null || value.text == null || value.startOffset != 0
-                || value.partialStartOffset != -1 || value.partialEndOffset != -1
-                || value.text.length() > EditorEditTransaction.MAX_CHARACTERS
-                || value.selectionStart < 0 || value.selectionEnd < 0
-                || value.selectionStart > value.text.length() || value.selectionEnd > value.text.length()) return null;
+        if (EditorProbe.enabled()) EditorProbe.event("snapshot=" + EditorProbe.eligibility(value));
+        if (!EditorProbe.complete(value)) return null;
         CharSequence frozen = value.text instanceof Spanned ? new SpannedString(value.text) : value.text.toString();
         if (frozen.length() > EditorEditTransaction.MAX_CHARACTERS
                 || value.selectionStart > frozen.length() || value.selectionEnd > frozen.length()) return null;

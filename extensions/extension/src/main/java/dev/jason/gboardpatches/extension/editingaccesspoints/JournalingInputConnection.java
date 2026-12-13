@@ -270,12 +270,7 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
             ExtractedTextRequest request = new ExtractedTextRequest();
             request.hintMaxChars = ImeEditJournal.MAX_CHARACTERS;
             ExtractedText value = connection.getExtractedText(request, 0);
-            if (value == null || value.text == null || value.startOffset != 0
-                    || value.partialStartOffset != -1 || value.partialEndOffset != -1
-                    || value.text.length() > ImeEditJournal.MAX_CHARACTERS
-                    || value.selectionStart < 0 || value.selectionEnd < 0
-                    || value.selectionStart > value.text.length()
-                    || value.selectionEnd > value.text.length()) return null;
+            if (!EditorProbe.complete(value)) return null;
             String text = value.text instanceof Spanned ? value.text.toString() : String.valueOf(value.text);
             return new ImeEditJournal.State(text, value.selectionStart, value.selectionEnd);
         } catch (Throwable ignored) {

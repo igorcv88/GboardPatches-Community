@@ -27,6 +27,7 @@ final class HostHistoryShortcuts {
         // which could cause duplicate redo in editors supporting both combinations.
         boolean started = connection.sendKeyEvent(down);
         boolean finished = connection.sendKeyEvent(up);
+        EditorProbe.event("route=host-shortcut down=" + started + " up=" + finished);
         return started && finished;
     }
 

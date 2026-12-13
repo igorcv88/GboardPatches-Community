@@ -16,6 +16,7 @@ public class JournalingInputConnectionTest {
     static final class FakeEditor {
         final StringBuilder text = new StringBuilder();
         String clipboard = "pasted 😃\n";
+        boolean lengthEnd;
         int start, end, composeStart = -1, composeEnd = -1, hostUndo, mutations;
         final InputConnection connection = (InputConnection) Proxy.newProxyInstance(
                 FakeEditor.class.getClassLoader(), new Class<?>[] {InputConnection.class},
@@ -34,7 +35,8 @@ public class JournalingInputConnectionTest {
                         case "getExtractedText": {
                             ExtractedText extracted = new ExtractedText();
                             extracted.text = text.toString(); extracted.startOffset = 0;
-                            extracted.partialStartOffset = extracted.partialEndOffset = -1;
+                            extracted.partialStartOffset = -1;
+                            extracted.partialEndOffset = lengthEnd ? text.length() : -1;
                             extracted.selectionStart = start; extracted.selectionEnd = end;
                             return extracted;
                         }
@@ -80,6 +82,20 @@ public class JournalingInputConnectionTest {
         JournalingInputConnection.setReader(null);
         JournalingInputConnection.setPolicy(null);
         JournalingInputConnection.resetAll();
+    }
+
+    @Test public void fullTextWithEndLengthSupportsTypingUndoAndRedo() {
+        EditorActionSession session = new EditorActionSession();
+        FakeEditor host = setUp(session);
+        host.lengthEnd = true;
+        JournalingInputConnection.setReader(null);
+        InputConnection keyboard = JournalingInputConnection.wrap(host.connection);
+        keyboard.commitText("hello", 1);
+        assertTrue(session.execute(EditorAction.UNDO));
+        assertEquals("", host.text.toString());
+        assertTrue(session.execute(EditorAction.REDO));
+        assertEquals("hello", host.text.toString());
+        assertEquals(0, host.hostUndo);
     }
 
     @Test public void wrapperIsStableTransparentAndUnwraps() {
