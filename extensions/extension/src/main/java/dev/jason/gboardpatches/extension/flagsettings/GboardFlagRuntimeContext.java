@@ -46,7 +46,7 @@ public final class GboardFlagRuntimeContext {
             if (userManager == null) {
                 userManager = context.getSystemService(UserManager.class);
             }
-            return userManager == null || userManager.isUserUnlocked();
+            return userManager != null && userManager.isUserUnlocked();
         } catch (Throwable ignored) {
             return false;
         }

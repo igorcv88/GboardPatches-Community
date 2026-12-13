@@ -28,6 +28,7 @@ import java.lang.ref.WeakReference;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.lsposed.hiddenapibypass.HiddenApiBypass;
 import dev.jason.gboardpatches.extension.performance.ImePerformanceMetrics;
+import dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext;
 
 /** Android public-API runtime for a bounded IME background blur. */
 public final class GboardFrostedGlassRuntime {
@@ -50,6 +51,7 @@ public final class GboardFrostedGlassRuntime {
             return;
         }
         activeService = new WeakReference<>(service);
+        if (!GboardFlagRuntimeContext.isUserUnlocked(service)) return;
         ImePerformanceMetrics.refresh(service);
         Window window = windowOf(service);
         if (window == null) {
@@ -71,6 +73,7 @@ public final class GboardFrostedGlassRuntime {
         }
         InputMethodService service = activeService.get();
         Context context = service != null ? service : contextOf(window);
+        if (!GboardFlagRuntimeContext.isUserUnlocked(context)) return;
         if (!GboardFrostedGlassSettingsRuntime.isEnabled()
                 || fullscreen || candidatesOnly || context == null
                 || !canUseBackgroundBlur(context)) {
@@ -86,6 +89,7 @@ public final class GboardFrostedGlassRuntime {
             return;
         }
         activeService = new WeakReference<>(service);
+        if (!GboardFlagRuntimeContext.isUserUnlocked(service)) return;
         ImePerformanceMetrics.refresh(service);
         Window window = windowOf(service);
         if (window == null) {
@@ -175,6 +179,7 @@ public final class GboardFrostedGlassRuntime {
     }
 
     private static void scheduleApplyNow(Window window, Context context) {
+        if (!GboardFlagRuntimeContext.isUserUnlocked(context)) return;
         try {
             State state = stateFor(window);
             WindowManager.LayoutParams attributes = window.getAttributes();
