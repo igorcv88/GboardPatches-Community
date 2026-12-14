@@ -21,6 +21,10 @@ import android.util.Log;
 import android.util.DisplayMetrics;
 
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.DrawableWrapper;
 import java.util.WeakHashMap;
 import java.util.IdentityHashMap;
 import java.lang.reflect.Field;
@@ -214,7 +218,7 @@ public final class GboardFrostedGlassRuntime {
             if (!isBoundedSurface(window)) {
                 if (applyMiuiLocalBlur(window, window.getDecorView(), radiusPx,
                         customOpacity, state)) {
-                    Log.i(TAG, "applied local radius=" + radiusPx);
+                    reconcileNavigation(window);
                     return;
                 }
                 clearBlurEffects(window, state);
@@ -226,6 +230,7 @@ public final class GboardFrostedGlassRuntime {
             }
             View decor = window.getDecorView();
             if (state.localBlurView != null || state.localRenderNode != null) clearBlurEffects(window, state);
+            updateTheme(decor, customOpacity, state);
             boolean backgroundChanged = !state.windowBackgroundChanged
                     || decor.getBackground() != state.blurBackground;
             if (!backgroundChanged && state.windowBlurApplied && state.appliedRadius == radiusPx) {
@@ -242,6 +247,7 @@ public final class GboardFrostedGlassRuntime {
             state.windowBlurApplied = true;
             state.applied = true;
             state.appliedRadius = radiusPx;
+            reconcileNavigation(window);
         } catch (Throwable ignored) {
             disable(window);
         }
@@ -292,7 +298,7 @@ public final class GboardFrostedGlassRuntime {
                     || keyboardRoot.getBackground() != state.installedLayers)) {
                 restoreLocalBackground(state);
             }
-            applyThemeOpacity(decor, customOpacity, state);
+            updateTheme(decor, customOpacity, state);
             if (state.localBlurView == keyboardRoot && state.localBlurDrawable != null) {
                 Method setRadius = state.localBlurDrawable.getClass().getDeclaredMethod(
                         "setBlurRadius", int.class);
@@ -520,7 +526,36 @@ public final class GboardFrostedGlassRuntime {
                 && view.isShown();
     }
 
+    private static void reconcileNavigation(Window window) {
+        if (GboardFrostedGlassSettingsRuntime.isSeamlessNavBarEnabled()) {
+            GboardSeamlessNavBarRuntime.onFrostedSurfaceApplied(window);
+        } else {
+            GboardSeamlessNavBarRuntime.restore(window);
+        }
+    }
+
+    private static void updateTheme(View decor, int opacity, State state) {
+        int keys = GboardFrostedGlassSettingsRuntime.customKeyOpacity();
+        if (keys < 0 && state.customKeyOpacity >= 0) restoreKeyOpacity(state);
+        state.customKeyOpacity = keys;
+        applyThemeOpacity(decor, opacity, state);
+    }
+
     private static void applyThemeOpacityNow(View view, int customOpacity, State state) {
+        if (state.customKeyOpacity >= 0 && view.getTag() instanceof String selector) {
+            int kinds = targetKinds(selector);
+            try {
+                if ((kinds & TARGET_IDLE_FILL) != 0) {
+                    applyIdleFillOpacity(view, view.getBackground(), state);
+                } else if ((kinds & (TARGET_KEY | TARGET_ACTION_KEY)) != 0) {
+                    applyKeyOpacity(view, view.getBackground(), state);
+                    if ((kinds & TARGET_ACTION_KEY) != 0 && view instanceof android.widget.ImageView image)
+                        applyKeyOpacity(view, image.getDrawable(), state);
+                }
+            } catch (RuntimeException unsupportedDrawable) {
+                // A theme may own a non-mutable wrapper. Keep the remaining keys independent.
+            }
+        }
         Object tag = view.getTag();
         if (tag instanceof String tagString && isThemeSurfaceTag(tagString)) {
             Drawable background = view.getBackground();
@@ -560,6 +595,177 @@ public final class GboardFrostedGlassRuntime {
         };
     }
 
+    private static final int TARGET_SURFACE = 1;
+    private static final int TARGET_KEY = 2;
+    private static final int TARGET_ACTION_KEY = 4;
+    private static final int TARGET_IDLE_FILL = 16;
+
+    static int targetKinds(String tag) {
+        if (tag == null) return 0;
+        // Candidate fills belong to the theme, including their transparent released state.
+        // Tracking a pressed fill here can make that released state visible again.
+        if (hasSelectorToken(tag, ".for-candidate-key")) return 0;
+        int kinds = 0;
+        if (tag.equals(".keytop") || tag.startsWith(".keytop.")
+                || tag.equals(".space_bar") || tag.startsWith(".space_bar.")
+                || tag.equals(".background-icon.for-mic")
+                || tag.startsWith(".background-icon.for-mic.")
+                || tag.equals(".access-point-menu-icon")
+                || tag.startsWith(".access-point-menu-icon.")
+                || hasSelectorToken(tag, ".access-point-item-background")
+                || hasSelectorToken(tag, ".bg-chip-item-suggestion")
+                || hasSelectorToken(tag, ".bg-chip-item-suggestion-widget")
+                || hasSelectorToken(tag, ".keyboard-clipboard-item")
+                // One-handed mode's side buttons (full width, switch side, resize) are keycaps too.
+                || hasSelectorToken(tag, ".side-frame-button")
+                // Expression pages: the search pill and the circular back button.
+                || tag.equals(".expression-search-box")
+                || tag.startsWith(".expression-search-box.")
+                || tag.equals(".nav_back_key") || tag.startsWith(".nav_back_key.")) {
+            kinds |= TARGET_KEY;
+        }
+        // Expression footer tabs: the theme draws the selected tab with an accent fill.
+        if (tag.equals(".scrollable-expression-tab")
+                || tag.startsWith(".scrollable-expression-tab.")) {
+            kinds |= TARGET_KEY | TARGET_IDLE_FILL;
+        }
+        if (tag.equals(".background-icon.for-action-key")
+                || tag.startsWith(".background-icon.for-action-key.")) {
+            kinds |= TARGET_ACTION_KEY;
+        }
+        if (isThemeSurfaceTag(tag)) kinds |= TARGET_SURFACE;
+        return kinds;
+    }
+
+    private static boolean hasSelectorToken(String tag, String token) {
+        return tag.endsWith(token) || tag.contains(token + ".");
+    }
+
+    private static void applyKeyOpacity(View view, Drawable source, State state) {
+        Drawable target = opacityTarget(source);
+        if (target == null) return;
+        SurfaceAlpha saved = state.originalKeyAlphas.get(target);
+        int current = target.getAlpha();
+        if (saved == null) {
+            // Transparent placeholders are not visible keycaps; do not create a fill.
+            if (current == 0) return;
+            target.mutate();
+            saved = new SurfaceAlpha(current);
+            state.originalKeyAlphas.put(target, saved);
+        } else if (current == 0 && saved.observed != 0) {
+            // Theme state transition returned to a transparent idle/released fill.
+            state.originalKeyAlphas.remove(target);
+            return;
+        }
+        int alpha = state.customKeyOpacity;
+        if (saved.requested != alpha || saved.observed != current) {
+            if (current != alpha) setSurfaceAlpha(target, alpha);
+            saved.requested = alpha;
+            saved.observed = target.getAlpha();
+            if (saved.observed != current) view.invalidate();
+        }
+    }
+
+    /**
+     * Fades every state fill except the selected one. Child alphas are set directly: the
+     * container's own alpha is never set, so a state change does not copy it onto the
+     * selected fill. Without a state list, the whole fill follows the key opacity.
+     */
+    private static void applyIdleFillOpacity(View view, Drawable source, State state) {
+        Drawable target = opacityTarget(source);
+        List<Drawable> fills = idleFills(target);
+        if (fills.isEmpty()) {
+            if (!(target instanceof android.graphics.drawable.StateListDrawable)) {
+                applyKeyOpacity(view, source, state);
+            }
+            return;
+        }
+        for (int i = 0; i < fills.size(); i++) applyKeyOpacity(view, fills.get(i), state);
+    }
+
+    /** State fills of a state list that are not drawn for the selected state. */
+    private static List<Drawable> idleFills(Drawable drawable) {
+        List<Drawable> fills = new ArrayList<>();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                || !(drawable instanceof android.graphics.drawable.StateListDrawable states)) {
+            return fills;
+        }
+        int count = states.getStateCount();
+        List<Drawable> selected = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            if (hasState(states.getStateSet(i), android.R.attr.state_selected)) {
+                selected.add(states.getStateDrawable(i));
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            if (hasState(states.getStateSet(i), android.R.attr.state_selected)) continue;
+            Drawable fill = states.getStateDrawable(i);
+            // A fill shared with the selected state keeps the theme color too.
+            if (fill != null && !fills.contains(fill) && !selected.contains(fill)) fills.add(fill);
+        }
+        return fills;
+    }
+
+    private static boolean hasState(int[] stateSet, int state) {
+        if (stateSet == null) return false;
+        for (int value : stateSet) if (value == state) return true;
+        return false;
+    }
+
+    private static void restoreKeyOpacity(State state) {
+        restoreAlphas(state.originalKeyAlphas);
+    }
+
+    private static void restoreAlphas(Map<Drawable, SurfaceAlpha> alphas) {
+        if (alphas.isEmpty()) return;
+        for (Map.Entry<Drawable, SurfaceAlpha> entry : alphas.entrySet()) {
+            try { setSurfaceAlpha(entry.getKey(), entry.getValue().original); }
+            catch (Throwable ignored) { /* A bad theme drawable must not strand the other surfaces. */ }
+        }
+        alphas.clear();
+    }
+
+    private static Drawable opacityTarget(Drawable drawable) {
+        // Some stock wrappers intentionally reject setAlpha; their public child still
+        // supports it. Keep the wrapper installed so its outline/state/shape remain stock.
+        // For RippleDrawable (e.g. header access-point pills), fade only the background
+        // fill layer so the ripple mask and press highlight remain untouched.
+        for (int depth = 0; depth < 16; depth++) {
+            if (drawable instanceof DrawableWrapper wrapper) {
+                drawable = wrapper.getDrawable();
+            } else if (drawable instanceof android.graphics.drawable.RippleDrawable ripple) {
+                Drawable background = ripple.findDrawableByLayerId(android.R.id.background);
+                if (background == null || background == drawable) return null;
+                drawable = background;
+            } else {
+                break;
+            }
+        }
+        return drawable;
+    }
+
+    private static void setSurfaceAlpha(Drawable drawable, int alpha) {
+        if (drawable instanceof ColorDrawable color) {
+            // ColorDrawable.setAlpha multiplies its base color alpha and can read back
+            // 76 for an opaque color requested at 77. Override only the alpha channel;
+            // this also makes restoring a translucent original exact, without RGB drift.
+            color.setColor((color.getColor() & 0x00ffffff) | (alpha << 24));
+        } else {
+            drawable.setAlpha(alpha);
+        }
+    }
+
+    private static final class SurfaceAlpha {
+        final int original;
+        int requested = -1;
+        int observed;
+
+        SurfaceAlpha(int original) {
+            this.original = original;
+            observed = original;
+        }
+    }
+
     static boolean isThemeSurfaceTag(String tag) {
         return tag.equals(".navbar.for-expression-footer")
                 || tag.startsWith(".navbar.for-expression-footer.")
@@ -571,6 +777,7 @@ public final class GboardFrostedGlassRuntime {
     }
 
     private static void restoreLocalBackground(State state) {
+        restoreKeyOpacity(state);
         for (Map.Entry<View, Integer> entry : state.originalSurfaceAlphas.entrySet()) {
             Drawable background = entry.getKey().getBackground();
             if (background != null && background == state.surfaceBackgrounds.get(entry.getKey())) {
@@ -658,6 +865,7 @@ public final class GboardFrostedGlassRuntime {
     }
 
     private static void clearBlurEffectsNow(Window window, State state) {
+        GboardSeamlessNavBarRuntime.restore(window);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && state.windowBlurApplied) {
             try {
                 window.setBackgroundBlurRadius(0);
@@ -696,6 +904,8 @@ public final class GboardFrostedGlassRuntime {
     }
 
     private static final class State {
+        final Map<Drawable, SurfaceAlpha> originalKeyAlphas = new WeakHashMap<>();
+        int customKeyOpacity = -1;
         final Drawable originalBackground;
         final int originalWidth;
         final int originalHeight;

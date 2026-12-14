@@ -3498,4 +3498,48 @@
         <translation locale="en">Add a Select All button in edit mode</translation>
         <translation locale="zh-Hant">編輯時新增全選按鈕</translation>
     </string>
+    <string name="gboard_patches_frosted_glass_faq_flickering_title">
+        <translation locale="en">Why do I see flickering while typing on Pixel phones?</translation>
+        <translation locale="zh-Hant">為什麼 Pixel 手機輸入文字時會閃爍？</translation>
+    </string>
+    <string name="gboard_patches_frosted_glass_faq_not_working_title">
+        <translation locale="en">Why isn\'t Frosted Glass working?</translation>
+        <translation locale="zh-Hant">為什麼磨砂玻璃沒有效果？</translation>
+    </string>
+    <string name="gboard_patches_frosted_glass_faq_section">
+        <translation locale="en">FAQ</translation>
+        <translation locale="zh-Hant">FAQ</translation>
+    </string>
+    <string name="gboard_patches_frosted_glass_key_opacity_summary">
+        <translation locale="en">Set key background transparency from 0 to 100%.</translation>
+        <translation locale="zh-Hant">設定按鍵背景透明度，範圍為 0 到 100%。</translation>
+    </string>
+    <string name="gboard_patches_frosted_glass_key_opacity_title">
+        <translation locale="en">Custom transparency</translation>
+        <translation locale="zh-Hant">自訂透明度</translation>
+    </string>
+    <string name="gboard_patches_frosted_glass_key_transparency_summary">
+        <translation locale="en">Follow the theme or adjust key backgrounds while keeping labels and icons clear.</translation>
+        <translation locale="zh-Hant">選擇跟隨主題，或調整按鍵背景透明度，保留文字與圖示清晰。</translation>
+    </string>
+    <string name="gboard_patches_frosted_glass_key_transparency_title">
+        <translation locale="en">Key transparency</translation>
+        <translation locale="zh-Hant">按鍵透明度</translation>
+    </string>
+    <string name="gboard_patches_frosted_glass_seamless_nav_bar_summary">
+        <translation locale="en">Extend frosted glass into the bottom navigation area and adjust navigation button colors; turn this off if the buttons are hard to see or the bottom area displays incorrectly.</translation>
+        <translation locale="zh-Hant">讓磨砂玻璃延伸到底部導覽區並調整導覽按鈕顏色；若導覽按鈕看不清楚或底部顯示異常，可關閉。</translation>
+    </string>
+    <string name="gboard_patches_frosted_glass_seamless_nav_bar_title">
+        <translation locale="en">Extend to navigation bar</translation>
+        <translation locale="zh-Hant">延伸到導覽列</translation>
+    </string>
+    <string name="gboard_patches_frosted_glass_transparency_help_summary">
+        <translation locale="en">If the theme background is opaque, select Custom under Background transparency below and increase its value to reveal the blur effect. Official themes use opaque backgrounds by default, so their background transparency also needs to be overridden. Changing Key transparency alone does not make the background transparent.</translation>
+        <translation locale="zh-Hant">若主題背景不透明，請將下方「背景透明度」設為「自訂」，並提高透明度，才能顯示磨砂效果。官方主題預設使用不透明背景，也需要覆寫背景透明度。僅調整「按鍵透明度」不會讓背景變透明。</translation>
+    </string>
+    <string name="gboard_patches_frosted_glass_transparency_help_title">
+        <translation locale="en">Background transparency and blur</translation>
+        <translation locale="zh-Hant">背景透明度與磨砂效果</translation>
+    </string>
 </settings-text>

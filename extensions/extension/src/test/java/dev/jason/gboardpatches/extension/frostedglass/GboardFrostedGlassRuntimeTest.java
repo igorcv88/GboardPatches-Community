@@ -21,6 +21,12 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=33,manifest=Config.NONE,shadows={GboardFrostedGlassRuntimeTest.BlurWindow.class,GboardFrostedGlassRuntimeTest.BlurManager.class})
 public class GboardFrostedGlassRuntimeTest {
+    @Test public void opacitySeparatesExpressionFillsFromCandidatesAndTabSelection() {
+        org.junit.Assert.assertEquals(0, GboardFrostedGlassRuntime.targetKinds(".keytop.for-candidate-key"));
+        org.junit.Assert.assertEquals(2, GboardFrostedGlassRuntime.targetKinds(".expression-search-box"));
+        org.junit.Assert.assertEquals(2, GboardFrostedGlassRuntime.targetKinds(".side-frame-button"));
+        org.junit.Assert.assertEquals(18, GboardFrostedGlassRuntime.targetKinds(".scrollable-expression-tab"));
+    }
     @Test public void softwarePreviewSkipsHardwareBlurWithOrWithoutOriginal() {
         android.graphics.Canvas canvas = new android.graphics.Canvas();
         int[] draws = {0};
