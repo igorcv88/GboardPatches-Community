@@ -124,6 +124,15 @@ final class GboardClipboardSyncSettingsSection {
                 enabled,
                 value -> applyEnabledWithPermission(host, value)));
 
+        generalRows.add(new GboardPatchesSettingsContract.ToggleRow(
+                "Sync clipboard images", "Use pairing and HTTPS on a trusted local network.",
+                enabled && pairingRequired, WebClipboardPreferences.imagesEnabled(preferences),
+                value -> {
+                    preferences.edit().putBoolean(WebClipboardPreferences.SYNC_IMAGES, value).apply();
+                    ClipboardSyncService.startOrUpdate(context);
+                    GboardPatchesSettingsContract.refresh(host);
+                }));
+
         List<GboardPatchesSettingsContract.Row> securityRows =
                 new ArrayList<GboardPatchesSettingsContract.Row>();
         securityRows.add(new GboardPatchesSettingsContract.ToggleRow(
