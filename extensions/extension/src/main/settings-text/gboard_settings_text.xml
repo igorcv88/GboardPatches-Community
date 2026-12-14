@@ -3250,4 +3250,28 @@
         <translation locale="en">Rambler Auto Stop</translation>
         <translation locale="zh-Hant">Rambler 自動停止</translation>
     </string>
+    <string name="gboard_patches_long_press_quick_actions_placement_first">
+        <translation locale="en">First</translation>
+        <translation locale="zh-Hant">第一個</translation>
+    </string>
+    <string name="gboard_patches_long_press_quick_actions_placement_last">
+        <translation locale="en">Last</translation>
+        <translation locale="zh-Hant">最後一個</translation>
+    </string>
+    <string name="gboard_patches_long_press_quick_actions_placement_summary">
+        <translation locale="en">Where the shortcut appears in the long-press popup.</translation>
+        <translation locale="zh-Hant">快捷鍵在長按選單中的位置。</translation>
+    </string>
+    <string name="gboard_patches_long_press_quick_actions_placement_title">
+        <translation locale="en">Shortcut position</translation>
+        <translation locale="zh-Hant">快捷鍵位置</translation>
+    </string>
+    <string name="gboard_patches_long_press_quick_actions_select_all_summary">
+        <translation locale="en">When no text is selected, long-press C/X or drag from Globe to C/X to copy or cut all text in the input field.</translation>
+        <translation locale="zh-Hant">未選取文字時，長按 C/X 或從地球鍵拖曳到 C/X，會複製或剪下輸入框內的全部文字。</translation>
+    </string>
+    <string name="gboard_patches_long_press_quick_actions_select_all_title">
+        <translation locale="en">Select all when nothing is selected</translation>
+        <translation locale="zh-Hant">未選取時自動全選</translation>
+    </string>
 </settings-text>

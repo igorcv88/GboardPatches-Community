@@ -248,14 +248,18 @@ private fun MutableMethod.requireSupportedSoftKeyStock() {
     check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported Gboard SoftKey stock contract for ${GboardVersionBindings.targetVersion}"
     }
-    requireExact1803SoftKeyStockShape()
+    requireExactSoftKeyStockShape()
 }
 
-private fun MutableMethod.requireExact1803SoftKeyStockShape() {
+private fun MutableMethod.requireExactSoftKeyStockShape() {
     val instructions = implementation?.instructions
-        ?: error("No instructions in formal 18.0.3 SoftKey bind target")
+        ?: error("No instructions in formal SoftKey bind target")
     check(accessFlags == (AccessFlags.PUBLIC.value or AccessFlags.FINAL.value)) {
-        "18.0.3 SoftKey bind access drift in $definingClass->$name"
+        "SoftKey bind access drift in $definingClass->$name"
+    }
+    check(implementation!!.registerCount == 8 && returnInstructionIndices().size == 1 &&
+        implementation!!.tryBlocks.isNotEmpty()) {
+        "SoftKey bind register/return/exception boundary drift"
     }
     val traceMarkers = instructions.count { instruction ->
         (instruction as? ReferenceInstruction)?.reference?.toString()
@@ -278,7 +282,7 @@ private fun MutableMethod.requireExact1803SoftKeyStockShape() {
         traceMarkers == 1 && bindTokenWrites == 1 && metadataReads >= 1 &&
             returnInstructionIndices().isNotEmpty()
     ) {
-        "18.0.3 SoftKey bind semantic shape drift in $definingClass->$name: " +
+        "SoftKey bind semantic shape drift in $definingClass->$name: " +
             "trace=$traceMarkers tokenWrites=$bindTokenWrites metadataReads=$metadataReads"
     }
 }

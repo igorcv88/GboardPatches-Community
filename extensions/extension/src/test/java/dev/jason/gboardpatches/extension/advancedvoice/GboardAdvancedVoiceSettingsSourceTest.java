@@ -1,6 +1,5 @@
 package dev.jason.gboardpatches.extension.advancedvoice;
 
-import dev.jason.gboardpatches.extension.settings.GboardSettingsTextFiles;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -22,7 +21,7 @@ public final class GboardAdvancedVoiceSettingsSourceTest {
         String availability = read(root,
                 "extensions/extension/src/main/java/dev/jason/gboardpatches/extension/"
                         + "settings/GboardPatchesFeatureAvailability.java");
-        String settingsText = GboardSettingsTextFiles.englishAndTraditionalChinese();
+        String settingsText = read(root, "extensions/extension/src/main/settings-text/gboard_settings_text.xml");
 
         Assert.assertTrue(keyboardGroup.contains(
                 "new GboardAdvancedVoiceSettingsFeature(context)"));

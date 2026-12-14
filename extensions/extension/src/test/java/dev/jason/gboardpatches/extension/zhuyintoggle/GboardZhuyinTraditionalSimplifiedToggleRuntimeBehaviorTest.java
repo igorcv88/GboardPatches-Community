@@ -25,14 +25,14 @@ import org.robolectric.RuntimeEnvironment;
 
 @RunWith(RobolectricTestRunner.class)
 public final class GboardZhuyinTraditionalSimplifiedToggleRuntimeBehaviorTest {
-    private static final int TOGGLE_KEY_ID = 0x7f0b296a;
+    private static final int TOGGLE_KEY_ID = 0x7f0b28ab;
 
     private Context context;
 
     @Before
     public void resetFixtureState() throws Exception {
         context = RuntimeEnvironment.getApplication();
-        invokeStatic("qhy", "reset");
+        invokeStatic("qzm", "reset");
         GboardZhuyinTraditionalSimplifiedToggleRuntime.VISIBLE_TOGGLE_KEYS.clear();
     }
 
@@ -151,8 +151,8 @@ public final class GboardZhuyinTraditionalSimplifiedToggleRuntimeBehaviorTest {
                 .getMethod("setThrowOnWrite", boolean.class)
                 .invoke(preferences, Boolean.TRUE);
         Object dispatcher = newDispatcher(preferences);
-        Object action = enumValue("pmy", "SLIDE_UP");
-        Object metadata = newMetadata(TOGGLE_KEY_ID);
+        Object action = enumValue("qdz", "SLIDE_UP");
+        Object metadata = toggleMetadata("簡");
 
         assertFalse(GboardZhuyinTraditionalSimplifiedToggleRuntime.maybeToggle(
                 dispatcher, action, metadata));
@@ -183,7 +183,7 @@ public final class GboardZhuyinTraditionalSimplifiedToggleRuntimeBehaviorTest {
 
         Object dispatcher = newDispatcher(preferences());
         assertTrue(GboardZhuyinTraditionalSimplifiedToggleRuntime.maybeToggle(
-                dispatcher, enumValue("pmy", "SLIDE_UP"), newMetadata(TOGGLE_KEY_ID)));
+                dispatcher, enumValue("qdz", "SLIDE_UP"), toggleMetadata("簡")));
 
         assertEquals(2, GboardZhuyinToggleTargetFixture.bindCount(successfulView));
         assertEquals(101L, GboardZhuyinToggleTargetFixture.bindToken(successfulView));
@@ -211,21 +211,21 @@ public final class GboardZhuyinTraditionalSimplifiedToggleRuntimeBehaviorTest {
     }
 
     private Object newDispatcher(Object preferences) throws Exception {
-        return targetClass("pvf")
-                .getConstructor(Context.class, targetClass("qhy"))
+        return targetClass("qmd")
+                .getConstructor(Context.class, targetClass("qzm"))
                 .newInstance(context, preferences);
     }
 
     private Object preferences() throws Exception {
-        return targetClass("qhy").getMethod("instance").invoke(null);
+        return targetClass("qzm").getMethod("instance").invoke(null);
     }
 
     private void assertToggleAction(Object metadata, String label) throws Exception {
         Object action = action(metadata, "SLIDE_UP");
         assertEquals("SLIDE_UP", ((Enum<?>) field(action, "c").get(action)).name());
-        Object entries = field(action, "d").get(action);
-        assertEquals(1, Array.getLength(entries));
-        Object entry = Array.get(entries, 0);
+        java.util.List<?> entries = (java.util.List<?>) field(action, "d").get(action);
+        assertEquals(1, entries.size());
+        Object entry = entries.get(0);
         assertEquals(-0x2719, field(entry, "c").getInt(entry));
         assertEquals("COMMIT", ((Enum<?>) field(entry, "d").get(entry)).name());
         assertEquals("", field(entry, "e").get(entry));
@@ -233,15 +233,15 @@ public final class GboardZhuyinTraditionalSimplifiedToggleRuntimeBehaviorTest {
     }
 
     private Object action(Object metadata, String actionName) throws Exception {
-        Class<?> actionTypeClass = targetClass("pmy");
+        Class<?> actionTypeClass = targetClass("qdz");
         return metadata.getClass()
-                .getMethod("h", actionTypeClass)
-                .invoke(metadata, enumValue("pmy", actionName));
+                .getMethod("a", actionTypeClass)
+                .invoke(metadata, enumValue("qdz", actionName));
     }
 
     private String firstLabel(Object action) throws Exception {
-        String[] labels = (String[]) field(action, "n").get(action);
-        return labels[0];
+        java.util.List<?> labels = (java.util.List<?>) field(action, "n").get(action);
+        return (String) labels.get(0);
     }
 
     private Field field(Object receiver, String name) throws Exception {

@@ -24,7 +24,6 @@ public final class GboardRamblerAutoStopFailureBoundaryTest {
     @Before
     public void setUp() {
         GboardRamblerAutoStopRuntime.resetForTests();
-        GboardPatchesSettings.setStorage(null);
         context = RuntimeEnvironment.getApplication();
         preferences = GboardPatchesSettings.preferences(context);
         preferences.edit().clear().commit();
@@ -32,7 +31,6 @@ public final class GboardRamblerAutoStopFailureBoundaryTest {
 
     @After
     public void tearDown() {
-        GboardPatchesSettings.setStorage(null);
         GboardRamblerAutoStopRuntime.resetForTests();
         preferences.edit().clear().commit();
     }
@@ -53,12 +51,12 @@ public final class GboardRamblerAutoStopFailureBoundaryTest {
 
     @Test
     public void unreadableSettingsLeaveTheTimerAlone() {
-        GboardPatchesSettings.setStorage(ignored -> (SharedPreferences) Proxy.newProxyInstance(
-                SharedPreferences.class.getClassLoader(),
-                new Class<?>[]{SharedPreferences.class},
-                (proxy, method, args) -> {
-                    throw new LinkageError("settings unavailable");
-                }));
+        context = new android.content.ContextWrapper(context) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                throw new LinkageError("settings unavailable");
+            }
+        };
         Assert.assertEquals(0, GboardRamblerAutoStopSettings.readRuntimeSeconds(context));
         Assert.assertNull(GboardRamblerAutoStopRuntime.onSessionStart(context, true, LIMIT));
         Assert.assertFalse(GboardRamblerAutoStopRuntime.onSpeechLevel(true, 100));
