@@ -66,8 +66,8 @@ public final class ClipboardSearchUiAdapter implements AutoCloseable {
             if (peer == null || child.getLeft() < peer.getLeft()) peer = child;
         }
         if (peer == null) return;
-        View edit = actions.findViewById(0x7f0b0526);
-        if (edit == null || !edit.isShown()) edit = actions.findViewById(0x7f0b0525);
+        View edit = actions.findViewById(0x7f0b04e0);
+        if (edit == null || !edit.isShown()) edit = actions.findViewById(0x7f0b04df);
         View template = edit != null && edit.isShown() ? edit : peer;
         copyNativeTint(template);
         copyGlyphSize(template);

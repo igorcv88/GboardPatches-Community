@@ -68,7 +68,7 @@ public class ClipboardNative1803Test {
     @Test public void deleteUsesTheNativeBatchAndFailsClosedWhenTheStoreCannotConfirm() throws Exception {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         @SuppressWarnings("unchecked")
-        java.lang.reflect.Field field = Class.forName("fjv").getDeclaredField("events");
+        java.lang.reflect.Field field = Class.forName("fsl").getDeclaredField("events");
         field.setAccessible(true);
         List<String> events = (List<String>) field.get(null);
         events.clear();

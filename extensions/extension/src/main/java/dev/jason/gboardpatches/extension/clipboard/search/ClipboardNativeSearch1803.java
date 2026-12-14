@@ -14,7 +14,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 
 /**
- * 18.0.3 host for {@link ClipboardNativeSearchSession}.
+ * 18.8.3 host for {@link ClipboardNativeSearchSession}.
  *
  * <p>Surface: the framework candidates area of the IME window
  * ({@link InputMethodService#setCandidatesView}), above Gboard's own input view; Loup
@@ -33,9 +33,9 @@ import java.util.List;
  */
 public final class ClipboardNativeSearch1803 {
     static final String FIELD_CLASS = "com.google.android.libraries.inputmethod.widgets.EditTextOnKeyboard";
-    static String providerInterface = "oqa"; // Loqa; replaceable only by tests.
+    static String providerInterface = "pfs"; // Loqa; replaceable only by tests.
 
-    /** Native routing, action factories and catalog were checked against the exact 18.0.3 APK.
+    /** Native routing, action factories and catalog were checked against the exact 18.8.3 APK.
      * Device layout remains an acceptance test, not a compile-time switch that hides search. */
     static final boolean DELETE_REVIEWED = false;
     private static java.lang.ref.WeakReference<Object> controller = new java.lang.ref.WeakReference<>(null);
@@ -341,8 +341,8 @@ public final class ClipboardNativeSearch1803 {
         }
 
         /**
-         * Emits the back-to-prime key's own action (0x7f0b0521) through ClipboardKeyboard.x.
-         * Uses the same pnu/nur factory and dispatcher as the native access point.
+         * Emits the back-to-prime key's own action (0x7f0b04db) through ClipboardKeyboard.x.
+         * Uses the same qey/ojj factory and dispatcher as the native access point.
          */
         @Override public boolean switchToAlphabet() {
             return ClipboardNative1803.dispatch(keyboard, alphabetAction != null
@@ -362,19 +362,19 @@ public final class ClipboardNativeSearch1803 {
             return setProvider(field) && Boolean.FALSE.equals(editorRouting());
         }
 
-        /** Z(null, false) is aC(null, false, true): Loup's own onFinishInputView cleanup. */
+        /** ab(null, false) is aJ(null, false, true): Lpki's own onFinishInputView cleanup. */
         @Override public boolean restoreRouting() {
             boolean restored = setProvider(null) && Boolean.TRUE.equals(editorRouting());
             field.clearFocus();
             return restored;
         }
 
-        /** Loup.aA(): active Loqe v equals the editor provider r (18.0.3). */
+        /** Lpki.aE(): active Lpfw x equals the editor provider t (18.8.3). */
         private Boolean editorRouting() {
             try {
                 for (Class<?> type = ime.getClass(); type != null; type = type.getSuperclass()) {
                     try {
-                        Method check = type.getDeclaredMethod("aA");
+                        Method check = type.getDeclaredMethod("aE");
                         check.setAccessible(true);
                         return (Boolean) check.invoke(ime);
                     } catch (NoSuchMethodException ignored) { }
@@ -418,7 +418,7 @@ public final class ClipboardNativeSearch1803 {
         private static Method find(Class<?> type, Class<?> loqa) {
             for (Class<?> c = type; c != null; c = c.getSuperclass()) {
                 try {
-                    Method method = c.getDeclaredMethod("Z", loqa, boolean.class);
+                    Method method = c.getDeclaredMethod("ab", loqa, boolean.class);
                     method.setAccessible(true);
                     return method;
                 } catch (NoSuchMethodException ignored) { }

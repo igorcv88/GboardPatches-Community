@@ -89,7 +89,7 @@ public final class GboardAccessPointContributions1803Runtime {
         if (orderHelper == null) {
             return;
         }
-        Field masterCatalogField = orderHelper.getClass().getDeclaredField("c");
+        Field masterCatalogField = orderHelper.getClass().getDeclaredField("b");
         masterCatalogField.setAccessible(true);
         Object stockCatalog = masterCatalogField.get(orderHelper);
         Object expandedCatalog = includeOrderCatalog(context, stockCatalog);

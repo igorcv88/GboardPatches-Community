@@ -24,7 +24,7 @@ public class ClipboardSearch1803RuntimeTest {
     }
 
     @Test public void snapshotKeepsNativeOrderAndSectionsAndNeverCopiesSensitiveText() throws Exception {
-        Class<?> clip=Class.forName("fih");
+        Class<?> clip=Class.forName("fqz");
         Object a=header(clip,"a"), b=header(clip,"b"), c=header(clip,"c");
         java.lang.reflect.Constructor<?> constructor=clip.getDeclaredConstructor(long.class,String.class,boolean.class);
         constructor.setAccessible(true);
@@ -49,7 +49,7 @@ public class ClipboardSearch1803RuntimeTest {
         assertTrue(ClipboardNativeSearch1803.available());
         Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
         LinearLayout root=new LinearLayout(activity);
-        LinearLayout actions=new LinearLayout(activity); actions.setId(0x7f0b0527); root.addView(actions);
+        LinearLayout actions=new LinearLayout(activity); actions.setId(0x7f0b04e1); root.addView(actions);
         FrameLayout body=new FrameLayout(activity); root.addView(body);
         View recycler=new View(activity); body.addView(recycler);
         activity.setContentView(root);

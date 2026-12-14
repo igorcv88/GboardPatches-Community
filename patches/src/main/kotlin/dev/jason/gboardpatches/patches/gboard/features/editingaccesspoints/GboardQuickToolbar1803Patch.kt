@@ -15,7 +15,7 @@ internal val gboardQuickToolbar1803Patch = bytecodePatch(
     compatibleWith(COMPATIBILITY_GBOARD)
     dependsOn(gboardEditingAccessPointsLifecyclePatch)
     execute {
-        val candidates = findMutableMethodOrThrow("Leso;", "b", "V", listOf("Ljava/util/List;", "Lojt;", "Z"))
+        val candidates = findMutableMethodOrThrow("Leyj;", "b", "V", listOf("Ljava/util/List;", "Lozm;", "Z"))
         val listCall = RuntimeCallId.QUICK_TOOLBAR_CANDIDATE_LIST
         val listCalls = candidates.implementation!!.instructions.count { it.isMethodReference(listCall.encodedAbi) }
         check(listCalls <= 1) { "Duplicate candidate-list observer" }
@@ -23,21 +23,21 @@ internal val gboardQuickToolbar1803Patch = bytecodePatch(
         else check(candidates.implementation!!.instructions.first().isMethodReference(listCall.encodedAbi)) {
             "Misplaced candidate-list observer"
         }
-        findMutableMethodOrThrow("Lmlh;", "M", "V", listOf("Landroid/view/View;"))
-            .applyVoidExitLifecycleDelegate(RuntimeCallId.QUICK_TOOLBAR_CONTROLLER_VIEW, "p0 .. p0")
-        listOf("b" to listOf("Ljava/util/List;", "Lojt;", "Z"), "v" to emptyList())
+        findMutableMethodOrThrow("Lmyf;", "M", "V", listOf("Landroid/view/View;"))
+            .addInstructions(0, RuntimeCallEmitter.invoke(RuntimeCallId.QUICK_TOOLBAR_CONTROLLER_VIEW, "p0 .. p0"))
+        listOf("b" to listOf("Ljava/util/List;", "Lozm;", "Z"), "x" to emptyList())
             .forEach { (name, parameters) ->
-                findMutableMethodOrThrow("Leso;", name, "V", parameters)
+                findMutableMethodOrThrow("Leyj;", name, "V", parameters)
                     .applyVoidExitLifecycleDelegate(RuntimeCallId.QUICK_TOOLBAR_CANDIDATES, "p0 .. p0")
             }
-        listOf("c", "close").forEach { name ->
-            findMutableMethodOrThrow("Leso;", name, "V", emptyList())
+        listOf("z", "close").forEach { name ->
+            findMutableMethodOrThrow("Leyj;", name, "V", emptyList())
                 .applyVoidExitLifecycleDelegate(RuntimeCallId.QUICK_TOOLBAR_CLEARED, "p0 .. p0")
         }
-        val event = findMutableMethodOrThrow("Lmln;", "m", "Z", listOf("Lnur;"))
+        val event = findMutableMethodOrThrow("Lmyl;", "m", "Z", listOf("Lojj;"))
         val call = RuntimeCallId.QUICK_TOOLBAR_EVENT
         val instructions = event.implementation!!.instructions
-        check(event.implementation!!.registerCount == 14) { "Unreviewed AP event register shape" }
+        check(event.implementation!!.registerCount == 19) { "Unreviewed AP event register shape" }
         val calls = instructions.count { it.isMethodReference(call.encodedAbi) }
         check(calls <= 1) { "Duplicate contextual toolbar delegate" }
         if (calls == 0) event.addInstructions(0, """

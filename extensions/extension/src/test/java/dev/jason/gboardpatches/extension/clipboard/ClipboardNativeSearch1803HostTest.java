@@ -26,11 +26,11 @@ public class ClipboardNativeSearch1803HostTest {
         final List<Object> providers = new ArrayList<>();
         final List<Boolean> resets = new ArrayList<>();
         boolean editor = true, ignoreRouting;
-        void Z(Provider provider, boolean reset) {
+        void ab(Provider provider, boolean reset) {
             providers.add(provider); resets.add(reset);
             if (!ignoreRouting) editor = provider == null;
         }
-        protected boolean aA() { return editor; }
+        protected boolean aE() { return editor; }
     }
     public static class ChildService extends Service { }
     /** Mirrors EditTextOnKeyboard: a focusable Loqa view with its own lazily created connection. */

@@ -1,6 +1,6 @@
 package dev.jason.gboardpatches.extension.quicktoolbar;
 
-/** Policy only. Attach exclusively to a reviewed 18.0.3 candidate/toolbar view adapter. */
+/** Policy only. Attach exclusively to a reviewed 18.8.3 candidate/toolbar view adapter. */
 public final class QuickToolbarState {
     public enum Mode { STOCK_TOOLBAR, SUGGESTIONS, QUICK_TOOLS }
     public enum Click { DELEGATE_STOCK, SHOW_FAVORITES, SHOW_CANDIDATES }

@@ -11,12 +11,12 @@ import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallEmitt
 import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallId
 import dev.jason.gboardpatches.patches.shared.Constants.COMPATIBILITY_GBOARD
 
-/** Reviewed 18.0.3 InputMethodService owner (same target as the editing lifecycle). */
-private const val INPUT_METHOD_SERVICE_OWNER = "Loup;"
+/** Reviewed 18.8.3 InputMethodService owner (same target as the editing lifecycle). */
+private const val INPUT_METHOD_SERVICE_OWNER = "Lpki;"
 // The receiver is LatinIME -> Leqy -> Loup. Calling the Loup implementation is not
 // guaranteed if a more derived class overrides the callback on a compatible APK.
 private val INSETS_DISPATCH_OWNERS = listOf(
-    "Lcom/google/android/apps/inputmethod/latin/LatinIME;", "Leqy;", INPUT_METHOD_SERVICE_OWNER,
+    "Lcom/google/android/apps/inputmethod/latin/LatinIME;", "Leva;", INPUT_METHOD_SERVICE_OWNER,
 )
 
 internal val gboardClipboardSearch1803Patch = bytecodePatch(
@@ -45,7 +45,7 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
             """.trimIndent())
         }
         // M reuses p0 for G():mln before RETURN_VOID. Capture the mlh receiver at entry.
-        val controller = findMutableMethodOrThrow("Lmlh;", "M", "V", listOf("Landroid/view/View;"))
+        val controller = findMutableMethodOrThrow("Lmyf;", "M", "V", listOf("Landroid/view/View;"))
         val capture = RuntimeCallId.CLIPBOARD_NATIVE_SEARCH_CONTROLLER
         if (controller.implementation!!.instructions.none { it.isMethodReference(capture.encodedAbi) }) {
             controller.addInstructions(0, RuntimeCallEmitter.invoke(capture, "p0 .. p0"))
@@ -56,7 +56,7 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
         findMutableMethodOrThrow(CLIPBOARD_KEYBOARD_CLASS, "e", "V",
             listOf("Landroid/view/inputmethod/EditorInfo;", "Ljava/lang/Object;"))
             .applyVoidExitLifecycleDelegate(RuntimeCallId.CLIPBOARD_SEARCH_OPENED, "p0 .. p0")
-        val close = findMutableMethodOrThrow(CLIPBOARD_KEYBOARD_CLASS, "h", "V", emptyList())
+        val close = findMutableMethodOrThrow(CLIPBOARD_KEYBOARD_CLASS, "f", "V", emptyList())
         val call = RuntimeCallId.CLIPBOARD_SEARCH_CLOSED
         val count = close.implementation!!.instructions.count { it.isMethodReference(call.encodedAbi) }
         check(count <= 1) { "Duplicate clipboard search teardown" }
@@ -109,7 +109,7 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
         // Patch the *virtual dispatch winner*, not an assumed superclass. If a subclass
         // overrides onComputeInsets without calling Loup, the old hook never runs and the
         // search panel is drawn outside the touchable IME window (taps reach the editor).
-        // On the exact 18.0.3 target Loup is known to declare the method; subclasses are
+        // On the exact 18.8.3 target Loup is known to declare the method; subclasses are
         // checked defensively and the most-derived declaration wins.
         val insetsParameters = listOf("Landroid/inputmethodservice/InputMethodService\$Insets;")
         val insets = INSETS_DISPATCH_OWNERS.firstNotNullOfOrNull { owner ->
@@ -117,11 +117,11 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
                 it.name == "onComputeInsets" && it.returnType == "V" && it.parameterTypes == insetsParameters
                         && it.implementation != null
             }
-        } ?: error("Missing 18.0.3 onComputeInsets dispatch target")
+        } ?: error("Missing 18.8.3 onComputeInsets dispatch target")
         val begin = RuntimeCallId.CLIPBOARD_NATIVE_SEARCH_INSETS_BEGIN
         val begins = insets.implementation!!.instructions.count { it.isMethodReference(begin.encodedAbi) }
         check(begins <= 1) { "Duplicate clipboard search insets capture" }
-        // Original 18.0.3 onComputeInsets uses 21 registers and 2 parameter words:
+        // Original 18.8.3 onComputeInsets uses 21 registers and 2 parameter words:
         // p1 resolves to v20, outside invoke-static (35c)'s 4-bit register limit.
         // Force the /range encoding so the Morphe inline Smali compiler accepts it.
         if (begins == 0) insets.addInstructions(0, RuntimeCallEmitter.invoke(begin, "p1 .. p1"))

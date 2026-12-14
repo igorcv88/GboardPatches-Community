@@ -175,7 +175,7 @@ public class ClipboardSearchUiAdapterTest {
     public void stateDependentNativeTintIsReadInTheKeysOwnStateNotTheSearchButtons() {
         ClipboardSearchUiAdapter ui = fixture();
         android.widget.ImageView edit = new android.widget.ImageView(actions.getContext());
-        edit.setId(0x7f0b0526);
+        edit.setId(0x7f0b04e0);
         android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
         circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         circle.setColor(android.graphics.Color.WHITE); // Untinted native asset is white.
@@ -199,7 +199,7 @@ public class ClipboardSearchUiAdapterTest {
     public void anOpaqueDiscTheLensCannotBeSeenOnIsNeverAccepted() {
         ClipboardSearchUiAdapter ui = fixture();
         android.widget.ImageView edit = new android.widget.ImageView(actions.getContext());
-        edit.setId(0x7f0b0526);
+        edit.setId(0x7f0b04e0);
         android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
         circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         circle.setColor(android.graphics.Color.WHITE);
@@ -244,7 +244,7 @@ public class ClipboardSearchUiAdapterTest {
         ClipboardSearchUiAdapter ui = fixture();
         root.setBackgroundColor(0xfff1f3f4); // Light theme header.
         android.widget.ImageView edit = new android.widget.ImageView(actions.getContext());
-        edit.setId(0x7f0b0526);
+        edit.setId(0x7f0b04e0);
         android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
         circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         circle.setColor(0x1cffffff); // 11 % white: alpha alone used to pass the old check.
@@ -266,7 +266,7 @@ public class ClipboardSearchUiAdapterTest {
     public void aLegibleNativeDiscOnTheDarkHeaderIsKeptExactly() {
         ClipboardSearchUiAdapter ui = fixture();
         android.widget.ImageView edit = new android.widget.ImageView(actions.getContext());
-        edit.setId(0x7f0b0526);
+        edit.setId(0x7f0b04e0);
         android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
         circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         circle.setColor(0x1cffffff);
@@ -284,7 +284,7 @@ public class ClipboardSearchUiAdapterTest {
     public void lensIsSizedAndColoredLikeTheRenderedNativeGlyph() {
         ClipboardSearchUiAdapter ui = fixture();
         android.widget.ImageView edit = new android.widget.ImageView(actions.getContext());
-        edit.setId(0x7f0b0526);
+        edit.setId(0x7f0b04e0);
         android.graphics.drawable.ShapeDrawable glyph = new android.graphics.drawable.ShapeDrawable();
         glyph.setIntrinsicWidth(30); glyph.setIntrinsicHeight(30);
         glyph.getPaint().setColor(android.graphics.Color.BLACK);
@@ -338,7 +338,7 @@ public class ClipboardSearchUiAdapterTest {
     public void editTemplateKeepsGraySkinWhiteLensAndNativePressFeedback() {
         ClipboardSearchUiAdapter ui = fixture();
         android.widget.ImageView edit = new android.widget.ImageView(actions.getContext());
-        edit.setId(0x7f0b0526);
+        edit.setId(0x7f0b04e0);
         android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
         circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         circle.setColor(android.graphics.Color.WHITE); // Untinted native resource is white.
@@ -372,7 +372,7 @@ public class ClipboardSearchUiAdapterTest {
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void aTransparentWhiteNativeForegroundMustNotBecomeAnOpaqueCircleOverTheLens() {
         ClipboardSearchUiAdapter ui = fixture();
-        android.widget.ImageView edit = new android.widget.ImageView(actions.getContext()); edit.setId(0x7f0b0526);
+        android.widget.ImageView edit = new android.widget.ImageView(actions.getContext()); edit.setId(0x7f0b04e0);
         android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
         background.setShape(android.graphics.drawable.GradientDrawable.OVAL); background.setColor(0xff5f6368);
         background.setAlpha(102); edit.setBackground(background); edit.setAlpha(0.5f);

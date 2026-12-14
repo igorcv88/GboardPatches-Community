@@ -8,7 +8,7 @@ import dev.jason.gboardpatches.patches.gboard.shared.mutableClass
 
 /** Reviewed target shape. No editor policy belongs in this version adapter. */
 internal object GboardEditingAccessPoints1803Targets {
-    private const val OWNER = "Loup;"
+    private const val OWNER = "Lpki;"
     const val serviceOwner = OWNER
     // Same Android override already reviewed by GboardCalculator1803Targets.
     val selectionUpdated = lifecycle("onUpdateSelection", "I", "I", "I", "I", "I", "I")
@@ -25,13 +25,13 @@ internal object GboardEditingAccessPoints1803Targets {
         GboardMethodTarget(OWNER, name, parameters.toList(), "V")
 
     private val descriptorMethods = listOf(
-        GboardMethodTarget("Lmic;", "c", emptyList(), "Lmhx;") to true,
-        GboardMethodTarget("Lmhx;", "l", listOf("Ljava/lang/String;"), "V") to false,
-        GboardMethodTarget("Lmhx;", "i", listOf("I"), "V") to false,
-        GboardMethodTarget("Lmhx;", "q", listOf("Ljava/lang/Runnable;"), "V") to false,
-        GboardMethodTarget("Lmhx;", "a", emptyList(), "Lmic;") to false,
-        GboardMethodTarget("Lmlh;", "g", listOf("Lmic;", "Z"), "V") to false,
-        GboardMethodTarget("Lvxe;", "n", listOf("Ljava/util/Collection;"), "Lvxe;") to true,
+        GboardMethodTarget("Lmvd;", "c", emptyList(), "Lmuy;") to true,
+        GboardMethodTarget("Lmuy;", "l", listOf("Ljava/lang/String;"), "V") to false,
+        GboardMethodTarget("Lmuy;", "i", listOf("I"), "V") to false,
+        GboardMethodTarget("Lmuy;", "q", listOf("Ljava/lang/Runnable;"), "V") to false,
+        GboardMethodTarget("Lmuy;", "a", emptyList(), "Lmvd;") to false,
+        GboardMethodTarget("Lmyf;", "g", listOf("Lmvd;", "Z"), "V") to false,
+        GboardMethodTarget("Lxaf;", "n", listOf("Ljava/util/Collection;"), "Lxaf;") to true,
     )
 
     fun validate(context: BytecodePatchContext) {
@@ -51,8 +51,8 @@ internal object GboardEditingAccessPoints1803Targets {
             }
             check(method.implementation != null) { "Missing body: ${target.reference}" }
         }
-        listOf("d", "e").forEach { name ->
-            val field = GboardFieldTarget("Lmhx;", name, "Ljava/lang/String;").resolve(context)
+        listOf("d").forEach { name ->
+            val field = GboardFieldTarget("Lmuy;", name, "Ljava/lang/String;").resolve(context)
             check(!AccessFlags.STATIC.isSet(field.accessFlags)) { "Unexpected builder field: $name" }
         }
     }

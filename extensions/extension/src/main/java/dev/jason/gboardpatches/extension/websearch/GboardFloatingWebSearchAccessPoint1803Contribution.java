@@ -13,7 +13,7 @@ public final class GboardFloatingWebSearchAccessPoint1803Contribution {
     public static final GboardFloatingWebSearchAccessPoint1803Contribution INSTANCE =
             new GboardFloatingWebSearchAccessPoint1803Contribution();
     public static final String TOKEN = "web_search";
-    static final int GOOGLE_G_DRAWABLE_ID = 0x7f08048b;
+    static final int GOOGLE_G_DRAWABLE_ID = 0x7f08046d;
 
     private static volatile Handles handles;
 
@@ -31,7 +31,7 @@ public final class GboardFloatingWebSearchAccessPoint1803Contribution {
                 values.add(TOKEN);
             }
             Class<?> immutableCollection = Class.forName(
-                    "vxe", false, original.getClass().getClassLoader());
+                    "xaf", false, original.getClass().getClassLoader());
             Method copy = immutableCollection.getDeclaredMethod("n", Collection.class);
             copy.setAccessible(true);
             return copy.invoke(null, values);
@@ -136,16 +136,16 @@ public final class GboardFloatingWebSearchAccessPoint1803Contribution {
         }
 
         static Handles resolve(ClassLoader classLoader) throws Throwable {
-            Class<?> descriptor = Class.forName("mic", false, classLoader);
-            Class<?> builder = Class.forName("mhx", false, classLoader);
-            Class<?> controller = Class.forName("mlh", false, classLoader);
+            Class<?> descriptor = Class.forName("mvd", false, classLoader);
+            Class<?> builder = Class.forName("muy", false, classLoader);
+            Class<?> controller = Class.forName("myf", false, classLoader);
             Method descriptorBuilderFactory = descriptor.getDeclaredMethod("c");
             Method builderTokenMethod = builder.getDeclaredMethod("l", String.class);
             Method builderRunnableMethod = builder.getDeclaredMethod("q", Runnable.class);
             Method builderBuildMethod = builder.getDeclaredMethod("a");
             Method builderIconResourceMethod = builder.getDeclaredMethod("i", int.class);
             Field builderLabelTextField = builder.getDeclaredField("d");
-            Field builderContentDescriptionTextField = builder.getDeclaredField("e");
+            Field builderContentDescriptionTextField = builderLabelTextField;
             Method controllerRegisterMethod = controller.getDeclaredMethod(
                     "g", descriptor, boolean.class);
             descriptorBuilderFactory.setAccessible(true);

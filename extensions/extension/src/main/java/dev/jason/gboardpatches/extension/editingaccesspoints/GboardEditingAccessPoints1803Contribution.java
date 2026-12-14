@@ -23,7 +23,7 @@ public final class GboardEditingAccessPoints1803Contribution {
             prepare(context.getClassLoader());
             List<String> result = extend(stock,
                     action -> GboardEditingAccessPointsRuntime.enabled(context, action));
-            Class<?> catalog = Class.forName("vxe", false, original.getClass().getClassLoader());
+            Class<?> catalog = Class.forName("xaf", false, original.getClass().getClassLoader());
             Method copy = catalog.getDeclaredMethod("n", Collection.class);
             copy.setAccessible(true);
             return copy.invoke(null, result);
@@ -55,12 +55,9 @@ public final class GboardEditingAccessPoints1803Contribution {
         Handles binding = handles;
         for (EditorAction action : EditorAction.values()) {
             if (GboardEditingAccessPointsRuntime.enabled(context, action)) {
-                int icon = switch (action) {
-                    case UNDO, REDO -> context.getResources().getIdentifier(
-                            "gboard_patches_" + action.name().toLowerCase(java.util.Locale.ROOT),
-                            "drawable", context.getPackageName());
-                    default -> icon(action);
-                };
+                int icon = context.getResources().getIdentifier(
+                        "gboard_patches_" + action.name().toLowerCase(java.util.Locale.ROOT),
+                        "drawable", context.getPackageName());
                 // Reject missing/wrong resource types before admitting the descriptor.
                 if (icon == 0 || !"drawable".equals(context.getResources().getResourceTypeName(icon))) {
                     android.util.Log.w("GboardPatches", "Missing editing drawable: " + action.token);
@@ -71,16 +68,6 @@ public final class GboardEditingAccessPoints1803Contribution {
                         () -> GboardEditingAccessPointsRuntime.click(action));
             }
         }
-    }
-
-    static int icon(EditorAction action) {
-        return switch (action) {
-            case SELECT_ALL -> 0x7f0804e3;
-            case COPY -> 0x7f08044f;
-            case CUT -> 0x7f080450;
-            case PASTE -> 0x7f080452;
-            case UNDO, REDO -> 0; // Resolved by name after resource merge; never guess stock IDs.
-        };
     }
 
     // Access Menu labels stay English regardless of the target Context locale.
@@ -98,13 +85,13 @@ public final class GboardEditingAccessPoints1803Contribution {
     static final class Handles {
         final ClassLoader loader;
         final Method factory, token, icon, runnable, build, register;
-        final Field title, description;
+        final Field title;
 
         Handles(ClassLoader loader) throws ReflectiveOperationException {
             this.loader = loader;
-            Class<?> descriptor = Class.forName("mic", false, loader);
-            Class<?> builder = Class.forName("mhx", false, loader);
-            Class<?> controller = Class.forName("mlh", false, loader);
+            Class<?> descriptor = Class.forName("mvd", false, loader);
+            Class<?> builder = Class.forName("muy", false, loader);
+            Class<?> controller = Class.forName("myf", false, loader);
             factory = method(descriptor, "c", builder, true);
             token = method(builder, "l", void.class, false, String.class);
             icon = method(builder, "i", void.class, false, int.class);
@@ -112,7 +99,6 @@ public final class GboardEditingAccessPoints1803Contribution {
             build = method(builder, "a", descriptor, false);
             register = method(controller, "g", void.class, false, descriptor, boolean.class);
             title = field(builder, "d");
-            description = field(builder, "e");
         }
 
         void register(Object controller, EditorAction action, int iconId,
@@ -121,7 +107,6 @@ public final class GboardEditingAccessPoints1803Contribution {
             token.invoke(builder, action.token);
             icon.invoke(builder, iconId);
             title.set(builder, text);
-            description.set(builder, text);
             runnable.invoke(builder, callback);
             register.invoke(controller, build.invoke(builder), false);
         }

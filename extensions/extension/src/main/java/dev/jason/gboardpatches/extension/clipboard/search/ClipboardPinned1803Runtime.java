@@ -35,7 +35,7 @@ public final class ClipboardPinned1803Runtime {
         List<?> items = (List<?>) ClipboardNative1803.field(adapter, "n");
         Projection cached = projections.get(adapter);
         if (cached != null && cached.list == items && cached.positions.length == items.size()) return cached;
-        Class<?> model = Class.forName("fih", false, adapter.getClass().getClassLoader());
+        Class<?> model = Class.forName("fqz", false, adapter.getClass().getClassLoader());
         java.lang.reflect.Field a = model.getDeclaredField("a"), b = model.getDeclaredField("b"), c = model.getDeclaredField("c");
         a.setAccessible(true); b.setAccessible(true); c.setAccessible(true);
         Projection result = new Projection(items, ClipboardPinnedOrder.indices(items, a.get(null), b.get(null), c.get(null)));
@@ -64,7 +64,7 @@ public final class ClipboardPinned1803Runtime {
         return canonical;
     }
 
-    /** Replaces only reviewed clipboard callers of kr.b(), never the framework holder method. */
+    /** Replaces only reviewed clipboard callers of ku.b(), never the framework holder method. */
     public static int holderPosition(Object holder) {
         try {
             int visual = ((Number) ClipboardNative1803.call(holder, "b")).intValue();
@@ -124,7 +124,7 @@ public final class ClipboardPinned1803Runtime {
     /** Native granular notifications name canonical positions. Coalesce into one visual rebind.
      * No animations can replay an obsolete canonical move into a different displayed section. */
     private static void notify(Object adapter, String nativeMethod, Class<?>[] types, Object... args) {
-        if (!"fjk".equals(adapter.getClass().getName()) || !enabledAdapters.containsKey(adapter)) {
+        if (!"fsc".equals(adapter.getClass().getName()) || !enabledAdapters.containsKey(adapter)) {
             try { invoke(adapter, nativeMethod, types, args); } catch (Throwable ignored) { }
             return;
         }
@@ -135,15 +135,15 @@ public final class ClipboardPinned1803Runtime {
             Object current = reference.get();
             if (current == null) return;
             queued.remove(current);
-            try { ClipboardNative1803.call(current, "gz"); } catch (Throwable ignored) { }
+            try { ClipboardNative1803.call(current, "gO"); } catch (Throwable ignored) { }
         });
     }
 
-    public static void notifyChanged(Object adapter, int position) { notify(adapter, "gA", new Class<?>[]{int.class}, position); }
-    public static void notifyInserted(Object adapter, int position) { notify(adapter, "gC", new Class<?>[]{int.class}, position); }
+    public static void notifyChanged(Object adapter, int position) { notify(adapter, "gP", new Class<?>[]{int.class}, position); }
+    public static void notifyInserted(Object adapter, int position) { notify(adapter, "gR", new Class<?>[]{int.class}, position); }
     public static void notifyRemoved(Object adapter, int position) { notify(adapter, "n", new Class<?>[]{int.class}, position); }
-    public static void notifyMoved(Object adapter, int from, int to) { notify(adapter, "gD", new Class<?>[]{int.class, int.class}, from, to); }
-    public static void notifyRange(Object adapter, int from, int to) { notify(adapter, "gE", new Class<?>[]{int.class, int.class}, from, to); }
+    public static void notifyMoved(Object adapter, int from, int to) { notify(adapter, "gS", new Class<?>[]{int.class, int.class}, from, to); }
+    public static void notifyRange(Object adapter, int from, int to) { notify(adapter, "gT", new Class<?>[]{int.class, int.class}, from, to); }
 
     /** Native sticky labels compare canonical section boundaries with visual scroll positions.
      * Use the displayed section's actual header instead; no model or selection is reordered. */
@@ -160,7 +160,7 @@ public final class ClipboardPinned1803Runtime {
             if (first >= p.positions.length) return false;
             List<?> items = (List<?>) p.list;
             Object model = items.get(p.positions[first]);
-            Class<?> clip = Class.forName("fih", false, adapter.getClass().getClassLoader());
+            Class<?> clip = Class.forName("fqz", false, adapter.getClass().getClassLoader());
             java.lang.reflect.Field a = clip.getDeclaredField("a"), b = clip.getDeclaredField("b"), c = clip.getDeclaredField("c");
             a.setAccessible(true); b.setAccessible(true); c.setAccessible(true);
             int pinned = items.indexOf(b.get(null)), special = items.indexOf(c.get(null));
@@ -174,14 +174,14 @@ public final class ClipboardPinned1803Runtime {
                     view.setVisibility(View.GONE);
                 }
             }
-            Object keyboard = ClipboardNative1803.field(adapter, "v");
-            Object title = ClipboardNative1803.field(keyboard, "f");
+            Object keyboard = ClipboardNative1803.field(adapter, "w");
+            Object title = ClipboardNative1803.field(keyboard, "e");
             if (title instanceof TextView text && Boolean.TRUE.equals(ClipboardNative1803.field(keyboard, "h"))) {
                 if (selected != null && ClipboardNative1803.field(selected, "s") instanceof TextView label) text.setText(label.getText());
             }
             // A header exactly at the viewport top already labels its own section.
             if (selected != null && model != a.get(null) && model != b.get(null) && model != c.get(null)
-                    && Boolean.TRUE.equals(ClipboardNative1803.field(adapter, "t"))
+                    && Boolean.TRUE.equals(ClipboardNative1803.field(adapter, "u"))
                     && ClipboardNative1803.field(selected, "t") instanceof View view) view.setVisibility(View.VISIBLE);
             return true;
         } catch (Throwable ignored) { return false; }

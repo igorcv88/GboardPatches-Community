@@ -41,7 +41,7 @@ public class TermuxClipboardSuggestionRuntimeTest {
         public boolean o = true; // Normal device context-selection flag; not incognito.
         public Object l;
         int stockClicks;
-        public View y(Context context, fih clip, boolean sensitive, int layout, boolean only, ppe surface) {
+        public View z(Context context, fqz clip, boolean sensitive, int layout, boolean only, qgi surface, boolean alternate) {
             View view = new View(context);
             view.setMinimumWidth(100); view.setMinimumHeight(48);
             view.setOnClickListener(v -> stockClicks++);
@@ -67,7 +67,7 @@ public class TermuxClipboardSuggestionRuntimeTest {
         session.setAccessible(true); savedManualSession = session.get(null);
         manualSession(false, false);
         TermuxClipboardSuggestion.suspend();
-        qjr.latest = null; qjr.host = null; qjr.requests = 0; qjr.defer = false; qjq.clears = 0; npc.disabled = false; qqw.unlocked = true;
+        rbg.latest = null; rbg.host = null; rbg.requests = 0; rbg.defer = false; rbf.clears = 0; odi.disabled = false; rjb.unlocked = true;
         ime = Robolectric.buildService(Ime.class).create().get();
         ime.info = new EditorInfo(); ime.info.packageName = "com.termux";
         helper = new Helper(); helper.m = ime.info;
@@ -79,8 +79,8 @@ public class TermuxClipboardSuggestionRuntimeTest {
         TermuxClipboardSuggestion.closed(helper); TermuxClipboardSuggestion.suspend();
         if (ime != null) ime.onDestroy();
     }
-    private fih copy(String text, boolean sensitive) {
-        fih clip = new fih(1, new j$.time.Instant(System.currentTimeMillis()), 0, false, false, sensitive);
+    private fqz copy(String text, boolean sensitive) {
+        fqz clip = new fqz(1, new j$.time.Instant(System.currentTimeMillis()), 0, false, false, sensitive);
         clip.g.c = text; helper.k = List.of(clip); return clip;
     }
     private void open() {
@@ -90,8 +90,8 @@ public class TermuxClipboardSuggestionRuntimeTest {
     }
     @Test public void copyBeforeOpeningShowsNativeChipAndCommitsOnceWithUnicode() {
         copy("olá 🐈‍⬛ 日本語", false); open();
-        assertNotNull(qjr.latest);
-        View chip = qjr.latest.views.get(0);
+        assertNotNull(rbg.latest);
+        View chip = rbg.latest.views.get(0);
         chip.performClick(); chip.performClick();
         assertEquals(List.of("olá 🐈‍⬛ 日本語"), ime.inserted);
         assertEquals(0, helper.stockClicks);
@@ -100,55 +100,55 @@ public class TermuxClipboardSuggestionRuntimeTest {
     }
     @Test public void ordinaryNativeContextFlagTrueStillPublishesAndPastes() {
         helper.o = true; copy("ordinary context", false); open();
-        assertNotNull(qjr.latest);
-        qjr.latest.views.get(0).performClick();
+        assertNotNull(rbg.latest);
+        rbg.latest.views.get(0).performClick();
         assertEquals(List.of("ordinary context"), ime.inserted);
     }
     @Test public void manualIncognitoSuppressesAutomaticSuggestionEvenWhenClipboardBrowsingIsAllowed() throws Exception {
         manualSession(true, true);
         copy("private", false); open();
-        assertNull(qjr.latest); assertTrue(ime.inserted.isEmpty());
+        assertNull(rbg.latest); assertTrue(ime.inserted.isEmpty());
     }
     @Test public void manualIncognitoChangeInvalidatesAnAlreadyPublishedSuggestion() throws Exception {
-        copy("before privacy change", false); open(); View old = qjr.latest.views.get(0);
+        copy("before privacy change", false); open(); View old = rbg.latest.views.get(0);
         manualSession(true, false); old.performClick();
         assertTrue(ime.inserted.isEmpty());
     }
     @Test public void privateModuleEditorInfoCopySuppressesSuggestion() {
         EditorInfo copy = new EditorInfo(); copy.packageName = "com.termux";
         copy.imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING; helper.m = copy;
-        copy("private module info", false); open(); assertNull(qjr.latest);
+        copy("private module info", false); open(); assertNull(rbg.latest);
     }
     @Test public void newCopyReplacesOldSuggestionAndInvalidatesItsListener() {
-        copy("old", false); open(); View old = qjr.latest.views.get(0);
+        copy("old", false); open(); View old = rbg.latest.views.get(0);
         copy("new", false); TermuxClipboardSuggestion.handle(helper);
-        View latest = qjr.latest.views.get(0);
+        View latest = rbg.latest.views.get(0);
         old.performClick(); assertTrue(ime.inserted.isEmpty());
         latest.performClick(); assertEquals(List.of("new"), ime.inserted);
     }
     @Test public void leavingAndReturningReleasesOldChipAndRestoresLatestCopy() {
-        copy("return", false); open(); View old = qjr.latest.views.get(0);
+        copy("return", false); open(); View old = rbg.latest.views.get(0);
         TermuxClipboardSuggestion.suspend(); old.performClick();
         assertTrue(ime.inserted.isEmpty());
         TermuxClipboardSuggestion.start(ime); Shadows.shadowOf(Looper.getMainLooper()).idle();
-        qjr.latest.views.get(0).performClick(); assertEquals(List.of("return"), ime.inserted);
+        rbg.latest.views.get(0).performClick(); assertEquals(List.of("return"), ime.inserted);
     }
     @Test public void privateSensitiveEmptyAndLockedSessionsNeverPublish() {
-        copy("secret", true); open(); assertNull(qjr.latest);
+        copy("secret", true); open(); assertNull(rbg.latest);
         copy("ordinary", false); ime.info.imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
-        TermuxClipboardSuggestion.handle(helper); assertNull(qjr.latest);
-        ime.info.imeOptions = 0; qqw.unlocked = false;
-        TermuxClipboardSuggestion.handle(helper); assertNull(qjr.latest);
-        qqw.unlocked = true; npc.disabled = true;
-        TermuxClipboardSuggestion.handle(helper); assertNull(qjr.latest);
-        npc.disabled = false; copy("", false);
-        TermuxClipboardSuggestion.handle(helper); assertNull(qjr.latest);
+        TermuxClipboardSuggestion.handle(helper); assertNull(rbg.latest);
+        ime.info.imeOptions = 0; rjb.unlocked = false;
+        TermuxClipboardSuggestion.handle(helper); assertNull(rbg.latest);
+        rjb.unlocked = true; odi.disabled = true;
+        TermuxClipboardSuggestion.handle(helper); assertNull(rbg.latest);
+        odi.disabled = false; copy("", false);
+        TermuxClipboardSuggestion.handle(helper); assertNull(rbg.latest);
     }
     @Test public void acceptsModuleEditorInfoCopyButRejectsAnotherField() {
         EditorInfo moduleInfo = new EditorInfo(); moduleInfo.packageName = "com.termux";
         helper.m = moduleInfo;
-        copy("copied info", false); open(); assertNotNull(qjr.latest);
-        ime.info.fieldId = 99; qjr.latest.views.get(0).performClick();
+        copy("copied info", false); open(); assertNotNull(rbg.latest);
+        ime.info.fieldId = 99; rbg.latest.views.get(0).performClick();
         assertTrue(ime.inserted.isEmpty());
     }
     public static class ThemeModule {
@@ -160,28 +160,28 @@ public class TermuxClipboardSuggestionRuntimeTest {
         Context themed = new android.view.ContextThemeWrapper(ime, android.R.style.Theme_Material);
         helper.l = new ThemeModule(themed);
         copy("theme", false); open();
-        assertSame(themed, qjr.latest.views.get(0).getContext());
+        assertSame(themed, rbg.latest.views.get(0).getContext());
     }
     @Test public void ordinaryEditorsKeepStockPathAndConnection() {
         copy("ordinary", false); ime.info.packageName = "ordinary.editor";
         InputConnection original = ime.connection;
         assertFalse(TermuxClipboardSuggestion.handle(helper));
         TermuxClipboardSuggestion.start(ime); Shadows.shadowOf(Looper.getMainLooper()).idle();
-        assertNull(qjr.latest); assertSame(original, ime.connection);
+        assertNull(rbg.latest); assertSame(original, ime.connection);
         assertFalse(TermuxClipboardSuggestion.handle(new Object()));
     }
     @Test public void multilineTapNeverCommitsWithoutConfirmationWindow() {
         copy("echo one\necho two\n", false); open();
-        qjr.latest.views.get(0).performClick();
+        rbg.latest.views.get(0).performClick();
         assertTrue(ime.inserted.isEmpty()); // Detached chip cannot open an attached confirmation.
         AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
         assertTrue(dialog == null || !dialog.isShowing());
     }
     @Test public void multilineRequiresSeparateConfirmationAndCommitsExactlyOnce() {
         android.app.Activity activity = Robolectric.buildActivity(android.app.Activity.class).setup().get();
-        qjr.host = new android.widget.FrameLayout(activity); activity.setContentView(qjr.host);
+        rbg.host = new android.widget.FrameLayout(activity); activity.setContentView(rbg.host);
         copy("echo one\necho two\n", false); open();
-        View view = qjr.latest.views.get(0); view.performClick(); view.performClick();
+        View view = rbg.latest.views.get(0); view.performClick(); view.performClick();
         assertTrue(ime.inserted.isEmpty());
         AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
         assertNotNull(dialog); assertTrue(dialog.isShowing());
@@ -193,8 +193,8 @@ public class TermuxClipboardSuggestionRuntimeTest {
     }
     @Test public void changedClipboardCancelsPendingMultilineConfirmation() {
         android.app.Activity activity = Robolectric.buildActivity(android.app.Activity.class).setup().get();
-        qjr.host = new android.widget.FrameLayout(activity); activity.setContentView(qjr.host);
-        copy("first\nsecond", false); open(); qjr.latest.views.get(0).performClick();
+        rbg.host = new android.widget.FrameLayout(activity); activity.setContentView(rbg.host);
+        copy("first\nsecond", false); open(); rbg.latest.views.get(0).performClick();
         AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
         assertNotNull(dialog);
         copy("new", false); TermuxClipboardSuggestion.handle(helper);
@@ -202,75 +202,75 @@ public class TermuxClipboardSuggestionRuntimeTest {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertTrue(ime.inserted.isEmpty());
-        qjr.latest.views.get(0).performClick(); assertEquals(List.of("new"), ime.inserted);
+        rbg.latest.views.get(0).performClick(); assertEquals(List.of("new"), ime.inserted);
         activity.finish();
     }
     @Test public void deferredRequestIsRetriedAfterActualHeaderInitialization() {
         copy("deferred", false); open();
-        View requested = qjr.latest.views.get(0);
-        assertNull(requested.getParent()); assertEquals(1, qjr.requests);
+        View requested = rbg.latest.views.get(0);
+        assertNull(requested.getParent()); assertEquals(1, rbg.requests);
         android.app.Activity activity = Robolectric.buildActivity(android.app.Activity.class).setup().get();
-        qjr.host = new android.widget.FrameLayout(activity); activity.setContentView(qjr.host);
-        TermuxClipboardSuggestion.headerPrepared(qjr.host, ppe.a);
+        rbg.host = new android.widget.FrameLayout(activity); activity.setContentView(rbg.host);
+        TermuxClipboardSuggestion.headerPrepared(rbg.host, qgi.a);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
-        assertSame(requested, qjr.host.getChildAt(0));
-        qjr.host.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+        assertSame(requested, rbg.host.getChildAt(0));
+        rbg.host.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
-        qjr.host.layout(0, 0, 400, 100);
-        qjr.host.getViewTreeObserver().dispatchOnGlobalLayout();
+        rbg.host.layout(0, 0, 400, 100);
+        rbg.host.getViewTreeObserver().dispatchOnGlobalLayout();
         Shadows.shadowOf(Looper.getMainLooper()).idle();
-        int attempts = qjr.requests;
+        int attempts = rbg.requests;
         TermuxClipboardSuggestion.handle(helper);
-        assertEquals(attempts, qjr.requests);
+        assertEquals(attempts, rbg.requests);
         requested.performClick(); assertEquals(List.of("deferred"), ime.inserted);
         activity.finish();
     }
     @Test public void attachedButFullyClippedChipIsNotConsideredVisible() throws Exception {
         android.app.Activity activity = Robolectric.buildActivity(android.app.Activity.class).setup().visible().get();
-        qjr.host = new android.widget.FrameLayout(activity); activity.setContentView(qjr.host);
+        rbg.host = new android.widget.FrameLayout(activity); activity.setContentView(rbg.host);
         copy("clipped", false); open();
         View decor = activity.getWindow().getDecorView();
         decor.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
         decor.layout(0, 0, 400, 800);
-        View requested = qjr.latest.views.get(0);
+        View requested = rbg.latest.views.get(0);
         // Robolectric does not drive the test IME window's visibility via WindowManager.
         // Set the host attachment's window flag explicitly for these geometry assertions.
         Object attachment = org.robolectric.util.ReflectionHelpers.getField(requested, "mAttachInfo");
         org.robolectric.util.ReflectionHelpers.setField(attachment, "mWindowVisibility", View.VISIBLE);
-        qjr.host.layout(0, 0, 400, 0); requested.layout(0, 0, 100, 48);
+        rbg.host.layout(0, 0, 400, 0); requested.layout(0, 0, 100, 48);
         assertTrue(requested.isAttachedToWindow()); assertTrue(requested.isShown());
         java.lang.reflect.Method visible = TermuxClipboardSuggestion.class.getDeclaredMethod("actuallyVisible");
         visible.setAccessible(true); assertEquals(false, visible.invoke(null));
-        qjr.host.layout(0, 0, 400, 100); requested.layout(0, 0, 100, 48);
+        rbg.host.layout(0, 0, 400, 100); requested.layout(0, 0, 100, 48);
         assertEquals(true, visible.invoke(null));
-        qjr.host.setAlpha(0f); assertEquals(false, visible.invoke(null));
+        rbg.host.setAlpha(0f); assertEquals(false, visible.invoke(null));
         activity.finish();
     }
     @Test public void permanentlyUnavailableHolderHasBoundedRetriesAndStopsAtSessionEnd() {
         android.app.Activity activity = Robolectric.buildActivity(android.app.Activity.class).setup().get();
-        qjr.host = new android.widget.FrameLayout(activity); activity.setContentView(qjr.host);
-        qjr.defer = true;
+        rbg.host = new android.widget.FrameLayout(activity); activity.setContentView(rbg.host);
+        rbg.defer = true;
         copy("never log this text", false); open();
-        TermuxClipboardSuggestion.headerPrepared(qjr.host, ppe.a);
+        TermuxClipboardSuggestion.headerPrepared(rbg.host, qgi.a);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         for (int i = 0; i < 10; i++) {
-            qjr.host.getViewTreeObserver().dispatchOnGlobalLayout();
+            rbg.host.getViewTreeObserver().dispatchOnGlobalLayout();
             Shadows.shadowOf(Looper.getMainLooper()).idle();
         }
-        assertEquals(3, qjr.requests);
-        assertNull(qjr.latest.views.get(0).getParent());
+        assertEquals(3, rbg.requests);
+        assertNull(rbg.latest.views.get(0).getParent());
         TermuxClipboardSuggestion.suspend();
-        qjr.host.getViewTreeObserver().dispatchOnGlobalLayout();
+        rbg.host.getViewTreeObserver().dispatchOnGlobalLayout();
         Shadows.shadowOf(Looper.getMainLooper()).idle();
-        assertEquals(3, qjr.requests); assertTrue(ime.inserted.isEmpty());
+        assertEquals(3, rbg.requests); assertTrue(ime.inserted.isEmpty());
         for (org.robolectric.shadows.ShadowLog.LogItem log : org.robolectric.shadows.ShadowLog.getLogsForTag("GboardTermuxClip")) {
             assertFalse(log.msg.contains("never log this text"));
         }
         activity.finish();
     }
     @Test public void privacyChangeAfterRenderPreventsInsertion() {
-        copy("visible", false); open(); View old = qjr.latest.views.get(0);
+        copy("visible", false); open(); View old = rbg.latest.views.get(0);
         ime.info.imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
         old.performClick(); assertTrue(ime.inserted.isEmpty());
         ime.info.imeOptions = 0; ime.connection = null;
@@ -278,42 +278,42 @@ public class TermuxClipboardSuggestionRuntimeTest {
     }
 }
 
-enum ppe { HEADER; static final ppe a = HEADER; }
-enum qjw { c }
-class npc {
+enum qgi { HEADER; static final qgi a = HEADER; }
+enum rbl { c }
+class odi {
     static boolean disabled;
-    public static boolean u(String prefix, String option, EditorInfo info) { return disabled; }
+    public static boolean x(String prefix, String option, EditorInfo info) { return disabled; }
 }
-class qqw {
+class rjb {
     static boolean unlocked = true;
-    public static boolean e() { return unlocked; }
+    public static boolean d() { return unlocked; }
 }
-class qjv {
+class rbk {
     final List<View> views;
-    qjv(List<View> views) { this.views = views; }
+    rbk(List<View> views) { this.views = views; }
 }
-class qju {
+class rbj {
     private List<View> views;
-    public void b(qjw category) { }
+    public void b(rbl category) { }
     public void d(String source) { }
     public void e(List<View> value) { views = value; }
-    public qjv a() { return new qjv(views); }
+    public rbk a() { return new rbk(views); }
 }
-class qjr {
-    static qjv latest;
+class rbg {
+    static rbk latest;
     static android.widget.FrameLayout host;
     static int requests;
     static boolean defer;
-    public static void a(qjv value, pfz priority) {
+    public static void a(rbk value, pvy priority) {
         throw new AssertionError("Single-suggestion overload must not be used for Termux");
     }
-    public static void c(java.util.Map<ppe, qjv> bySurface, pfz priority) {
-        assertEquals(1, bySurface.size()); assertTrue(bySurface.containsKey(ppe.a));
-        latest = bySurface.get(ppe.a); requests++;
+    public static void c(java.util.Map<qgi, rbk> bySurface, pvy priority) {
+        assertEquals(1, bySurface.size()); assertTrue(bySurface.containsKey(qgi.a));
+        latest = bySurface.get(qgi.a); requests++;
         if (host != null && !defer) { host.removeAllViews(); host.addView(latest.views.get(0)); }
     }
 }
-class qjq {
+class rbf {
     static int clears;
-    public static void c(qjw category, boolean force) { clears++; }
+    public static void c(rbl category, boolean force) { clears++; }
 }
