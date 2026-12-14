@@ -314,7 +314,7 @@ public final class GboardSettingsHomepageRuntimeTest {
         }
 
         static TargetEnvironment exact() throws Exception {
-            return fixture("dsu");
+            return fixture("dog"); // Existing exact-shape fixture; loader renames it to dsu.
         }
 
         static TargetEnvironment missing() throws Exception {
@@ -323,7 +323,7 @@ public final class GboardSettingsHomepageRuntimeTest {
 
         static TargetEnvironment parentLoaded() throws Exception {
             ClassLoader loader = new ClassLoader(
-                    GboardSettingsHomepageRuntimeTest.class.getClassLoader()) {
+                    new FixtureClassLoader("dog")) {
             };
             Class<?> policyClass = Class.forName("dsu", true, loader);
             Field stateField = policyClass.getDeclaredField("a");
@@ -411,7 +411,7 @@ public final class GboardSettingsHomepageRuntimeTest {
             } catch (IOException exception) {
                 throw new ClassNotFoundException(name, exception);
             }
-            // Fixture names are three bytes so rewriting to dog preserves class-file layout.
+            // Fixture names are three bytes so rewriting to dsu preserves class-file layout.
             rewriteAscii(bytes, fixtureClassName, "dsu");
             Class<?> defined = defineClass(name, bytes, 0, bytes.length);
             if (resolve) {
