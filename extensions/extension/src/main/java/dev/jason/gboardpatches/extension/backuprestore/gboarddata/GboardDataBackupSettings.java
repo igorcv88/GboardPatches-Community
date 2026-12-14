@@ -17,7 +17,7 @@ import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
 
 /** Export and import rows for Gboard's personal data on the Backup &amp; Restore page. */
 public final class GboardDataBackupSettings {
-    private static final int MAX_IMPORT_BYTES = 192 * 1024 * 1024;
+    private static final int MAX_IMPORT_BYTES = GboardDataBackupArchive.MAX_ARCHIVE_BYTES;
     private static final String CLIPBOARD_PROVIDER = "clipboard";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     /** Progress toasts only appear when a step is slow enough to look stuck. */
@@ -83,7 +83,7 @@ public final class GboardDataBackupSettings {
             for (int index = 0; index < labels.length; index++) {
                 String id = values.get(index);
                 labels[index] = providerLabel(context, id, categoryOf(inspection, id));
-                selected[index] = !CLIPBOARD_PROVIDER.equals(id);
+                // Every personal data category requires an explicit choice.
             }
             GboardPatchesSettingsContract.showMultiChoiceDialog(host,
                     text(context, R.string.gboard_data_backup_export_select_title),
@@ -165,7 +165,7 @@ public final class GboardDataBackupSettings {
             labels[index] = labelFor(context, manifest, values.get(index));
         }
         boolean[] selected = new boolean[values.size()];
-        Arrays.fill(selected, true);
+        // Restoring personal data also requires explicit selection.
         GboardPatchesSettingsContract.showMultiChoiceDialog(host,
                 format(context, R.string.gboard_data_backup_import_select_title,
                         manifest.getGboardVersionName()),

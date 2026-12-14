@@ -62,53 +62,65 @@ public final class GboardDataBackupManager {
         List<GboardDataBackupArchive.ProviderEntry> entries = new ArrayList<>();
         List<String> failures = new ArrayList<>();
         int settingsCount = -1;
-        try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(output))) {
-            int index = 0;
-            for (Object provider : providers(appContext, binding)) {
-                String id = id(binding, provider);
-                if (!GboardDataBackupArchive.isSafeName(id)
-                        || GboardDataBackupArchive.SETTINGS_ID.equals(id)
-                        || (selectedIds != null && !selectedIds.contains(id))) {
-                    continue;
-                }
-                String category = category(binding, provider);
-                File collected = new File(work, "provider-" + index++ + ".zip");
-                try {
-                    collect(binding, provider, collected);
-                    entries.add(new GboardDataBackupArchive.ProviderEntry(id, category,
-                            copyProviderEntries(id, collected, zip)));
-                } catch (Throwable failure) {
-                    failures.add(id + ": " + describe(failure));
-                } finally {
-                    deleteRecursively(collected);
-                }
-            }
-            if (selectedIds == null || selectedIds.contains(GboardDataBackupArchive.SETTINGS_ID)) {
-                try {
-                    Map<String, Map<String, ?>> stores = new LinkedHashMap<>();
-                    for (Map.Entry<String, SharedPreferences> store
-                            : settingsStores(appContext).entrySet()) {
-                        Map<String, ?> values = store.getValue().getAll();
-                        if (!values.isEmpty()) {
-                            stores.put(store.getKey(), values);
-                        }
+        try {
+            File staged = new File(work, "export.zip");
+            GboardDataBackupArchive.Manifest manifest;
+            try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(staged)))) {
+                int index = 0;
+                for (Object provider : providers(appContext, binding)) {
+                    String id = id(binding, provider);
+                    if (!GboardDataBackupArchive.isSafeName(id)
+                            || GboardDataBackupArchive.SETTINGS_ID.equals(id)
+                            || (selectedIds != null && !selectedIds.contains(id))) {
+                        continue;
                     }
-                    byte[] settings = GboardDataBackupArchive.Preferences.toJson(stores);
-                    zip.putNextEntry(new ZipEntry(GboardDataBackupArchive.SETTINGS_ENTRY));
-                    zip.write(settings);
-                    zip.closeEntry();
-                    settingsCount = GboardDataBackupArchive.Preferences.count(settings);
-                } catch (Throwable failure) {
-                    failures.add(GboardDataBackupArchive.SETTINGS_ID + ": " + describe(failure));
+                    String category = category(binding, provider);
+                    File collected = new File(work, "provider-" + index++ + ".zip");
+                    try {
+                        collect(binding, provider, collected);
+                        entries.add(new GboardDataBackupArchive.ProviderEntry(id, category,
+                                copyProviderEntries(id, collected, zip)));
+                    } catch (Throwable failure) {
+                        failures.add(id + ": " + describe(failure));
+                    } finally {
+                        deleteRecursively(collected);
+                    }
                 }
+                if (selectedIds == null || selectedIds.contains(GboardDataBackupArchive.SETTINGS_ID)) {
+                    try {
+                        Map<String, Map<String, ?>> stores = new LinkedHashMap<>();
+                        for (Map.Entry<String, SharedPreferences> store
+                                : settingsStores(appContext).entrySet()) {
+                            Map<String, ?> values = store.getValue().getAll();
+                            if (!values.isEmpty()) {
+                                stores.put(store.getKey(), values);
+                            }
+                        }
+                        byte[] settings = GboardDataBackupArchive.Preferences.toJson(stores);
+                        zip.putNextEntry(new ZipEntry(GboardDataBackupArchive.SETTINGS_ENTRY));
+                        zip.write(settings);
+                        zip.closeEntry();
+                        settingsCount = GboardDataBackupArchive.Preferences.count(settings);
+                    } catch (Throwable failure) {
+                        failures.add(GboardDataBackupArchive.SETTINGS_ID + ": " + describe(failure));
+                    }
+                }
+                manifest = new GboardDataBackupArchive.Manifest(
+                        versionName(appContext), versionCode(appContext),
+                        System.currentTimeMillis(), entries, settingsCount);
+                zip.putNextEntry(new ZipEntry(GboardDataBackupArchive.MANIFEST_ENTRY));
+                zip.write(manifest.toJson());
+                zip.closeEntry();
+                zip.finish();
             }
-            GboardDataBackupArchive.Manifest manifest = new GboardDataBackupArchive.Manifest(
-                    versionName(appContext), versionCode(appContext),
-                    System.currentTimeMillis(), entries, settingsCount);
-            zip.putNextEntry(new ZipEntry(GboardDataBackupArchive.MANIFEST_ENTRY));
-            zip.write(manifest.toJson());
-            zip.closeEntry();
-            zip.finish();
+            if (staged.length() > GboardDataBackupArchive.MAX_ARCHIVE_BYTES)
+                throw new IOException("Backup exceeds import limit");
+            try (ZipFile archive = new ZipFile(staged)) {
+                GboardDataBackupArchive.verify(archive, GboardDataBackupArchive.readManifest(archive));
+            }
+            try (InputStream validated = new java.io.FileInputStream(staged)) {
+                pump(validated, output);
+            }
             return new GboardDataBackupResults.Export(manifest, failures);
         } finally {
             deleteRecursively(work);
@@ -127,6 +139,8 @@ public final class GboardDataBackupManager {
             try (ZipFile archive = new ZipFile(archiveFile)) {
                 GboardDataBackupArchive.Manifest manifest =
                         GboardDataBackupArchive.readManifest(archive);
+                GboardDataBackupArchive.verify(archive, manifest);
+                if (manifest.getGboardVersionCode() <= 0L) throw new IOException("Missing backup version");
                 long currentVersion = versionCode(appContext);
                 if (currentVersion > 0L && manifest.getGboardVersionCode() > currentVersion) {
                     throw new IllegalStateException(

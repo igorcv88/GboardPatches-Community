@@ -73,19 +73,64 @@ public final class GboardDataBackupArchive {
         return true;
     }
 
-    /** Reads only the manifest from an archive held in memory. */
+    static final int MAX_ARCHIVE_BYTES = 192 * 1024 * 1024;
+    private static final long MAX_EXPANDED_BYTES = 512L * 1024 * 1024;
+    private static final int MAX_ENTRIES = 16384;
+
+    /** Never skip an unbounded compressed entry to reach the manifest. */
     public static Manifest readManifest(byte[] archive) throws IOException {
-        if (archive == null || archive.length == 0) {
-            throw new IOException("Backup file is empty");
-        }
+        if (archive == null || archive.length == 0 || archive.length > MAX_ARCHIVE_BYTES)
+            throw new IOException("Invalid backup size");
         try (ZipInputStream input = new ZipInputStream(new ByteArrayInputStream(archive))) {
+            long remaining = MAX_EXPANDED_BYTES;
+            int count = 0;
+            byte[] buffer = new byte[65536];
             for (ZipEntry entry; (entry = input.getNextEntry()) != null;) {
-                if (MANIFEST_ENTRY.equals(entry.getName())) {
+                if (++count > MAX_ENTRIES) throw new IOException("Too many backup entries");
+                if (MANIFEST_ENTRY.equals(entry.getName()))
                     return Manifest.parse(readBounded(input, MAX_MANIFEST_BYTES));
-                }
+                remaining -= verifyEntry(input, entry, remaining, buffer);
             }
         }
         throw new IOException("Backup manifest is missing");
+    }
+
+    static long verifyEntry(InputStream input, ZipEntry entry, long limit, byte[] buffer)
+            throws IOException {
+        java.util.zip.CRC32 checksum = new java.util.zip.CRC32();
+        long length = 0;
+        for (int read; (read = input.read(buffer)) != -1;) {
+            length += read;
+            if (length > limit) throw new IOException("Expanded backup exceeds limit");
+            checksum.update(buffer, 0, read);
+        }
+        if (length != entry.getSize() || checksum.getValue() != entry.getCrc())
+            throw new IOException("Damaged backup entry");
+        return length;
+    }
+
+    /** Check the central directory and contents before dispatching any mutation to Gboard. */
+    static void verify(ZipFile archive, Manifest manifest) throws IOException {
+        Set<String> expected = new LinkedHashSet<>();
+        expected.add(MANIFEST_ENTRY);
+        if (manifest.hasSettings()) expected.add(SETTINGS_ENTRY);
+        for (ProviderEntry provider : manifest.getProviders()) {
+            for (String key : provider.getKeys()) expected.add(providerEntryName(provider.getId(), key));
+        }
+        if (archive.size() > MAX_ENTRIES || archive.size() != expected.size())
+            throw new IOException("Backup entry count mismatch");
+        byte[] buffer = new byte[65536];
+        long remaining = MAX_EXPANDED_BYTES;
+        var entries = archive.entries();
+        while (entries.hasMoreElements()) {
+            ZipEntry entry = entries.nextElement();
+            if (!expected.remove(entry.getName())) throw new IOException("Duplicate or unexpected entry");
+            try (InputStream input = archive.getInputStream(entry)) {
+                long limit = SETTINGS_ENTRY.equals(entry.getName()) ? Math.min(remaining, 8L << 20) : remaining;
+                remaining -= verifyEntry(input, entry, limit, buffer);
+            }
+        }
+        if (!expected.isEmpty()) throw new IOException("Incomplete backup");
     }
 
     static Manifest readManifest(ZipFile archive) throws IOException {
