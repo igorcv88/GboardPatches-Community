@@ -7,7 +7,7 @@ import org.junit.Test
 
 class GboardClipboardTargetSourceContractTest {
     @Test
-    fun `production is target-only exact 1803 with pure runtime reads`() {
+    fun `production is target-only exact 1883 with pure runtime reads`() {
         validate(loadSources())
     }
 
@@ -23,12 +23,12 @@ class GboardClipboardTargetSourceContractTest {
             stock.mutate("0x7f1409d3", "0x7f14094c"),
             stock.mutate("\"fqz\"", "\"euk\""),
             stock.mutate("\"frb\"", "\"eum\""),
-            stock.mutate("receiver.getClass(), \"w\"", "receiver.getClass(), \"y\""),
+            stock.mutate("receiver.getClass(), \"y\"", "receiver.getClass(), \"w\""),
             stock.mutate("current.get(1).equals(expected.get(1))", "true"),
             stock.mutate("current.get(2).equals(expected.get(2))", "true"),
             stock.mutate("support.clipTimestamp(handles, items.get(i + 1)) >= cutoff", "false"),
             stock.mutate("name = \"call\"", "name = \"run\""),
-            stock.mutate("name = \"g\"", "name = \"call\""),
+            stock.mutate("name = \"h\"", "name = \"call\""),
             stock.mutate("Object dataHandler = receiver;", "Object dataHandler = null;"),
             stock.mutate("CLIPBOARD_LOADER_CALLABLE_CLASS = \"Lfrc;\"", ""),
         ).forEachIndexed { index, mutation ->
@@ -43,7 +43,7 @@ class GboardClipboardTargetSourceContractTest {
         requireAll(sources.loaderPatch,
             "CLIPBOARD_LOADER_CALLABLE_CLASS", "name = \"call\"", "emptyList()")
         requireAll(sources.prunePatch,
-            "CLIPBOARD_PRUNE_CALLABLE_CLASS", "name = \"g\"", "returnType = \"V\"",
+            "CLIPBOARD_PRUNE_CALLABLE_CLASS", "name = \"h\"", "returnType = \"V\"",
             "emptyList()")
         requireAll(sources.adapterPatch,
             "CLIPBOARD_ADAPTER_CLASS", "\"F\"", "\"p\"",
@@ -57,7 +57,7 @@ class GboardClipboardTargetSourceContractTest {
             "CLIPBOARD_ADAPTER_CLASS = \"fsc\"",
             "CLIPBOARD_VIEW_HOLDER_CLASS = \"fsa\"",
             "LAST_VISIBLE_TIMESTAMP_PREF_RES_ID = 0x7f1409d3",
-            "receiver.getClass(), \"w\"",
+            "receiver.getClass(), \"y\"",
             "resolveClass(classLoader, \"frd\")",
             "resolveClass(classLoader, \"fsl\")",
             "resolveClass(classLoader, \"fqz\")",
@@ -65,16 +65,16 @@ class GboardClipboardTargetSourceContractTest {
             "resolveClass(classLoader, \"fsg\")",
             "resolveClass(classLoader, \"qzm\")",
             "resolveClass(classLoader, \"cgm\")",
+            "declaredField(dataHandlerClass, \"e\")",
             "declaredField(dataHandlerClass, \"f\")",
-            "declaredField(dataHandlerClass, \"g\")",
             "declaredField(adapterClass, \"e\")",
             "declaredField(adapterClass, \"n\")",
             "declaredField(adapterClass, \"o\")",
-            "declaredField(adapterClass, \"y\")",
+            "declaredField(adapterClass, \"p\")",
             "declaredField(clipModelClass, \"c\")",
             "clipIsSensitiveMethod = declaredMethod(clipClass, \"m\")",
             "readClipboardShowSensitiveContent(preferences)",
-            "declaredMethod(dataHandlerClass, \"t\"",
+            "declaredMethod(dataHandlerClass, \"A\"",
             "declaredMethod(preferencesClass, \"I\"",
             "declaredMethod(preferenceBaseClass, \"s\"",
             "timestampToEpochMillis(handles.clipTimestampField.get(clip))")
@@ -96,7 +96,7 @@ class GboardClipboardTargetSourceContractTest {
             "Leun;", "Levu;", "Levn;", "Lkl;", "0x7f14094c",
             "\"eln\"", "\"emr\"", "\"emk\"", "\"elo\"", "\"emy\"",
             "\"elk\"", "\"elm\"", "\"emo\"", "\"oql\"", "\"bze\"",
-            "name = \"k\"", "receiver.getClass(), \"y\"",
+            "name = \"k\"", "receiver.getClass(), \"w\"",
             "pruneCallableOwnerField",
             "expectedRecent > currentRecent", "expectedPinned > currentPinned",
             "expectedSize > currentSize",
