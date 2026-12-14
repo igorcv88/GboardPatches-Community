@@ -170,6 +170,21 @@ public final class WebClipboardPreferences {
         preferences.edit().putBoolean(PREF_KEY_RUNTIME_ACTIVE, runtimeActive).commit();
     }
 
+    public static final String SYNC_IMAGES = "web_clipboard_sync_images";
+
+    public static boolean imagesEnabled(SharedPreferences preferences) {
+        return preferences != null && isPairingRequired(preferences)
+                && preferences.getBoolean(SYNC_IMAGES, false);
+    }
+
+    static boolean sensitive(android.content.ClipData clip) {
+        try {
+            if (clip == null || clip.getDescription() == null) return true;
+            android.os.PersistableBundle extras = clip.getDescription().getExtras();
+            return extras != null && extras.getBoolean("android.content.extra.IS_SENSITIVE", false);
+        } catch (Throwable unavailable) { return true; }
+    }
+
     public static boolean isPairingRequired(SharedPreferences preferences) {
         ensureDefaults(preferences);
         if (preferences == null) {
