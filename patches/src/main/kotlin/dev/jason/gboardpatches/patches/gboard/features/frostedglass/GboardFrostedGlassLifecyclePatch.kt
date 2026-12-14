@@ -21,9 +21,9 @@ import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallId
 import dev.jason.gboardpatches.patches.shared.Constants.COMPATIBILITY_GBOARD
 
 private const val OWNER = "Lpki;"
-private val onConfigureWindow = Profile.frostedConfigure
-private val onWindowShown = Profile.frostedShown
-private val onWindowHidden = Profile.frostedHidden
+private val onConfigureWindow get() = Profile.frostedConfigure
+private val onWindowShown get() = Profile.frostedShown
+private val onWindowHidden get() = Profile.frostedHidden
 
 internal val gboardFrostedGlassLifecyclePatch = bytecodePatch(description = "在 Gboard IME Window lifecycle 加入 Frosted Glass runtime delegate。") {
     compatibleWith(COMPATIBILITY_GBOARD)
