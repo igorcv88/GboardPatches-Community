@@ -16,7 +16,7 @@ class GboardSignatureBypassPatchContractTest {
     private val repositoryRoot = findRepositoryRoot()
 
     @Test
-    fun `public patch stays one exact 1803 registry entry`() {
+    fun `public patch stays one exact 1883 registry entry`() {
         val patch = gboardSignatureBypassPatch
         assertEquals("Add Gboard Signature Bypass", patch.name)
         assertEquals(SIGNATURE_BYPASS_DESCRIPTION, patch.description)
@@ -52,10 +52,10 @@ class GboardSignatureBypassPatchContractTest {
     }
 
     @Test
-    fun `production source uses only exact rpv normal return patch`() {
+    fun `production source uses only exact slk normal return patch`() {
         val source = readSource(SIGNATURE_PATCH_PATH)
-        assertTrue(source.contains("Lrpv;"))
-        assertTrue(source.contains("Lrox;->b:Z"))
+        assertTrue(source.contains("Lslk;"))
+        assertTrue(source.contains("Lskm;->b:Z"))
         assertTrue(source.contains("findGboardSignatureBypassTargetOrThrow"))
         assertTrue(source.contains("applyGboardSignatureBypass"))
         assertFalse(source.contains("Lqvi;"))
