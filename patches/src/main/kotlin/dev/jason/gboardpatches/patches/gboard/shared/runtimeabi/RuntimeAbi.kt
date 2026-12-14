@@ -1,6 +1,9 @@
 package dev.jason.gboardpatches.patches.gboard.shared.runtimeabi
 
 internal enum class RuntimeCallId(internal val encodedAbi: String) {
+    EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE("Ldev/jason/gboardpatches/extension/emojikitchenbrowse/GboardEmojiKitchenBrowsePolicy;->applyFlagValue(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;"),
+    KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE("Ldev/jason/gboardpatches/extension/keypresshaptics/GboardKeypressHapticsRuntime;->applyFlagValue(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;"),
+    HIDE_LONG_PRESS_ACCENTS_RUNTIME_MAYBE_PATCH_METADATA("Ldev/jason/gboardpatches/extension/hidelongpressaccents/GboardHideLongPressAccentsRuntime;->maybePatchMetadata(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
     SWIPE_DISMISS_RUNTIME_ON_HEADER_TOUCH("Ldev/jason/gboardpatches/extension/swipedismiss/GboardSwipeDismissRuntime;->onHeaderTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z"),
     SHIFT_DELETE_RUNTIME_ON_TOUCH_EVENT("Ldev/jason/gboardpatches/extension/shiftdelete/GboardShiftDeleteRuntime;->onTouchEvent(Landroid/view/MotionEvent;)V"),
     SHIFT_DELETE_RUNTIME_REMAP_INPUT("Ldev/jason/gboardpatches/extension/shiftdelete/GboardShiftDeleteRuntime;->remapInput(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),

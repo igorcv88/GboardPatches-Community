@@ -93,6 +93,16 @@ internal enum class GboardFlagFamilyFeature(
         RuntimeCallId.FLOW_MODE_RUNTIME_APPLY_FLAG_VALUE,
         GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
     ),
+    KEYPRESS_HAPTICS(
+        1400,
+        RuntimeCallId.KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE,
+        GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
+    ),
+    EMOJI_KITCHEN_BROWSE(
+        1600,
+        RuntimeCallId.EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE,
+        GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
+    ),
     GBOARD_DATA_BACKUP(
         1500,
         RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE,
@@ -523,6 +533,12 @@ private fun MethodReference.matches(abi: RuntimeAbi): Boolean =
 private fun String.normalized(): String = uppercase().replace('-', '_').replace('/', '_')
 
 private fun emitFlagFamilyRuntimeCall(call: RuntimeCallId, registers: String): String = when (call) {
+    RuntimeCallId.KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
+        RuntimeCallId.KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE, registers,
+    )
+    RuntimeCallId.EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
+        RuntimeCallId.EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE, registers,
+    )
     RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
         RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE, registers,
     )
@@ -607,6 +623,8 @@ private const val FORMAL_18_0_3_REGISTER_COUNT = 3
 private const val MAX_MOVE_RESULT_OBJECT_REGISTER = 255
 
 private val ALL_FLAG_FAMILY_RUNTIME_CALLS: Set<RuntimeCallId> = setOf(
+    RuntimeCallId.KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE,
+    RuntimeCallId.EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.ACCESS_POINT_COUNT_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.ACCESSIBILITY_LAYOUT_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
@@ -625,7 +643,9 @@ private val ALL_FLAG_FAMILY_RUNTIME_CALLS: Set<RuntimeCallId> = setOf(
     RuntimeCallId.OCR_RUNTIME_APPLY_FLAG_VALUE,
 )
 
-private val GUARDED_FLAG_FAMILY_CALLS = setOf(RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE)
+private val GUARDED_FLAG_FAMILY_CALLS = setOf(RuntimeCallId.KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE,
+    RuntimeCallId.EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE,
+    RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE)
 
 /** Ignore an extension linkage/initialization failure without clobbering the three live registers. */
 internal fun MutableMethod.protectGuardedFlagCalls() {

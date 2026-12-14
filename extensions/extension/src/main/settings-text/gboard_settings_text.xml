@@ -3574,4 +3574,60 @@
         <translation locale="en">Swipe Down to Dismiss Keyboard</translation>
         <translation locale="zh-Hant">下滑關閉鍵盤</translation>
     </string>
+    <string name="gboard_patches_hide_long_press_accents_entry_summary">
+        <translation locale="en">Hide accented Latin variants in long-press popups while keeping symbols and editing shortcuts.</translation>
+        <translation locale="zh-Hant">長按字母時隱藏拉丁重音變體，保留符號與編輯快捷鍵。</translation>
+    </string>
+    <string name="gboard_patches_hide_long_press_accents_kept_none">
+        <translation locale="en">None (hide all accented letters)</translation>
+        <translation locale="zh-Hant">無（隱藏全部重音字母）</translation>
+    </string>
+    <string name="gboard_patches_hide_long_press_accents_kept_title">
+        <translation locale="en">Kept accented letters</translation>
+        <translation locale="zh-Hant">保留的重音字母</translation>
+    </string>
+    <string name="gboard_patches_hide_long_press_accents_presets_apply">
+        <translation locale="en">Apply</translation>
+        <translation locale="zh-Hant">套用</translation>
+    </string>
+    <string name="gboard_patches_hide_long_press_accents_presets_summary">
+        <translation locale="en">Fill the kept list from one or more common languages</translation>
+        <translation locale="zh-Hant">從一或多種常見語言快速帶入保留字母</translation>
+    </string>
+    <string name="gboard_patches_hide_long_press_accents_presets_title">
+        <translation locale="en">Language presets</translation>
+        <translation locale="zh-Hant">語言範本</translation>
+    </string>
+    <string name="gboard_patches_hide_long_press_accents_summary">
+        <translation locale="en">Hides accented Latin character variants from letter long-press popups. Long-press symbols, editing shortcuts, and non-Latin keyboards are kept unchanged.</translation>
+        <translation locale="zh-Hant">開啟後，長按拉丁字母不再顯示重音變體；長按輸入符號、長按編輯快捷鍵，以及注音與日文等非拉丁鍵盤不受影響。</translation>
+    </string>
+    <string name="gboard_patches_hide_long_press_accents_title">
+        <translation locale="en">Hide Long-Press Accents</translation>
+        <translation locale="zh-Hant">隱藏長按重音字母</translation>
+    </string>
+    <string name="gboard_patches_keypress_haptics_entry_summary">
+        <translation locale="en">Control keypress vibration intensity instead of duration.</translation>
+        <translation locale="zh-Hant">將按鍵震動由持續時間改為力度控制。</translation>
+    </string>
+    <string name="gboard_patches_keypress_haptics_summary">
+        <translation locale="en">Control keypress vibration intensity instead of duration.\nPreferences &gt; Vibration strength on keypress.</translation>
+        <translation locale="zh-Hant">將按鍵震動由持續時間改為力度控制。\n偏好設定 &gt; 按鍵時的振動強度。</translation>
+    </string>
+    <string name="gboard_patches_keypress_haptics_support_unknown">
+        <translation locale="en">Unable to check device support; Gboard still checks before playing</translation>
+        <translation locale="zh-Hant">無法確認裝置支援狀態，播放時仍由 Gboard 檢查</translation>
+    </string>
+    <string name="gboard_patches_keypress_haptics_supported">
+        <translation locale="en">This device supports click haptics</translation>
+        <translation locale="zh-Hant">此裝置支援點擊觸覺回饋</translation>
+    </string>
+    <string name="gboard_patches_keypress_haptics_title">
+        <translation locale="en">Keypress vibration intensity control</translation>
+        <translation locale="zh-Hant">按鍵震動力度控制</translation>
+    </string>
+    <string name="gboard_patches_keypress_haptics_unsupported">
+        <translation locale="en">This device does not support click haptics; Gboard keeps its original vibration</translation>
+        <translation locale="zh-Hant">此裝置不支援點擊觸覺回饋，Gboard 將保留原有震動</translation>
+    </string>
 </settings-text>

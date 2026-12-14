@@ -2,6 +2,7 @@ package dev.jason.gboardpatches.patches.gboard.registry
 
 import app.morphe.patcher.patch.Patch
 import com.google.gson.JsonObject
+import dev.jason.gboardpatches.patches.gboard.features.hidelongpressaccents.gboardHideLongPressAccentsSoftKeyPatch
 import com.google.gson.JsonParser
 import dev.jason.gboardpatches.patches.gboard.features.accessibilitylayout.gboardAccessibilityLayoutFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.accesspointcount.gboardAccessPointCountFlagValuePatch
@@ -204,18 +205,18 @@ class GboardPortProductCatalogContractTest {
                 .map { contribution -> feature["feature_id"].asString to contribution }
         }.sortedBy { (_, contribution) -> contribution["order"].asInt }
 
-        assertEquals(15, flagContributions.size)
+        assertEquals(17, flagContributions.size)
         assertEquals(
             listOf(
                 10, 20, 30, 40, 200, 300,
-                500, 600, 700, 800, 900, 1000, 1100, 1300, 1500,
+                500, 600, 700, 800, 900, 1000, 1100, 1300, 1400, 1500, 1600,
             ),
             flagContributions.map { (_, contribution) -> contribution["order"].asInt },
         )
         val runtimeCalls = flagContributions.map { (_, contribution) ->
             contribution.getAsJsonArray("runtime_calls").first().asString
         }
-        assertEquals(15, runtimeCalls.distinct().size)
+        assertEquals(17, runtimeCalls.distinct().size)
         assertFalse("FEATURE_FLAGS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE" in runtimeCalls)
         flagContributions.forEach { (featureId, contribution) ->
             val required = setOf("flag_bool_getter", "flag_name_field") +
@@ -662,6 +663,9 @@ class GboardPortProductCatalogContractTest {
             "ai_writing_tools" to "version-sensitive",
             "shift_backspace_forward_delete" to "version-sensitive",
             "swipe_down_to_dismiss_keyboard" to "version-sensitive",
+            "hide_long_press_accents" to "version-sensitive",
+            "keypress_haptics" to "version-sensitive",
+            "emoji_kitchen_browse" to "version-sensitive",
             "backup_restore" to "version-sensitive",
             "clipboard_custom_character_limit" to "version-sensitive",
             "clipboard_enhancements" to "version-sensitive",
@@ -836,6 +840,13 @@ class GboardPortProductCatalogContractTest {
                 gboardSpacebarLogoSoftKeyPatch,
                 "gboardSpacebarLogoSoftKeyPatch",
                 FEATURE_ROOT + "spacebarlogo/GboardSpacebarLogoSoftKeyPatch.kt",
+            ),
+            SoftKeyFeatureContract(
+                "hide_long_press_accents",
+                GboardSoftKeyFamilyFeature.HIDE_LONG_PRESS_ACCENTS,
+                gboardHideLongPressAccentsSoftKeyPatch,
+                "gboardHideLongPressAccentsSoftKeyPatch",
+                FEATURE_ROOT + "hidelongpressaccents/GboardHideLongPressAccentsSoftKeyPatch.kt",
             ),
             SoftKeyFeatureContract(
                 "long_press_editing_shortcuts",

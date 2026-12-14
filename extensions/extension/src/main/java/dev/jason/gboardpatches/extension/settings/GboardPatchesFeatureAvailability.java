@@ -11,6 +11,10 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.shift_forward_delete";
     public static final String FEATURE_SWIPE_DISMISS =
             "dev.jason.gboardpatches.feature.swipe_dismiss";
+    public static final String FEATURE_HIDE_LONG_PRESS_ACCENTS =
+            "dev.jason.gboardpatches.feature.hide_long_press_accents";
+    public static final String FEATURE_KEYPRESS_HAPTICS =
+            "dev.jason.gboardpatches.feature.keypress_haptics";
     public static final String FEATURE_EDITING_ACCESS_POINTS =
             "dev.jason.gboardpatches.feature.editing_access_points";
     public static final String FEATURE_CLIPBOARD_ENHANCEMENTS =
