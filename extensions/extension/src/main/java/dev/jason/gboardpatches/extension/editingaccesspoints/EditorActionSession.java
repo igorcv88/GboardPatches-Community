@@ -15,6 +15,7 @@ public final class EditorActionSession {
     public interface Editor {
         InputConnection connection();
         default void afterHostTurn(Runnable task) {}
+        default String plainClipForUndo() { return null; }
         default boolean allowSnapshots() { return false; }
     }
 
@@ -33,6 +34,30 @@ public final class EditorActionSession {
     public void begin(Editor editor) {
         end();
         active = new WeakReference<>(editor);
+    }
+
+    void scheduleInitialReference() {
+        Editor editor = active.get();
+        if (editor == null) return;
+        long expected = generation, epoch = actionEpoch;
+        InputConnection connection = editor.connection();
+        if (connection == null) return;
+        editor.afterHostTurn(() -> {
+            try {
+                if (!current(editor, connection, expected) || composing || dispatching
+                        || !editor.allowSnapshots() || actionEpoch != epoch) return;
+                Snapshot base = snapshot(connection);
+                if (current(editor, connection, expected) && editor.allowSnapshots()
+                        && actionEpoch == epoch && !composing) rememberPlain(connection, base);
+            } catch (Throwable ignored) { /* Optional reference only. */ }
+        });
+    }
+
+    private static void rememberPlain(InputConnection connection, Snapshot base) {
+        JournalingInputConnection wrapper = JournalingInputConnection.forConnection(connection);
+        if (wrapper != null && base != null && base.spans.isEmpty()) {
+            wrapper.journal.rememberPlain(new ImeEditJournal.State(base.text.toString(), base.start, base.end));
+        }
     }
 
     public void end() {
@@ -128,7 +153,7 @@ public final class EditorActionSession {
             boolean historyAction = action == EditorAction.UNDO || action == EditorAction.REDO;
             if (historyAction) {
                 // Keyboard-typed history is independent of the host's undo support.
-                Boolean journaled = journalHistory(editor, connection, expected, action == EditorAction.UNDO);
+                Boolean journaled = journalHistory(editor, connection, expected, action == EditorAction.UNDO, before);
                 if (journaled != null) {
                     EditorProbe.event("route=journal applied=" + journaled);
                     return journaled;
@@ -165,6 +190,8 @@ public final class EditorActionSession {
                 Snapshot after = snapshot(connection);
                 if (after != null && current(editor, connection, expected)) {
                     EditorProbe.event(before.same(after) ? "selectionEffect=unchanged" : "selectionEffect=changed");
+                    if (!composing && editor.allowSnapshots()
+                            && before.text.toString().contentEquals(after.text)) rememberPlain(connection, after);
                     int length = before.text.length();
                     if (!composing && before.same(after) && length > 0
                             && Math.abs(before.start - before.end) != length && actionEpoch == epoch) {
@@ -213,6 +240,7 @@ public final class EditorActionSession {
             boolean selected = result != null && current(editor, connection, expected)
                     && before.text.toString().contentEquals(result.text)
                     && Math.abs(result.end - result.start) == length;
+            if (selected && !composing && editor.allowSnapshots()) rememberPlain(connection, result);
             EditorProbe.event("route=selection accepted=" + accepted + " fullRange=" + selected);
         } catch (Throwable ignored) { EditorProbe.event("route=selection unavailable"); }
     }
@@ -364,13 +392,35 @@ public final class EditorActionSession {
     }
 
     /** Null when the keyboard journal cannot act; the caller keeps the existing paths. */
-    private Boolean journalHistory(Editor editor, InputConnection connection, long expected, boolean isUndo) {
+    private Boolean journalHistory(Editor editor, InputConnection connection, long expected, boolean isUndo, Snapshot live) {
         if (!editor.allowSnapshots()) return null;
         JournalingInputConnection wrapper = JournalingInputConnection.forConnection(connection);
         if (wrapper == null) return null;
         InputConnection raw = wrapper.raw;
         wrapper.seal();
         ImeEditJournal.State state = wrapper.state();
+        // A system gesture or an editor menu may bypass both IME paste callbacks.
+        // Only an explicit Undo can inspect a clip, and only for a matching replacement.
+        if (isUndo && !composing && transaction == null && state != null && live != null
+                && live.spans.isEmpty() && state.text.contentEquals(live.text)
+                && state.start == live.start && state.end == live.end
+                && current(editor, connection, expected) && editor.allowSnapshots()) {
+            ImeEditJournal.State base = wrapper.journal.pasteBase();
+            EditorEditTransaction change = base == null ? null : EditorEditTransaction.capture(
+                    base.text, base.start, base.end, state.text, state.start, state.end);
+            if (change != null && change.insertedEnd > change.offset) {
+                long epoch = actionEpoch;
+                String clip = editor.plainClipForUndo();
+                if (clip != null && clip.length() == change.insertedEnd - change.offset
+                        && state.text.startsWith(clip, change.offset)) {
+                    if (!current(editor, connection, expected) || !editor.allowSnapshots()
+                            || !live.same(snapshot(connection)) || !current(editor, connection, expected)
+                            || !editor.allowSnapshots() || composing || epoch != actionEpoch
+                            || base != wrapper.journal.pasteBase()) return false;
+                    if (wrapper.recordObserved(base, state)) EditorProbe.event("paste=external-match");
+                }
+            }
+        }
         ImeEditJournal.Edit edit = state == null ? null
                 : isUndo ? wrapper.journal.peekUndo(state) : wrapper.journal.peekRedo(state);
         if (!current(editor, connection, expected)) return false;

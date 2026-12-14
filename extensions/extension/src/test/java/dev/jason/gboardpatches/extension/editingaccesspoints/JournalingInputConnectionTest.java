@@ -78,6 +78,78 @@ public class JournalingInputConnectionTest {
         return editor;
     }
 
+    private static final class ExternalHost implements EditorActionSession.Editor {
+        final FakeEditor host = new FakeEditor();
+        final EditorActionSession session = new EditorActionSession();
+        int reads;
+        Runnable duringRead;
+        boolean denied;
+        ExternalHost(String initial, int start, int end) {
+            host.text.append(initial);
+            host.start = start;
+            host.end = end;
+            host.lengthEnd = true;
+            JournalingInputConnection.setPolicy(() -> true);
+            JournalingInputConnection.wrap(host.connection);
+            session.begin(this);
+            session.scheduleInitialReference();
+        }
+        public InputConnection connection() { return host.connection; }
+        public boolean allowSnapshots() { return !denied; }
+        public void afterHostTurn(Runnable task) { task.run(); }
+        public String plainClipForUndo() {
+            reads++;
+            if (duringRead != null) duringRead.run();
+            return host.clipboard;
+        }
+    }
+
+    @Test public void externalPasteFromEmptyMiddleOrSelectionRoundTripsOnce() {
+        for (int i = 0; i < 3; i++) {
+            String initial = i == 0 ? "" : "abcdef";
+            ExternalHost x = new ExternalHost(initial, i == 0 ? 0 : 2, i == 2 ? 5 : i == 0 ? 0 : 2);
+            x.host.replace(x.host.clipboard, false);
+            String after = x.host.text.toString();
+            assertTrue(x.session.execute(EditorAction.UNDO));
+            assertEquals(initial, x.host.text.toString());
+            assertTrue(x.session.execute(EditorAction.REDO));
+            assertEquals(after, x.host.text.toString());
+            assertEquals(1, x.reads);
+            assertEquals(0, x.host.hostUndo);
+        }
+    }
+
+    @Test public void gestureAfterTypingPreservesPreviousUndoStep() {
+        ExternalHost x = new ExternalHost("", 0, 0);
+        JournalingInputConnection.wrap(x.host.connection).commitText("hey", 1);
+        x.host.replace(x.host.clipboard, false);
+        assertTrue(x.session.execute(EditorAction.UNDO));
+        assertEquals("hey", x.host.text.toString());
+        assertTrue(x.session.execute(EditorAction.UNDO));
+        assertEquals("", x.host.text.toString());
+        assertEquals(1, x.reads);
+    }
+
+    @Test public void neverGuessExternalPasteOrApplyAcrossFocusAndTextChanges() {
+        for (int mode = 0; mode < 8; mode++) {
+            ExternalHost x = new ExternalHost("abc", 1, 1);
+            x.host.replace(x.host.clipboard, false);
+            switch (mode) {
+                case 0 -> x.host.clipboard = null;
+                case 1 -> x.host.clipboard = "different";
+                case 2 -> x.host.start = x.host.end = 0;
+                case 3 -> x.host.text.setCharAt(0, 'x');
+                case 4 -> x.denied = true;
+                case 5 -> x.duringRead = x.session::end;
+                case 6 -> x.duringRead = () -> x.host.text.append('X');
+                case 7 -> x.session.onSelectionUpdated(1, 1, 0, 1);
+            }
+            assertFalse(x.session.execute(EditorAction.UNDO));
+            assertEquals(0, x.host.mutations);
+            if (mode == 2 || mode == 3 || mode == 4 || mode == 7) assertEquals(0, x.reads);
+        }
+    }
+
     @After public void tearDown() {
         JournalingInputConnection.setReader(null);
         JournalingInputConnection.setPolicy(null);

@@ -60,6 +60,24 @@ public final class GboardEditingAccessPointsRuntime {
                     @Override public void afterHostTurn(Runnable task) {
                         new android.os.Handler(Looper.getMainLooper()).postDelayed(task, 64);
                     }
+                    @Override public String plainClipForUndo() {
+                        try {
+                            InputMethodService ime = reference.get();
+                            if (ime == null || !allowSnapshots() || !enabled(ime, EditorAction.UNDO)) return null;
+                            android.content.ClipData clip = ime.getSystemService(
+                                    android.content.ClipboardManager.class).getPrimaryClip();
+                            if (clip == null || clip.getItemCount() != 1) return null;
+                            android.os.PersistableBundle extras = clip.getDescription().getExtras();
+                            if (extras != null && extras.getBoolean("android.content.extra.IS_SENSITIVE", false))
+                                return null;
+                            android.content.ClipData.Item item = clip.getItemAt(0);
+                            CharSequence text = item.getText();
+                            if (item.getUri() != null || item.getIntent() != null || item.getHtmlText() != null
+                                    || text == null || text.length() > ImeEditJournal.MAX_CHARACTERS
+                                    || text instanceof android.text.Spanned) return null;
+                            return text.toString();
+                        } catch (RuntimeException unavailable) { return null; }
+                    }
                     @Override public boolean allowSnapshots() {
                         InputMethodService current = reference.get();
                         android.view.inputmethod.EditorInfo info = current == null
@@ -78,6 +96,7 @@ public final class GboardEditingAccessPointsRuntime {
                 boolean record = enabled(ime, EditorAction.UNDO) && editor.allowSnapshots();
                 EditorProbe.start(ime, record);
                 JournalingInputConnection.setPolicy(() -> record);
+                if (record) SESSION.scheduleInitialReference();
                 if (record && !journalReported) {
                     android.view.inputmethod.InputConnection current = ime.getCurrentInputConnection();
                     if (current != null && !(current instanceof JournalingInputConnection)) {
