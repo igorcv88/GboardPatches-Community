@@ -327,7 +327,8 @@ public final class ClipboardSyncService extends Service {
 
     private boolean startWebPortal(int port, boolean pairingRequired, String pairingCode,
             String loopbackIngressToken) {
-        ClipboardSyncWebPortal.ClipboardBridge bridge = new ClipboardSyncWebPortal.ClipboardBridge() {
+        class SessionBridge implements ClipboardSyncWebPortal.ClipboardBridge {
+            ClipboardSyncWebPortal owner;
             @Override
             public void applyDesktopClipboard(String text) {
                 applyWebClipboardToPhone(text);
@@ -336,9 +337,11 @@ public final class ClipboardSyncService extends Service {
             @Override
             public void applyDesktopClipboardImage(byte[] imageBytes, String mimeType,
                     String fileName) {
-                applyWebClipboardImageToPhone(imageBytes, mimeType, fileName);
+                if (!imageTransferActive(owner)) throw new IllegalStateException("Inactive image session");
+                applyWebClipboardImageToPhone(owner, imageBytes, mimeType);
             }
-        };
+        }
+        SessionBridge bridge = new SessionBridge();
         boolean images = WebClipboardPreferences.imagesEnabled(WebClipboardPreferences.preferences(this));
         File mediaCacheRoot = new File(getCacheDir(), "web-clipboard-media");
         ClipboardSyncWebPortal portal = new ClipboardSyncWebPortal(
@@ -350,6 +353,7 @@ public final class ClipboardSyncService extends Service {
                         pairingRequired,
                         pairingCode,
                         loopbackIngressToken, images));
+        bridge.owner = portal;
         try {
             portal.start();
             webPortal = portal;
@@ -483,8 +487,7 @@ public final class ClipboardSyncService extends Service {
         updateNotification("Clipboard applied from Web");
     }
 
-    private void applyWebClipboardImageToPhone(byte[] imageBytes, String mimeType,
-            String fileName) {
+    private void applyWebClipboardImageToPhone(ClipboardSyncWebPortal owner, byte[] imageBytes, String mimeType) {
         if (imageBytes == null || imageBytes.length == 0
                 || imageBytes.length > WebClipboardMediaStore.MAX_IMAGE_BYTES) {
             throw new IllegalArgumentException("Invalid clipboard image payload");
@@ -508,6 +511,10 @@ public final class ClipboardSyncService extends Service {
                 ClipboardSyncIngressContract.WEB_CLIPBOARD_LABEL,
                 new String[] { resolvedMime });
         ClipData clipData = new ClipData(description, new ClipData.Item(contentUri));
+        if (!imageTransferActive(owner)) {
+            targetFile.delete();
+            throw new IllegalStateException("Image session changed");
+        }
         try {
             webImageEchoSuppressor.markWebApplied(sha256, SystemClock.elapsedRealtime());
             clipboardManager.setPrimaryClip(clipData);
