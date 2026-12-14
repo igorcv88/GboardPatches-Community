@@ -143,8 +143,14 @@ public class JournalingInputConnectionTest {
         assertEquals(pasted, x.host.text.toString());
         assertEquals(2, x.host.mutations);
         assertEquals(1, x.host.hostUndo);
-        if (Math.max(initial.length(), pasted.length()) > 32768)
+        if (Math.max(initial.length(), pasted.length()) > 32768) {
             assertEquals(0, JournalingInputConnection.forConnection(x.host.connection).journal.undoSize());
+            assertFalse(x.session.execute(EditorAction.REDO));
+            assertEquals(1, x.host.hostUndo);
+            assertTrue(x.session.execute(EditorAction.UNDO));
+            assertFalse(x.session.execute(EditorAction.UNDO));
+            assertEquals(1, x.host.hostUndo);
+        }
     }
 
     @Test public void exactUtf16BoundariesAndMixedUnicode() {

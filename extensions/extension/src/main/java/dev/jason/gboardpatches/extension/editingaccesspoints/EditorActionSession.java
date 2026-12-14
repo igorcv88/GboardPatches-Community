@@ -313,6 +313,8 @@ public final class EditorActionSession {
 
     private static String verifiedSelection(Snapshot state, CharSequence exposed) {
         if (state == null || !state.spans.isEmpty() || state.start == state.end) return null;
+        if (exposed instanceof Spanned styled && styled.getSpans(0, styled.length(), Object.class).length != 0)
+            return null;
         int low = Math.min(state.start, state.end), high = Math.max(state.start, state.end);
         if (!EditorEditTransaction.boundary(state.text.toString(), low)
                 || !EditorEditTransaction.boundary(state.text.toString(), high)) return null;
@@ -501,7 +503,16 @@ public final class EditorActionSession {
             return null;
         }
         if (largeStep != null && largeStep.matches(live.text.toString(), live.start, live.end)) {
-            if ((action == EditorAction.UNDO) == largeStep.undone) return null;
+            if ((action == EditorAction.UNDO) == largeStep.undone) {
+                // Never fall through to a duplicate native action at the end of the step.
+                if (largeStep.undone && live.text.length() <= EditorEditTransaction.MAX_CHARACTERS
+                        && wrapper.journal.canUndo(new ImeEditJournal.State(
+                                live.text.toString(), live.start, live.end))) {
+                    forgetLarge();
+                    return null;
+                }
+                return false;
+            }
             return applyLarge(editor, connection, wrapper, expected, epoch, live, largeStep);
         }
         largeStep = null;
@@ -755,8 +766,10 @@ public final class EditorActionSession {
         request.hintMaxChars = limit;
         request.flags = InputConnection.GET_TEXT_WITH_STYLES;
         ExtractedText value = connection.getExtractedText(request, 0);
-        if (EditorProbe.enabled()) EditorProbe.event("snapshot=" + EditorProbe.eligibility(value));
         String quality = EditorProbe.eligibility(value, limit);
+        if (EditorProbe.enabled()) EditorProbe.event("snapshot=" +
+                (("full".equals(quality) || "full-length-end".equals(quality))
+                        && value.text.length() > EditorEditTransaction.MAX_CHARACTERS ? "large-full" : quality));
         if (!"full".equals(quality) && !"full-length-end".equals(quality)) return null;
         CharSequence frozen = value.text instanceof Spanned ? new SpannedString(value.text) : value.text.toString();
         if (frozen.length() > limit

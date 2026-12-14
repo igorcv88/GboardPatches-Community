@@ -3215,8 +3215,8 @@
         <translation locale="zh-Hant">功能</translation>
     </string>
     <string name="gboard_edit_ap_summary">
-        <translation locale="en">Add Select All, Copy, Cut, Paste, Undo and Redo to the menu. Local undo covers captured toolbar Paste/Cut and verified native clipboard text in eligible fields up to 32,768 UTF-16 units. Other host paste depends on the app.</translation>
-        <translation locale="zh-Hant">將全選、複製、剪下、貼上、復原與重做加入選單。本機復原支援已擷取的工具列貼上／剪下與已驗證的原生剪貼簿文字，限可讀取且不超過 32,768 個 UTF-16 單位的文字欄位；其他應用程式貼上由應用程式處理。</translation>
+        <translation locale="en">Add Select All, Copy, Cut, Paste, Undo and Redo to the menu. Local undo covers captured toolbar Paste/Cut and verified native clipboard text in eligible fields up to 32,768 UTF-16 units. One verified external plain-text paste can be recovered in a complete field up to 262,144 UTF-16 units.</translation>
+        <translation locale="zh-Hant">將全選、複製、剪下、貼上、復原與重做加入選單。本機復原支援已擷取的工具列貼上／剪下與已驗證的原生剪貼簿文字，限可讀取且不超過 32,768 個 UTF-16 單位的文字欄位；完整可讀且不超過 262,144 個 UTF-16 單位的欄位可復原一次經驗證的外部純文字貼上。</translation>
     </string>
     <string name="gboard_edit_ap_restart">
         <translation locale="en">Changes take effect after you force stop and restart Gboard.</translation>
