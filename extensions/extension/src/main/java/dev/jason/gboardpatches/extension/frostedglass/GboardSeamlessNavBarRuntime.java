@@ -14,7 +14,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Map;
 import java.util.WeakHashMap;
-import androidx.annotation.RequiresApi;
 import dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext;
 
 /**
@@ -22,7 +21,7 @@ import dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext;
  * Window navigation styling is taken over only while a frosted nav-strip surface exists.
  * Never changes IME geometry.
  */
-@RequiresApi(Build.VERSION_CODES.S)
+@android.annotation.TargetApi(Build.VERSION_CODES.S)
 public final class GboardSeamlessNavBarRuntime {
     private static final int EDGE_FLAGS = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
