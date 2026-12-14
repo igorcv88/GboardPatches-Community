@@ -987,9 +987,11 @@
           "anchor_family_id": "dedicated_bytecode",
           "phase": "dedicated",
           "order": 1700,
-          "required_bindings": [],
+          "required_bindings": [
+            "community_search_touch"
+          ],
           "runtime_calls": [
-            "FLOW_MODE_RUNTIME_MAP_KEY_CODE"
+            "FLOW_MODE_RUNTIME_OBSERVE_TOUCH"
           ]
         }
       ]

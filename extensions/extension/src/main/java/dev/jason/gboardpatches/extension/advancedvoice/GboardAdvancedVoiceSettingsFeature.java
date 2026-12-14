@@ -250,16 +250,13 @@ public final class GboardAdvancedVoiceSettingsFeature
                     enabledSummary,
                     true,
                     enabled,
-                    value -> saveEnabled(host, context, value))
-                    .setRestartRequired(GboardAdvancedVoiceSettings.PREF_KEY_ENABLED));
+                    value -> saveEnabled(host, context, value)));
             behaviorRows.add(new GboardPatchesSettingsContract.ToggleRow(
                     zhTwPunctuationTitle,
                     zhTwPunctuationSummary,
                     enabled,
                     zhTwPunctuationEnabled,
-                    value -> saveZhTwPunctuationEnabled(context, value))
-                    .setRestartRequired(
-                            GboardAdvancedVoiceSettings.PREF_KEY_ZH_TW_PUNCTUATION_ENABLED));
+                    value -> saveZhTwPunctuationEnabled(context, value)));
             behaviorRows.add(new GboardPatchesSettingsContract.SelectorRow(
                     ramblerAutoStopTitle,
                     ramblerAutoStopSummary,

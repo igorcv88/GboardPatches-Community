@@ -70,9 +70,9 @@ public final class GboardRamblerAutoStopSettings {
     /** Runtime read inside the keyboard process; unavailable storage keeps the feature off. */
     public static int readRuntimeSeconds(Context context) {
         try {
-            Integer seconds = GboardPatchesSettings.readRuntimeSetting(
-                    context, GboardRamblerAutoStopSettings::readSeconds, DEFAULT_SECONDS);
-            return seconds == null ? DEFAULT_SECONDS : seconds.intValue();
+            SharedPreferences prefs = dev.jason.gboardpatches.extension.flagsettings
+                    .GboardFlagRuntimeContext.preferencesOrNull(context);
+            return prefs == null ? DEFAULT_SECONDS : readSeconds(prefs);
         } catch (Throwable unreadable) {
             return DEFAULT_SECONDS;
         }

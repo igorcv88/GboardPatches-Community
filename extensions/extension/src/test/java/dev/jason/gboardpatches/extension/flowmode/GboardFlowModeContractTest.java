@@ -149,4 +149,13 @@ public final class GboardFlowModeContractTest {
                     throw new AssertionError("preferences failure");
                 });
     }
+
+    @Test public void cadenceRequiresSustainedShortTapsAndResetsAfterPauseOrHold() {
+        GboardFlowModeRuntime.Cadence cadence = new GboardFlowModeRuntime.Cadence();
+        for (int i = 1; i <= 4; i++) Assert.assertFalse(cadence.accept(i * 150, 40));
+        Assert.assertTrue(cadence.accept(750, 40));
+        Assert.assertFalse(cadence.accept(1200, 40));
+        Assert.assertFalse(cadence.accept(1500, 260));
+        Assert.assertFalse(cadence.accept(1600, 50));
+    }
 }

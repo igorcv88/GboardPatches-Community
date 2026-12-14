@@ -109,8 +109,7 @@ public final class GboardAiWritingToolsSettingsFeature
                     enabledSummary,
                     true,
                     enabled,
-                    value -> GboardAiWritingToolsSettings.writeEnabled(preferences, value))
-                    .setRestartRequired(GboardAiWritingToolsSettings.PREF_KEY_ENABLED));
+                    value -> GboardAiWritingToolsSettings.writeEnabled(preferences, value)));
             behaviorRows.add(new GboardPatchesSettingsContract.ToggleRow(
                     allKeyboardsTitle,
                     allKeyboardsSummary,
@@ -118,8 +117,7 @@ public final class GboardAiWritingToolsSettingsFeature
                     allKeyboardsEnabled,
                     value -> GboardAiWritingToolsSettings.writeAllKeyboardsEnabled(
                             preferences,
-                            value))
-                    .setRestartRequired(GboardAiWritingToolsSettings.PREF_KEY_ALL_KEYBOARDS));
+                            value)));
             behaviorRows.add(new GboardPatchesSettingsContract.SelectorRow(
                     backendTypeTitle,
                     backendTypeSummary,
