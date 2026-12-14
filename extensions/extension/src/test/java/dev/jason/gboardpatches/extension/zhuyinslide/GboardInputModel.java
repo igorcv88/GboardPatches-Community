@@ -61,6 +61,12 @@ public final class GboardInputModel {
         public void m(Metadata metadata){a=metadata.d;actions.clear();for(Action action:metadata.f)actions.put(action.c,action);ids=metadata.h.clone();labels=new ArrayList<>(metadata.g);}
         public void v(Action action){actions.put(action.c,action);}
         public void w(int[] values,List<CharSequence> texts){ids=values.clone();labels=new ArrayList<>(texts);}
+        // SoftKeyDef builder label-array setter used by Community Top Row on 18.8.3.
+        public void x(int[] values,Object[] texts) {
+            List<CharSequence> converted = new ArrayList<>(texts.length);
+            for (Object text : texts) converted.add((CharSequence) text);
+            w(values, converted);
+        }
         public Metadata b(){Metadata result=new Metadata();result.d=a;result.f=Wns.n(actions.values());result.g=Wns.n(labels);result.h=ids.clone();return result;}
     }
     public static class BasePreferences { public boolean enabled; public boolean x(int id,boolean fallback){return enabled;} }
