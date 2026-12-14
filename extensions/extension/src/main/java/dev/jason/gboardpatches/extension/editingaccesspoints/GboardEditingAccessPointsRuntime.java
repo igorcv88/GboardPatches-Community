@@ -130,6 +130,7 @@ public final class GboardEditingAccessPointsRuntime {
                     }
                 };
                 SESSION.begin(editor);
+                dev.jason.gboardpatches.extension.secondtoolbar.GboardSecondToolbarLifecycleRuntime.start(ime);
                 boolean record = enabled(ime, EditorAction.UNDO) && editor.allowSnapshots();
                 EditorProbe.start(ime, record);
                 JournalingInputConnection.setPolicy(() -> record);
@@ -148,6 +149,7 @@ public final class GboardEditingAccessPointsRuntime {
     }
 
     public static void end() {
+        dev.jason.gboardpatches.extension.secondtoolbar.GboardSecondToolbarLifecycleRuntime.end();
         dev.jason.gboardpatches.extension.clipboard.TermuxClipboardSuggestion.suspend();
         try {
             String counters = JournalingInputConnection.drainCounters();
@@ -205,7 +207,9 @@ public final class GboardEditingAccessPointsRuntime {
         return null;
     }
 
-    public static void click(EditorAction action) {
+    public static void click(EditorAction action) { tryClick(action); }
+
+    public static boolean tryClick(EditorAction action) {
         try {
             // Stock AP clicks are synchronous UI callbacks. Do not queue stale edits.
             if (Looper.myLooper() == Looper.getMainLooper() && enabled(service.get(), action)) {
@@ -214,9 +218,11 @@ public final class GboardEditingAccessPointsRuntime {
                     dev.jason.gboardpatches.extension.quicktoolbar.QuickToolbar1803Runtime
                             .afterSuccessfulHistoryAction();
                 }
+                return applied;
             }
         } catch (Throwable ignored) {
             // Descriptor callbacks must not escape into Gboard.
         }
+        return false;
     }
 }

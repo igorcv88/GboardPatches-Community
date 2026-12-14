@@ -1,6 +1,7 @@
 package dev.jason.gboardpatches.extension.editingaccesspoints;
 
 import android.content.Context;
+import dev.jason.gboardpatches.extension.secondtoolbar.*;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -23,6 +24,10 @@ public final class GboardEditingAccessPoints1803Contribution {
             prepare(context.getClassLoader());
             List<String> result = extend(stock,
                     action -> GboardEditingAccessPointsRuntime.enabled(context, action));
+            if (GboardSecondToolbarLifecycleRuntime.isToolbarToggleEnabled(context)
+                    && !result.contains(GboardSecondToolbarConfig.TOOLBAR_TOGGLE_TOKEN)) {
+                result.add(GboardSecondToolbarConfig.TOOLBAR_TOGGLE_TOKEN);
+            }
             Class<?> catalog = Class.forName("vxe", false, original.getClass().getClassLoader());
             Method copy = catalog.getDeclaredMethod("n", Collection.class);
             copy.setAccessible(true);
@@ -53,6 +58,10 @@ public final class GboardEditingAccessPoints1803Contribution {
         if (controller == null || context == null) return;
         prepare(controller.getClass().getClassLoader());
         Handles binding = handles;
+        if (GboardSecondToolbarLifecycleRuntime.isToolbarToggleEnabled(context)) {
+            binding.register(controller, GboardSecondToolbarConfig.TOOLBAR_TOGGLE_TOKEN,
+                    android.R.drawable.ic_menu_sort_by_size, "Second toolbar", GboardSecondToolbarRuntime::toggleLive);
+        }
         for (EditorAction action : EditorAction.values()) {
             if (GboardEditingAccessPointsRuntime.enabled(context, action)) {
                 int icon = switch (action) {
@@ -67,7 +76,7 @@ public final class GboardEditingAccessPoints1803Contribution {
                     continue;
                 }
                 String label = label(action);
-                binding.register(controller, action, icon, label,
+                binding.register(controller, action.token, icon, label,
                         () -> GboardEditingAccessPointsRuntime.click(action));
             }
         }
@@ -115,10 +124,10 @@ public final class GboardEditingAccessPoints1803Contribution {
             description = field(builder, "e");
         }
 
-        void register(Object controller, EditorAction action, int iconId,
+        void register(Object controller, String action, int iconId,
                 String text, Runnable callback) throws ReflectiveOperationException {
             Object builder = factory.invoke(null);
-            token.invoke(builder, action.token);
+            token.invoke(builder, action);
             icon.invoke(builder, iconId);
             title.set(builder, text);
             description.set(builder, text);

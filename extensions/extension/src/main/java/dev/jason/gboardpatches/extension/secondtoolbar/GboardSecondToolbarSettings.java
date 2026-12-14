@@ -24,7 +24,7 @@ public final class GboardSecondToolbarSettings {
     /** Community 18.0.3 has no upstream preferencesOrNull accessor.
      * Never open credential-protected storage before unlock, or substitute device-protected data.
      */
-    private static SharedPreferences preferencesOrNull(Context context) {
+    static SharedPreferences preferencesOrNull(Context context) {
         if (context == null) return null;
         try {
             UserManager users = context.getSystemService(UserManager.class);
@@ -106,8 +106,7 @@ public final class GboardSecondToolbarSettings {
                         GboardSecondToolbarConfig.DEFAULT_VISIBLE_COUNT,
                         GboardSecondToolbarConfig.DEFAULT_ICON_SCALE_PERCENT,
                         GboardSecondToolbarConfig.DEFAULT_ROW_HEIGHT_PERCENT,
-                        Collections.emptyList(),
-                        Collections.emptyList());
+                        Collections.emptyList(), Collections.emptyList(), autoCloseAfterTap);
             }
             String position = GboardSecondToolbarConfig.sanitizePosition(readStringDirect(
                     preferences,
