@@ -1,6 +1,9 @@
 package dev.jason.gboardpatches.patches.gboard.shared.runtimeabi
 
 internal enum class RuntimeCallId(internal val encodedAbi: String) {
+    SWIPE_DISMISS_RUNTIME_ON_HEADER_TOUCH("Ldev/jason/gboardpatches/extension/swipedismiss/GboardSwipeDismissRuntime;->onHeaderTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z"),
+    SHIFT_DELETE_RUNTIME_ON_TOUCH_EVENT("Ldev/jason/gboardpatches/extension/shiftdelete/GboardShiftDeleteRuntime;->onTouchEvent(Landroid/view/MotionEvent;)V"),
+    SHIFT_DELETE_RUNTIME_REMAP_INPUT("Ldev/jason/gboardpatches/extension/shiftdelete/GboardShiftDeleteRuntime;->remapInput(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
     FROSTED_GLASS_RUNTIME_ON_APPLY_NAV_BAR_EXIT("Ldev/jason/gboardpatches/extension/frostedglass/GboardFrostedGlassLifecycleRuntime;->onApplyNavBarExit(Ljava/lang/Object;)V"),
     FROSTED_GLASS_RUNTIME_ON_APPLY_NAV_BAR_ENTRY("Ldev/jason/gboardpatches/extension/frostedglass/GboardFrostedGlassLifecycleRuntime;->onApplyNavBarEntry(Landroid/view/Window;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
     CLIPBOARD_SELECT_ALL_INTERCEPT_TOUCH("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardSelectAllRuntime;->interceptTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z"),

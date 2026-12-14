@@ -22,6 +22,26 @@ public final class GboardPatchesSettings {
         return lookupContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE);
     }
 
+    public static SharedPreferences preferencesOrNull(Context context) {
+        return dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext.preferencesOrNull(context);
+    }
+
+    public static boolean isUserUnlocked(Context context) {
+        return dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext.isUserUnlocked(context);
+    }
+
+    public static <T> T readRuntimeSetting(Context context,
+            java.util.function.Function<SharedPreferences, T> reader, T fallback) {
+        try {
+            SharedPreferences preferences = preferencesOrNull(context);
+            if (preferences == null) return fallback;
+            T value = reader.apply(preferences);
+            return value != null ? value : fallback;
+        } catch (RuntimeException unavailable) {
+            return fallback;
+        }
+    }
+
     public static void ensureDefaults(Context context) {
         if (context == null) {
             return;

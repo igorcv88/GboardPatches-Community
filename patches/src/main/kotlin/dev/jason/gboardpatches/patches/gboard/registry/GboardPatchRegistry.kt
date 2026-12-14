@@ -1,5 +1,9 @@
 package dev.jason.gboardpatches.patches.gboard.registry
 
+import dev.jason.gboardpatches.patches.gboard.features.swipedismiss.gboardSwipeDismissBytecodePatch
+import dev.jason.gboardpatches.patches.gboard.features.swipedismiss.gboardSwipeDismissFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.shiftdelete.gboardShiftDeleteBytecodePatch
+import dev.jason.gboardpatches.patches.gboard.features.shiftdelete.gboardShiftDeleteFeatureMarkerPatch
 import app.morphe.patcher.patch.Patch
 import dev.jason.gboardpatches.patches.gboard.features.editingaccesspoints.gboardEditingAccessPointsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.editingaccesspoints.gboardEditingAccessPointsLifecyclePatch
@@ -811,6 +815,8 @@ object GboardPublishedPatchCatalog {
         gboardManualIncognitoModePatch,
         gboardFloatingWebSearchPatch,
         gboardEditingAccessPointsPatch,
+        gboardShiftDeletePatch,
+        gboardSwipeDismissPatch,
         gboardSimpleCalculatorPatch,
         gboardAdvancedVoiceTypingPatch,
         gboardBluetoothMicrophonePatch,
@@ -901,4 +907,38 @@ object GboardPublishedPatchCatalog {
             val values: Map<String, Any?>?,
         )
     }
+}
+
+@Suppress("unused")
+val gboardShiftDeletePatch = gboardPublicResourcePatch(
+    featureId = "shift_backspace_forward_delete",
+    name = "Shift + Backspace Forward Delete",
+    description = "按住 Shift 再按退格鍵，會刪除游標右邊的字，作用等同電腦鍵盤的 Delete 鍵。\n" +
+        "Hold Shift and press Backspace to delete the character after the cursor, like the Delete key on a computer keyboard.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+
+    dependsOn(
+        gboardPatchesSettingsPatch,
+        gboardShiftDeleteFeatureMarkerPatch,
+        gboardShiftDeleteBytecodePatch,
+    )
+}
+
+@Suppress("unused")
+val gboardSwipeDismissPatch = gboardPublicResourcePatch(
+    featureId = "swipe_down_to_dismiss_keyboard",
+    name = "Swipe Down to Dismiss Keyboard",
+    description = "從建議列或工具列向下滑動以關閉鍵盤。\n" +
+        "Swipe down from the suggestions or toolbar to close the keyboard.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+
+    dependsOn(
+        gboardPatchesSettingsPatch,
+        gboardSwipeDismissFeatureMarkerPatch,
+        gboardSwipeDismissBytecodePatch,
+    )
 }

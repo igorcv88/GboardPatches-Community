@@ -45,6 +45,8 @@ public final class GboardKeyboardToolsSettingsGroupFeature
                         new GboardCursorTrackpadSettingsFeature(context),
                         new GboardOcrSettingsFeature(context),
                         new GboardFloatingWebSearchSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.shiftdelete.GboardShiftDeleteSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.swipedismiss.GboardSwipeDismissSettingsFeature(context),
                         new GboardCalculatorSettingsFeature(context)));
     }
 
