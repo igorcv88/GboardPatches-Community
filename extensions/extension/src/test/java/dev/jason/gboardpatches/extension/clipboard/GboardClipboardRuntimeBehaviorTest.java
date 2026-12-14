@@ -606,7 +606,7 @@ public final class GboardClipboardRuntimeBehaviorTest {
                 provider.ids());
         Assert.assertEquals(Arrays.asList(
                 "cleanup:3", "delete:3", "cleanup:6", "delete:6"), targetEvents());
-        Object count = getField(dataHandler, "g");
+        Object count = getField(dataHandler, "f");
         Assert.assertEquals(5, ((java.util.concurrent.atomic.AtomicInteger) count).get());
     }
 
@@ -631,7 +631,7 @@ public final class GboardClipboardRuntimeBehaviorTest {
 
         Assert.assertEquals(new HashSet<Long>(Arrays.asList(81L, 82L)), provider.ids());
         Assert.assertEquals(Arrays.asList("cleanup-failed:81"), targetEvents());
-        Object count = getField(dataHandler, "g");
+        Object count = getField(dataHandler, "f");
         Assert.assertEquals(2, ((java.util.concurrent.atomic.AtomicInteger) count).get());
     }
 
@@ -719,14 +719,14 @@ public final class GboardClipboardRuntimeBehaviorTest {
 
     private void setClipText(Object clip, String text) throws Exception {
         Object model = getField(clip, "g");
-        Field field = model.getClass().getDeclaredField("c");
+        Field field = model.getClass().getDeclaredField("a");
         field.setAccessible(true);
         field.set(model, text);
     }
 
     private String getClipText(Object clip) throws Exception {
         Object model = getField(clip, "g");
-        Field field = model.getClass().getDeclaredField("c");
+        Field field = model.getClass().getDeclaredField("a");
         field.setAccessible(true);
         return (String) field.get(model);
     }
