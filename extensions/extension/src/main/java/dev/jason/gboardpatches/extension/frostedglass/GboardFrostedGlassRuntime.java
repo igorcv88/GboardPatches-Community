@@ -3,6 +3,7 @@ package dev.jason.gboardpatches.extension.frostedglass;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -308,11 +309,10 @@ public final class GboardFrostedGlassRuntime {
                 Log.i(TAG, "background blur drawable unavailable; trying RenderNode blur");
             }
             if (blurDrawable != null) {
-                Drawable combined = original == null
-                        ? (Drawable) blurDrawable
-                        : new LayerDrawable(new Drawable[]{original, (Drawable) blurDrawable});
+                Drawable combined = localLayers(original, (Drawable) blurDrawable);
                 keyboardRoot.setBackground(combined);
-                keyboardRoot.invalidate();
+                // Give the newly attached blur a draw after the first frame, without relayout.
+                keyboardRoot.postInvalidateOnAnimation();
                 state.localBlurView = keyboardRoot;
                 state.localBlurDrawable = blurDrawable;
                 state.localOriginalBackground = original;
@@ -544,8 +544,24 @@ public final class GboardFrostedGlassRuntime {
         }
     }
 
-    private static boolean isThemeSurfaceTag(String tag) {
-        return tag.equals(".keyboard-base-area")
+    static Drawable localLayers(Drawable original, Drawable blur) {
+        Drawable[] layers = original == null ? new Drawable[]{blur} : new Drawable[]{original, blur};
+        return new LayerDrawable(layers) {
+            @Override public void draw(Canvas canvas) {
+                // Software previews cannot draw the blur's RenderNode.
+                if (canvas.isHardwareAccelerated()) {
+                    super.draw(canvas);
+                } else if (original != null) {
+                    original.draw(canvas);
+                }
+            }
+        };
+    }
+
+    static boolean isThemeSurfaceTag(String tag) {
+        return tag.equals(".navbar.for-expression-footer")
+                || tag.startsWith(".navbar.for-expression-footer.")
+                || tag.equals(".keyboard-base-area")
                 || tag.equals(".keyboard-base-area.keyboard-outline")
                 || tag.contains(".keyboard-header-area")
                 || tag.contains(".keyboard-body-area")

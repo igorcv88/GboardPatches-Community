@@ -21,6 +21,27 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=33,manifest=Config.NONE,shadows={GboardFrostedGlassRuntimeTest.BlurWindow.class,GboardFrostedGlassRuntimeTest.BlurManager.class})
 public class GboardFrostedGlassRuntimeTest {
+    @Test public void softwarePreviewSkipsHardwareBlurWithOrWithoutOriginal() {
+        android.graphics.Canvas canvas = new android.graphics.Canvas();
+        int[] draws = {0};
+        Drawable original = new android.graphics.drawable.ColorDrawable() {
+            @Override public void draw(android.graphics.Canvas c) { draws[0]++; }
+        };
+        Drawable blur = new android.graphics.drawable.ColorDrawable() {
+            @Override public void draw(android.graphics.Canvas c) { fail("hardware blur"); }
+        };
+        GboardFrostedGlassRuntime.localLayers(original, blur).draw(canvas);
+        GboardFrostedGlassRuntime.localLayers(null, blur).draw(canvas);
+        assertEquals(1, draws[0]);
+    }
+
+    @Test public void expressionFooterOpacityExcludesTabAccents() {
+        assertTrue(GboardFrostedGlassRuntime.isThemeSurfaceTag(".navbar.for-expression-footer"));
+        assertTrue(GboardFrostedGlassRuntime.isThemeSurfaceTag(".navbar.for-expression-footer.dark"));
+        assertFalse(GboardFrostedGlassRuntime.isThemeSurfaceTag(".navbar.for-expression-footer-extra"));
+        assertFalse(GboardFrostedGlassRuntime.isThemeSurfaceTag(".scrollable-expression-tab.selected"));
+    }
+
     @Implements(className="android.view.WindowManagerImpl",isInAndroidSdk=false)
     public static class BlurManager extends org.robolectric.shadows.ShadowWindowManagerImpl {
         @Implementation protected boolean isCrossWindowBlurEnabled() { return true; }
