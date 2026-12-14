@@ -57,6 +57,9 @@ public final class GboardEditingAccessPointsRuntime {
                         return current == null ? null
                                 : JournalingInputConnection.unwrap(current.getCurrentInputConnection());
                     }
+                    @Override public void afterHostTurn(Runnable task) {
+                        new android.os.Handler(Looper.getMainLooper()).postDelayed(task, 64);
+                    }
                     @Override public boolean allowSnapshots() {
                         InputMethodService current = reference.get();
                         android.view.inputmethod.EditorInfo info = current == null
@@ -120,6 +123,7 @@ public final class GboardEditingAccessPointsRuntime {
             if (Looper.myLooper() != Looper.getMainLooper()
                     || !enabled(service.get(), EditorAction.UNDO)) return;
             long token = SESSION.beginNativePaste(text);
+            EditorProbe.event(token == 0 ? "paste=skipped" : "paste=pending");
             if (token != 0) new android.os.Handler(Looper.getMainLooper())
                     .postDelayed(() -> SESSION.expireNativePaste(token), 1500);
         } catch (Throwable ignored) { /* Capture is optional; leave stock insertion untouched. */ }

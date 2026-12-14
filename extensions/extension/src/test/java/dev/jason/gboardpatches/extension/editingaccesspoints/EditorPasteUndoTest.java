@@ -11,7 +11,9 @@ public class EditorPasteUndoTest {
         String text = "before after", clip = "😃\n colado";
         int start = 7, end = 7, commits, nativeCalls;
         boolean privateField, partial, nativeNoOp = true;
-        Runnable onRead;
+        Runnable onRead, deferred;
+        int selections;
+        @Override public void afterHostTurn(Runnable task) { deferred = task; }
         final InputConnection connection = (InputConnection) Proxy.newProxyInstance(
                 getClass().getClassLoader(), new Class<?>[] {InputConnection.class}, (p, m, a) -> {
             switch (m.getName()) {
@@ -33,7 +35,7 @@ public class EditorPasteUndoTest {
                     else if (!nativeNoOp) replace("unexpected");
                     return true; // Acknowledged no-op for undo/redo reproduces the report.
                 }
-                case "setSelection": start = (Integer) a[0]; end = (Integer) a[1]; return true;
+                case "setSelection": selections++; start = (Integer) a[0]; end = (Integer) a[1]; return true;
                 case "commitText": commits++; replace(a[0].toString()); return true;
             }
             if (m.getReturnType() == boolean.class) return false;
@@ -229,4 +231,54 @@ public class EditorPasteUndoTest {
         assertFalse(s.execute(EditorAction.UNDO));assertEquals(0,h.commits);
     }
 
+
+    @Test public void acknowledgedSelectAllChecksAgainBeforeApplyingKnownRange() {
+        Host h = new Host();
+        EditorActionSession s = new EditorActionSession();
+        s.begin(h);
+        assertTrue(s.execute(EditorAction.SELECT_ALL));
+        assertEquals(0, h.selections);
+        h.deferred.run();
+        assertEquals(1, h.selections);
+        assertEquals(0, h.start);
+        assertEquals(h.text.length(), h.end);
+    }
+
+    @Test public void lateSelectionNeverOverridesHostOrNewSession() {
+        for (int mode = 0; mode < 8; mode++) {
+            Host h = new Host();
+            EditorActionSession s = new EditorActionSession();
+            s.begin(h);
+            s.execute(EditorAction.SELECT_ALL);
+            switch (mode) {
+                case 0: h.start = 0; h.end = h.text.length(); break;
+                case 1: h.text += "more"; break;
+                case 2: s.begin(new Host()); break;
+                case 3: h.privateField = true; break;
+                case 4: s.onSelectionUpdated(1, 1, -1, -1); break;
+                case 5: s.onSelectionUpdated(7, 7, 1, 7); break;
+                case 6: s.execute(EditorAction.COPY); break;
+                case 7: h.partial = true; break;
+            }
+            h.deferred.run();
+            assertEquals(0, h.selections);
+        }
+    }
+
+    @Test public void nativePasteCursorCanArriveBeforeExtractedText() {
+        Host h = new Host();
+        EditorActionSession s = new EditorActionSession();
+        s.begin(h);
+        String before = h.text;
+        s.beginNativePaste(h.clip);
+        int cursor = h.start + h.clip.length();
+        s.onSelectionUpdated(cursor, cursor, -1, -1);
+        h.replace(h.clip);
+        String pasted = h.text;
+        assertTrue(s.execute(EditorAction.UNDO));
+        assertEquals(before, h.text);
+        assertTrue(s.execute(EditorAction.REDO));
+        assertEquals(pasted, h.text);
+        assertEquals(0, h.nativeCalls);
+    }
 }

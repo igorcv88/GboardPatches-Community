@@ -14,12 +14,13 @@ import java.util.Map;
 public final class EditorActionSession {
     public interface Editor {
         InputConnection connection();
+        default void afterHostTurn(Runnable task) {}
         default boolean allowSnapshots() { return false; }
     }
 
     private WeakReference<Editor> active = new WeakReference<>(null);
     private WeakReference<InputConnection> journalConnection = new WeakReference<>(null);
-    private long generation;
+    private long generation, actionEpoch;
     private EditorEditTransaction transaction;
     private Snapshot original, pasted;
     private boolean localUndo;
@@ -51,13 +52,17 @@ public final class EditorActionSession {
     }
 
     public void onSelectionUpdated(int start, int end, int candidateStart, int candidateEnd) {
+        actionEpoch++;
         composing = candidateStart >= 0 || candidateEnd >= 0;
         if (pendingPaste != null) {
             if (composing) clearHistory();
             else {
                 PendingPaste pending = pendingPaste;
                 observeNativePaste();
-                if (pendingPaste == pending && (start != pending.before.start || end != pending.before.end)) {
+                // The host can report the exact final cursor before the text read catches up.
+                // Keep waiting for proof of the replacement, never infer it from the cursor.
+                if (pendingPaste == pending && (start != pending.before.start || end != pending.before.end)
+                        && (start != pending.edit.insertedEnd || end != pending.edit.insertedEnd)) {
                     clearHistory();
                 }
             }
@@ -91,6 +96,7 @@ public final class EditorActionSession {
     }
 
     public boolean execute(EditorAction action) {
+        long epoch = ++actionEpoch;
         observeNativePaste();
         pendingPaste = null;
         Editor editor = active.get();
@@ -159,9 +165,10 @@ public final class EditorActionSession {
                 Snapshot after = snapshot(connection);
                 if (after != null && current(editor, connection, expected)) {
                     EditorProbe.event(before.same(after) ? "selectionEffect=unchanged" : "selectionEffect=changed");
-                    if (!accepted && !composing && before.same(after) && before.text.length() > 0) {
-                        EditorProbe.event("route=selection");
-                        return connection.setSelection(0, before.text.length());
+                    int length = before.text.length();
+                    if (!composing && before.same(after) && length > 0
+                            && Math.abs(before.start - before.end) != length && actionEpoch == epoch) {
+                        editor.afterHostTurn(() -> verifySelection(editor, connection, expected, epoch, before));
                     }
                 }
             }
@@ -190,13 +197,35 @@ public final class EditorActionSession {
         }
     }
 
+    private void verifySelection(Editor editor, InputConnection connection, long expected,
+            long epoch, Snapshot before) {
+        try {
+            if (epoch != actionEpoch || composing || dispatching || !current(editor, connection, expected)
+                    || !editor.allowSnapshots()) return;
+            Snapshot stable = snapshot(connection);
+            if (!before.same(stable) || !current(editor, connection, expected)
+                    || !editor.allowSnapshots() || composing || epoch != actionEpoch) return;
+            actionEpoch++;
+            int length = before.text.length();
+            boolean accepted = connection.setSelection(0, length);
+            if (!current(editor, connection, expected) || !editor.allowSnapshots()) return;
+            Snapshot result = snapshot(connection);
+            boolean selected = result != null && current(editor, connection, expected)
+                    && before.text.toString().contentEquals(result.text)
+                    && Math.abs(result.end - result.start) == length;
+            EditorProbe.event("route=selection accepted=" + accepted + " fullRange=" + selected);
+        } catch (Throwable ignored) { EditorProbe.event("route=selection unavailable"); }
+    }
+
     /** Any native card attempt invalidates older local history, including image/URI paths. */
     public void nativeClipboardAttempt() {
+        actionEpoch++;
         clearHistory();
     }
 
     /** Called only immediately before the stock clipboard text-event dispatcher, never images. */
     public long beginNativePaste(String text) {
+        actionEpoch++;
         observeNativePaste();
         clearHistory();
         if (dispatching || composing || text == null || text.isEmpty()
@@ -236,9 +265,10 @@ public final class EditorActionSession {
                     || !current(editor, connection, pending.generation)) { clearHistory(); return; }
             Snapshot after = snapshot(connection);
             if (pendingPaste != pending || !current(editor, connection, pending.generation)) return;
-            if (pending.before.same(after)) return; // Dispatch may still be queued.
+            if (pending.before.same(after)) { EditorProbe.event("paste=waiting"); return; } // Dispatch may still be queued.
             clearHistory();
             if (after != null && pending.edit.matches(after.text.toString(), after.start, after.end)) {
+                EditorProbe.event("paste=verified");
                 JournalingInputConnection wrapper = JournalingInputConnection.forConnection(connection);
                 if (wrapper != null) wrapper.breakGroup();
                 if (!recordInJournal(connection, pending.before, after)) {
@@ -346,7 +376,11 @@ public final class EditorActionSession {
         if (!current(editor, connection, expected)) return false;
         if (edit == null) {
             // An exhausted local chain must not fall through to an unrelated host undo.
-            return wrapper.journal.owns(state) ? Boolean.FALSE : null;
+            boolean owned = wrapper.journal.owns(state);
+            EditorProbe.event(state == null ? "journal=unreadable" : owned ? "journal=exhausted"
+                    : wrapper.journal.undoSize() + wrapper.journal.redoSize() > 0
+                    ? "journal=text-mismatch" : "journal=empty");
+            return owned ? Boolean.FALSE : null;
         }
         // The journal owns this state now; an older paste transaction must not replay over it.
         clearHistory();
