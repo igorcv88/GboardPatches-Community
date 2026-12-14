@@ -6,10 +6,10 @@ import org.junit.Test;
 import java.lang.reflect.Method;
 import java.util.Locale;
 
-public final class GboardAdvancedVoice1803PolicyTest {
+public final class GboardAdvancedVoicePolicyTest {
     private static final String POLICY_CLASS =
             "dev.jason.gboardpatches.extension.advancedvoice."
-                    + "GboardAdvancedVoice1803Policy";
+                    + "GboardAdvancedVoicePolicy";
 
     @Test
     public void forcesOnlyTheSixAdvancedVoiceBooleanFlags() throws Exception {

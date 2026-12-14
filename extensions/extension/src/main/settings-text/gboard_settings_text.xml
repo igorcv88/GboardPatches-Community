@@ -3218,4 +3218,36 @@
         <translation locale="en">Show favorite tools</translation>
         <translation locale="zh-Hant">顯示常用工具</translation>
     </string>
+    <string name="gboard_patches_advanced_voice_modes_summary">
+        <translation locale="en">Voice typing has three modes: Standard, Standard - Advanced features (colorful microphone), and Rambler. Standard - Advanced features requires the Dictation payload.</translation>
+        <translation locale="zh-Hant">語音輸入分為三種：標準、標準-進階功能（彩色麥克風）以及 Rambler。「標準-進階功能」需要 Dictation payload。</translation>
+    </string>
+    <string name="gboard_patches_advanced_voice_modes_title">
+        <translation locale="en">Voice typing modes</translation>
+        <translation locale="zh-Hant">語音輸入模式說明</translation>
+    </string>
+    <string name="gboard_patches_advanced_voice_rambler_auto_stop_custom_error">
+        <translation locale="en">Enter a number of seconds from 1 to 59.</translation>
+        <translation locale="zh-Hant">請輸入 1 到 59 之間的秒數。</translation>
+    </string>
+    <string name="gboard_patches_advanced_voice_rambler_auto_stop_custom_hint">
+        <translation locale="en">Seconds (1–59)</translation>
+        <translation locale="zh-Hant">秒數（1–59）</translation>
+    </string>
+    <string name="gboard_patches_advanced_voice_rambler_auto_stop_off">
+        <translation locale="en">Off</translation>
+        <translation locale="zh-Hant">關閉</translation>
+    </string>
+    <string name="gboard_patches_advanced_voice_rambler_auto_stop_seconds">
+        <translation locale="en">%1$s seconds</translation>
+        <translation locale="zh-Hant">%1$s 秒</translation>
+    </string>
+    <string name="gboard_patches_advanced_voice_rambler_auto_stop_summary">
+        <translation locale="en">Stops Rambler voice typing and keeps the text after this long without speech. Applies from the next voice input.</translation>
+        <translation locale="zh-Hant">停止說話達到設定時間後，自動結束 Rambler 語音輸入並保留文字。下次開始語音輸入時生效。</translation>
+    </string>
+    <string name="gboard_patches_advanced_voice_rambler_auto_stop_title">
+        <translation locale="en">Rambler Auto Stop</translation>
+        <translation locale="zh-Hant">Rambler 自動停止</translation>
+    </string>
 </settings-text>

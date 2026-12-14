@@ -11,26 +11,26 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
-public final class GboardAdvancedVoice1803RuntimeSettingsTest {
+public final class GboardAdvancedVoiceRuntimeSettingsTest {
     private static final String ENABLED_KEY = "pref_advanced_voice_typing_enabled";
     private static final String BACKEND_KEY = "pref_advanced_voice_backend";
     private static final String ZH_TW_PUNCTUATION_KEY =
             "pref_advanced_voice_zh_tw_punctuation_enabled";
 
     @Test
-    public void nullAndEmptyPreferencesFailClosed() {
-        GboardAdvancedVoice1803RuntimeSettings.Snapshot nullSnapshot =
-                GboardAdvancedVoice1803RuntimeSettings.snapshotFromPreferences(null);
-        Assert.assertFalse(nullSnapshot.enabled);
-        Assert.assertEquals(GboardVoiceInputMode.STANDARD, nullSnapshot.effectiveMode);
+    public void nullAndEmptyPreferencesUseDefaults() {
+        GboardAdvancedVoiceRuntimeSettings.Snapshot nullSnapshot =
+                GboardAdvancedVoiceRuntimeSettings.snapshotFromPreferences(null);
+        Assert.assertTrue(nullSnapshot.enabled);
+        Assert.assertEquals(GboardVoiceInputMode.ADVANCED, nullSnapshot.effectiveMode);
         Assert.assertFalse(nullSnapshot.zhTwPunctuationEnabled);
         Assert.assertFalse(nullSnapshot.isZhTwPunctuationInterventionEnabled());
 
-        GboardAdvancedVoice1803RuntimeSettings.Snapshot emptySnapshot =
-                GboardAdvancedVoice1803RuntimeSettings.snapshotFromPreferences(
+        GboardAdvancedVoiceRuntimeSettings.Snapshot emptySnapshot =
+                GboardAdvancedVoiceRuntimeSettings.snapshotFromPreferences(
                         new TestSharedPreferences());
-        Assert.assertFalse(emptySnapshot.enabled);
-        Assert.assertEquals(GboardVoiceInputMode.STANDARD, emptySnapshot.effectiveMode);
+        Assert.assertTrue(emptySnapshot.enabled);
+        Assert.assertEquals(GboardVoiceInputMode.ADVANCED, emptySnapshot.effectiveMode);
         Assert.assertFalse(emptySnapshot.zhTwPunctuationEnabled);
         Assert.assertFalse(emptySnapshot.isZhTwPunctuationInterventionEnabled());
     }
@@ -39,12 +39,12 @@ public final class GboardAdvancedVoice1803RuntimeSettingsTest {
     public void booleanAndLegacyStringTrueEnableTheRuntimeGate() {
         TestSharedPreferences booleanPreferences = new TestSharedPreferences();
         booleanPreferences.values.put(ENABLED_KEY, Boolean.TRUE);
-        Assert.assertTrue(GboardAdvancedVoice1803RuntimeSettings.snapshotFromPreferences(
+        Assert.assertTrue(GboardAdvancedVoiceRuntimeSettings.snapshotFromPreferences(
                 booleanPreferences).enabled);
 
         TestSharedPreferences stringPreferences = new TestSharedPreferences();
         stringPreferences.values.put(ENABLED_KEY, "true");
-        Assert.assertTrue(GboardAdvancedVoice1803RuntimeSettings.snapshotFromPreferences(
+        Assert.assertTrue(GboardAdvancedVoiceRuntimeSettings.snapshotFromPreferences(
                 stringPreferences).enabled);
     }
 
@@ -64,7 +64,7 @@ public final class GboardAdvancedVoice1803RuntimeSettingsTest {
         Assert.assertEquals(GboardVoiceInputMode.ADVANCED,
                 snapshot(true, true, GboardAdvancedVoiceSettings.BACKEND_ADVANCED)
                         .effectiveMode);
-        GboardAdvancedVoice1803RuntimeSettings.Snapshot rambler = snapshot(
+        GboardAdvancedVoiceRuntimeSettings.Snapshot rambler = snapshot(
                 true,
                 true,
                 GboardAdvancedVoiceSettings.BACKEND_RAMBLER);
@@ -96,8 +96,8 @@ public final class GboardAdvancedVoice1803RuntimeSettingsTest {
         preferences.values.put(ENABLED_KEY, Boolean.TRUE);
         preferences.values.put(ZH_TW_PUNCTUATION_KEY, "not-a-boolean");
 
-        GboardAdvancedVoice1803RuntimeSettings.Snapshot snapshot =
-                GboardAdvancedVoice1803RuntimeSettings.snapshotFromPreferences(preferences);
+        GboardAdvancedVoiceRuntimeSettings.Snapshot snapshot =
+                GboardAdvancedVoiceRuntimeSettings.snapshotFromPreferences(preferences);
         Assert.assertTrue(snapshot.enabled);
         Assert.assertFalse(snapshot.zhTwPunctuationEnabled);
         Assert.assertFalse(snapshot.isZhTwPunctuationInterventionEnabled());
@@ -105,61 +105,62 @@ public final class GboardAdvancedVoice1803RuntimeSettingsTest {
 
     @Test
     public void publicAccessorHonorsTestOverride() {
-        GboardAdvancedVoice1803RuntimeSettings.clearEnabledOverrideForTest();
+        GboardAdvancedVoiceRuntimeSettings.clearEnabledOverrideForTest();
         try {
-            GboardAdvancedVoice1803RuntimeSettings.setEnabledOverrideForTest(false);
-            Assert.assertFalse(GboardAdvancedVoice1803RuntimeSettings.isEnabled());
+            GboardAdvancedVoiceRuntimeSettings.setEnabledOverrideForTest(false);
+            Assert.assertFalse(GboardAdvancedVoiceRuntimeSettings.isEnabled());
 
-            GboardAdvancedVoice1803RuntimeSettings.setEnabledOverrideForTest(true);
-            Assert.assertTrue(GboardAdvancedVoice1803RuntimeSettings.isEnabled());
+            GboardAdvancedVoiceRuntimeSettings.setEnabledOverrideForTest(true);
+            Assert.assertTrue(GboardAdvancedVoiceRuntimeSettings.isEnabled());
 
-            GboardAdvancedVoice1803RuntimeSettings.setBackendOverrideForTest(
+            GboardAdvancedVoiceRuntimeSettings.setBackendOverrideForTest(
                     GboardAdvancedVoiceSettings.BACKEND_RAMBLER);
-            Assert.assertTrue(GboardAdvancedVoice1803RuntimeSettings.isEnabled());
-            Assert.assertFalse(GboardAdvancedVoice1803RuntimeSettings.isRamblerEnabled());
+            Assert.assertTrue(GboardAdvancedVoiceRuntimeSettings.isEnabled());
+            Assert.assertFalse(GboardAdvancedVoiceRuntimeSettings.isRamblerEnabled());
 
-            GboardAdvancedVoice1803RuntimeSettings
+            GboardAdvancedVoiceRuntimeSettings
                     .setZhTwPunctuationEnabledOverrideForTest(false);
-            Assert.assertFalse(GboardAdvancedVoice1803RuntimeSettings
+            Assert.assertFalse(GboardAdvancedVoiceRuntimeSettings
                     .isZhTwPunctuationInterventionEnabled());
 
-            GboardAdvancedVoice1803RuntimeSettings
+            GboardAdvancedVoiceRuntimeSettings
                     .setZhTwPunctuationEnabledOverrideForTest(true);
-            Assert.assertTrue(GboardAdvancedVoice1803RuntimeSettings
+            Assert.assertTrue(GboardAdvancedVoiceRuntimeSettings
                     .isZhTwPunctuationInterventionEnabled());
 
-            GboardAdvancedVoice1803RuntimeSettings.setBackendOverrideForTest(
+            GboardAdvancedVoiceRuntimeSettings.setBackendOverrideForTest(
                     GboardAdvancedVoiceSettings.BACKEND_ADVANCED);
-            Assert.assertTrue(GboardAdvancedVoice1803RuntimeSettings
+            Assert.assertTrue(GboardAdvancedVoiceRuntimeSettings
                     .isZhTwPunctuationInterventionEnabled());
 
-            GboardAdvancedVoice1803RuntimeSettings.setEnabledOverrideForTest(false);
-            Assert.assertFalse(GboardAdvancedVoice1803RuntimeSettings
+            GboardAdvancedVoiceRuntimeSettings.setEnabledOverrideForTest(false);
+            Assert.assertFalse(GboardAdvancedVoiceRuntimeSettings
                     .isZhTwPunctuationInterventionEnabled());
         } finally {
-            GboardAdvancedVoice1803RuntimeSettings.clearEnabledOverrideForTest();
+            GboardAdvancedVoiceRuntimeSettings.clearEnabledOverrideForTest();
         }
     }
 
     @Test
     public void unavailableApplicationContextDoesNotPoisonTheProcessSnapshot()
             throws Exception {
-        GboardAdvancedVoice1803RuntimeSettings.clearEnabledOverrideForTest();
+        GboardAdvancedVoiceRuntimeSettings.clearEnabledOverrideForTest();
         try {
-            GboardAdvancedVoice1803RuntimeSettings.Snapshot transientSnapshot =
-                    GboardAdvancedVoice1803RuntimeSettings.snapshot();
-            Assert.assertFalse(transientSnapshot.enabled);
+            GboardAdvancedVoiceRuntimeSettings.Snapshot transientSnapshot =
+                    GboardAdvancedVoiceRuntimeSettings.snapshot();
+            Assert.assertEquals(GboardAdvancedVoiceSettings.DEFAULT_ENABLED,
+                    transientSnapshot.enabled);
 
-            Field cachedSnapshot = GboardAdvancedVoice1803RuntimeSettings.class
+            Field cachedSnapshot = GboardAdvancedVoiceRuntimeSettings.class
                     .getDeclaredField("cachedSnapshot");
             cachedSnapshot.setAccessible(true);
             Assert.assertNull(cachedSnapshot.get(null));
         } finally {
-            GboardAdvancedVoice1803RuntimeSettings.clearEnabledOverrideForTest();
+            GboardAdvancedVoiceRuntimeSettings.clearEnabledOverrideForTest();
         }
     }
 
-    private static GboardAdvancedVoice1803RuntimeSettings.Snapshot snapshot(
+    private static GboardAdvancedVoiceRuntimeSettings.Snapshot snapshot(
             boolean enabled,
             boolean zhTwPunctuationEnabled) {
         return snapshot(
@@ -168,7 +169,7 @@ public final class GboardAdvancedVoice1803RuntimeSettingsTest {
                 GboardAdvancedVoiceSettings.BACKEND_ADVANCED);
     }
 
-    private static GboardAdvancedVoice1803RuntimeSettings.Snapshot snapshot(
+    private static GboardAdvancedVoiceRuntimeSettings.Snapshot snapshot(
             boolean enabled,
             boolean zhTwPunctuationEnabled,
             String backend) {
@@ -178,7 +179,7 @@ public final class GboardAdvancedVoice1803RuntimeSettingsTest {
         preferences.values.put(
                 ZH_TW_PUNCTUATION_KEY,
                 Boolean.valueOf(zhTwPunctuationEnabled));
-        return GboardAdvancedVoice1803RuntimeSettings.snapshotFromPreferences(preferences);
+        return GboardAdvancedVoiceRuntimeSettings.snapshotFromPreferences(preferences);
     }
 
     private static final class TestSharedPreferences implements SharedPreferences {

@@ -41,7 +41,7 @@ internal enum class GboardFlagFamilyFeature(
     INLINE_SUGGESTIONS(
         30,
         RuntimeCallId.INLINE_SUGGESTIONS_RUNTIME_APPLY_FLAG_VALUE,
-        GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
+        GboardFlagFamilyArgumentShape.RECEIVER_AND_RESULT,
     ),
     KEY_SHAPE_SELECTION(
         40,

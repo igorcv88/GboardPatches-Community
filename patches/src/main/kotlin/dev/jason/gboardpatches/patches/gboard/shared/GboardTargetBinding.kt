@@ -66,7 +66,10 @@ internal class GboardFieldTarget(
     val ownerDescriptor: String get() = owner
 
     fun resolve(context: BytecodePatchContext): MutableField =
-        context.mutableClass(owner).fields.firstOrNull(::matches)
+        resolve(context.mutableClass(owner))
+
+    fun resolve(ownerClass: MutableClass): MutableField =
+        ownerClass.fields.firstOrNull(::matches)
             ?: error("Could not find $reference")
 
     fun matches(field: FieldReference): Boolean =

@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
 
-public final class GboardAdvancedVoice1803RuntimeSettings {
+public final class GboardAdvancedVoiceRuntimeSettings {
     private static final String TAG = "GboardPatches";
     private static final String LOG_PREFIX = "[gboard-advanced-voice-settings] ";
     private static final Object SNAPSHOT_LOCK = new Object();
@@ -22,7 +22,7 @@ public final class GboardAdvancedVoice1803RuntimeSettings {
     private static volatile Boolean zhTwPunctuationEnabledOverrideForTest;
     private static volatile Context applicationContext;
 
-    private GboardAdvancedVoice1803RuntimeSettings() {
+    private GboardAdvancedVoiceRuntimeSettings() {
     }
 
     public static boolean isEnabled() {

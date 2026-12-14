@@ -2,7 +2,7 @@ package dev.jason.gboardpatches.extension.advancedvoice;
 
 import java.util.Locale;
 
-public final class GboardAdvancedVoice1803Policy {
+public final class GboardAdvancedVoicePolicy {
     public static final String ENABLE_NGA_FLAG = "enable_nga";
     public static final String ENABLE_ADVANCED_FEATURES_FLAG =
             "enable_advanced_features_in_consolidated_sd_stack";
@@ -15,7 +15,7 @@ public final class GboardAdvancedVoice1803Policy {
     public static final String ENABLE_SODA_LONGFORM_EXPERIMENT_FLAG =
             "enable_soda_longform_experiment";
 
-    private GboardAdvancedVoice1803Policy() {
+    private GboardAdvancedVoicePolicy() {
     }
 
     public static Object maybeForceFlag(String flagName, Object originalResult) {

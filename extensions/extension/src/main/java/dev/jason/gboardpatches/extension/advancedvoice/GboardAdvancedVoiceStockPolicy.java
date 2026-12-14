@@ -5,8 +5,8 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Typed stock capability policy for the formal Gboard 18.0.3 release. */
-public final class GboardAdvancedVoice1803StockPolicy {
+/** Typed stock capability policy for the formal Gboard release. */
+public final class GboardAdvancedVoiceStockPolicy {
     public static final String ENABLE_NGA_FLAG = "enable_nga";
     public static final String ENABLE_ADVANCED_FEATURES_FLAG =
             "enable_advanced_features_in_consolidated_sd_stack";
@@ -40,7 +40,7 @@ public final class GboardAdvancedVoice1803StockPolicy {
                     ENABLE_S3_AS_FALLBACK_FLAG,
                     CACHE_AND_COALESCE_SBG_AVAILABILITY_CHECKS_FLAG)));
 
-    private GboardAdvancedVoice1803StockPolicy() {
+    private GboardAdvancedVoiceStockPolicy() {
     }
 
     public static Object maybeForceStockFlag(String flagName, Object originalResult) {

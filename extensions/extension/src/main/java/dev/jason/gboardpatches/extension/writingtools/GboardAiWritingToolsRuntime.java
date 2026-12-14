@@ -24,12 +24,6 @@ public final class GboardAiWritingToolsRuntime {
             "writing_helper_supported_language_tags";
     static final String FLAG_LLM_PC_SUPPORTED_LANGUAGE_TAGS =
             "llm_pc_supported_language_tags";
-    static final String FLAG_WRITING_HELPER_MODEL_VERSION =
-            "writing_helper_model_version";
-    static final String FLAG_WRITING_HELPER_VOICE_MODEL_VERSION =
-            "writing_helper_voice_input_model_version";
-    static final String FLAG_WRITING_HELPER_TEXT_STYLIZATION_MODEL_VERSION =
-            "writing_helper_text_stylization_model_version";
     static final String FLAG_ENABLE_WRITING_TOOLS_FOR_MINORS =
             "enable_writing_tools_for_minors";
     static final String FLAG_BACKEND_TYPE = "writing_tools_v2_backend_type";
@@ -43,15 +37,9 @@ public final class GboardAiWritingToolsRuntime {
             "nga_lab_modeless_smartedit_regex_version";
     static final String ALL_LANGUAGES_ALLOWLIST_VALUE = "*";
     static final String MODELESS_SMART_EDIT_REGEX_VERSION = "v3";
-    static final String RENAMED_GBOARD_PACKAGE =
-            "dev.jason.com.google.android.inputmethod.latin";
-    static final String PROOFREAD_MODEL_CONFIG =
-            "202408051448_prod_sd_config";
-    static final String TEXT_STYLIZATION_MODEL_CONFIG =
-            "composer_stylization_base";
 
     private static final String TAG = "GboardPatches";
-    private static final String LOG_PREFIX = "[gboard-writing-tools-18.0.3] ";
+    private static final String LOG_PREFIX = "[gboard-writing-tools] ";
     private static final String[] FORCED_SIGNAL_TARGET_SPECS = new String[]{
             "gvu#a",
             "lvi#b",
@@ -66,6 +54,8 @@ public final class GboardAiWritingToolsRuntime {
     private static final AtomicInteger SIGNAL_LOG_COUNT = new AtomicInteger(0);
     private static final AtomicInteger SIGNAL_FAILURE_LOG_COUNT = new AtomicInteger(0);
     private static final AtomicInteger SETTINGS_REMOVAL_LOG_COUNT = new AtomicInteger(0);
+    private static final AtomicInteger ENTRANCE_LOG_COUNT = new AtomicInteger(0);
+    private static final AtomicInteger ENTRANCE_FAILURE_LOG_COUNT = new AtomicInteger(0);
     private static final ThreadLocal<Integer> SETTINGS_CONTROLLER_SCOPE_DEPTH =
             new ThreadLocal<Integer>();
 
@@ -76,19 +66,20 @@ public final class GboardAiWritingToolsRuntime {
 
     public static Object applyOverriddenFlagValue(Object receiver, Object originalResult) {
         try {
+            if (receiver == null) return originalResult;
+            String flagName = readFlagName(receiver);
+            if (!isOverrideCandidate(flagName, originalResult)) return originalResult;
             Context context = resolveContext();
-            if (context == null || receiver == null) {
+            if (context == null) {
                 return originalResult;
             }
             GboardAiWritingToolsSettings.Snapshot settings =
                     GboardAiWritingToolsSettings.snapshot(context);
-            String flagName = readFlagName(receiver);
             Object enforced = computeOverrideValue(
                     flagName,
                     originalResult,
                     settings,
-                    null,
-                    context.getPackageName());
+                    null);
             if (enforced != originalResult) {
                 logLimited(FLAG_LOG_COUNT,
                         "flag=" + flagName
@@ -106,47 +97,57 @@ public final class GboardAiWritingToolsRuntime {
         }
     }
 
-    static Object computeOverrideValue(String flagName, Object originalResult,
-            GboardAiWritingToolsSettings.Snapshot settings,
-            GboardAiWritingToolsOfficialPreferences.Snapshot officialPreferences) {
-        return computeOverrideValue(
-                flagName,
-                originalResult,
-                settings,
-                officialPreferences,
-                null);
+    /**
+     * Result of the GenAI handler-type reader. Maps "no handler started" to the proofread
+     * handler only while AI Writing Tools is enabled with the Gboard server backend, so the
+     * toolbar entrance can load; every other result is returned unchanged.
+     */
+    public static int applyEntranceHandlerType(int stockType) {
+        if (stockType != GboardAiWritingToolsEntrancePolicy.HANDLER_TYPE_NONE) {
+            return stockType;
+        }
+        try {
+            Context context = resolveContext();
+            if (context == null) {
+                return stockType;
+            }
+            GboardAiWritingToolsSettings.Snapshot settings =
+                    GboardAiWritingToolsSettings.snapshot(context);
+            int mapped = GboardAiWritingToolsEntrancePolicy.entranceHandlerType(
+                    stockType, settings.featureEnabled, settings.backendType);
+            if (mapped != stockType) {
+                logLimited(ENTRANCE_LOG_COUNT,
+                        "handler type " + stockType + " -> " + mapped
+                                + " (server backend, proofread entrance)");
+            }
+            return mapped;
+        } catch (Throwable throwable) {
+            logLimited(ENTRANCE_FAILURE_LOG_COUNT,
+                    "failed to apply entrance handler type", throwable);
+            return stockType;
+        }
     }
 
     static Object computeOverrideValue(String flagName, Object originalResult,
             GboardAiWritingToolsSettings.Snapshot settings,
-            GboardAiWritingToolsOfficialPreferences.Snapshot officialPreferences,
-            String packageName) {
+            GboardAiWritingToolsOfficialPreferences.Snapshot officialPreferences) {
         if (flagName == null || settings == null || !settings.featureEnabled) {
             return originalResult;
         }
 
-        if (RENAMED_GBOARD_PACKAGE.equals(packageName)
-                && GboardAiWritingToolsSettings.BACKEND_GBOARD_SERVER.equals(
-                        settings.backendType)
-                && originalResult instanceof String) {
-            if (FLAG_WRITING_HELPER_MODEL_VERSION.equals(flagName)
-                    || FLAG_WRITING_HELPER_VOICE_MODEL_VERSION.equals(flagName)) {
-                return PROOFREAD_MODEL_CONFIG;
-            }
-            if (FLAG_WRITING_HELPER_TEXT_STYLIZATION_MODEL_VERSION.equals(flagName)) {
-                return TEXT_STYLIZATION_MODEL_CONFIG;
-            }
+        if (GboardAiWritingToolsServerModels.isModelFlag(flagName)) {
+            return GboardAiWritingToolsServerModels.serverModelValue(
+                    flagName, originalResult, settings.backendType);
         }
-
         BackendDecision backend = backendDecision(settings.backendType);
         if (FLAG_BACKEND_TYPE.equals(flagName)) {
-            return originalResult instanceof Long ? backend.backendType : originalResult;
+            return originalResult instanceof Long && backend.backendType != null ? backend.backendType : originalResult;
         }
         if (FLAG_HYBRID.equals(flagName)) {
-            return originalResult instanceof Boolean ? backend.hybridEnabled : originalResult;
+            return originalResult instanceof Boolean && backend.hybridEnabled != null ? backend.hybridEnabled : originalResult;
         }
         if (FLAG_ON_DEVICE_PROOFREAD.equals(flagName)) {
-            return originalResult instanceof Boolean
+            return originalResult instanceof Boolean && backend.onDeviceProofreadEnabled != null
                     ? backend.onDeviceProofreadEnabled
                     : originalResult;
         }
@@ -169,17 +170,35 @@ public final class GboardAiWritingToolsRuntime {
             return originalResult;
         }
 
-        if (FLAG_CONFIG_PROOFREAD.equals(flagName)
+        if (isEnabledCapabilityFlag(flagName)) {
+            return Boolean.TRUE;
+        }
+        return originalResult;
+    }
+
+    private static boolean isOverrideCandidate(String flagName, Object result) {
+        if (result instanceof String) {
+            return GboardAiWritingToolsServerModels.isModelFlag(flagName)
+                    || FLAG_MODELESS_SMART_EDIT_REGEX_VERSION.equals(flagName)
+                    || FLAG_WRITING_HELPER_SUPPORTED_LANGUAGE_TAGS.equals(flagName)
+                    || FLAG_LLM_PC_SUPPORTED_LANGUAGE_TAGS.equals(flagName);
+        }
+        if (result instanceof Long) return FLAG_BACKEND_TYPE.equals(flagName);
+        return result instanceof Boolean && (isEnabledCapabilityFlag(flagName)
+                || FLAG_HYBRID.equals(flagName)
+                || FLAG_ON_DEVICE_PROOFREAD.equals(flagName)
+                || FLAG_ENABLE_WRITING_TOOLS_VOICE_COMMANDS.equals(flagName));
+    }
+
+    private static boolean isEnabledCapabilityFlag(String flagName) {
+        return FLAG_CONFIG_PROOFREAD.equals(flagName)
                 || FLAG_WRITING_TOOLS.equals(flagName)
                 || FLAG_ENABLE_WRITING_TOOLS_COOPERATIVE_MODE.equals(flagName)
                 || FLAG_WRITING_HELPER_ON_SELECTED_TEXT.equals(flagName)
                 || FLAG_WRITING_HELPER_ENABLE_TEXT_STYLIZATION_INTERNAL.equals(flagName)
                 || FLAG_WRITING_HELPER.equals(flagName)
                 || FLAG_ENABLE_WRITING_TOOLS_FOR_MINORS.equals(flagName)
-                || FLAG_ENABLE_MODELESS_SMART_EDIT.equals(flagName)) {
-            return Boolean.TRUE;
-        }
-        return originalResult;
+                || FLAG_ENABLE_MODELESS_SMART_EDIT.equals(flagName);
     }
 
     static BackendDecision backendDecision(String backendType) {
@@ -189,7 +208,10 @@ public final class GboardAiWritingToolsRuntime {
         if (GboardAiWritingToolsSettings.BACKEND_PRIVATE_INFERENCE_ASTREA.equals(backendType)) {
             return new BackendDecision(Long.valueOf(3L), Boolean.TRUE, Boolean.FALSE);
         }
-        return new BackendDecision(Long.valueOf(1L), Boolean.FALSE, Boolean.FALSE);
+        if (GboardAiWritingToolsSettings.BACKEND_GBOARD_SERVER.equals(backendType)) {
+            return new BackendDecision(Long.valueOf(1L), Boolean.FALSE, Boolean.FALSE);
+        }
+        return new BackendDecision(null, null, null);
     }
 
     public static boolean applySignalResult(Object signal, boolean originalResult) {

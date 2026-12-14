@@ -1,5 +1,6 @@
 package dev.jason.gboardpatches.patches.gboard.shared
 
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
@@ -223,4 +224,21 @@ internal fun MutableMethod.indexOfFirstFieldAccess(
             reference.type == type &&
             (opcodeName == null || instruction.isOpcode(opcodeName))
     }
+}
+
+internal fun MutableMethod.addInstructionsBeforeReturnOnAllPaths(returnIndex: Int, smali: String) {
+    val instructions = implementation?.instructions ?: error("No instructions in $definingClass->$name")
+    val returnInstruction = instructions[returnIndex]
+    val returnSmali = when {
+        returnInstruction.isOpcode("RETURN_VOID") -> "return-void"
+        returnInstruction.isOpcode("RETURN") ->
+            "return v${(returnInstruction as OneRegisterInstruction).registerA}"
+        returnInstruction.isOpcode("RETURN_OBJECT") ->
+            "return-object v${(returnInstruction as OneRegisterInstruction).registerA}"
+        returnInstruction.isOpcode("RETURN_WIDE") ->
+            "return-wide v${(returnInstruction as OneRegisterInstruction).registerA}"
+        else -> error("Instruction $returnIndex in $definingClass->$name is not a return")
+    }
+    replaceInstruction(returnIndex, "nop")
+    addInstructions(returnIndex + 1, smali + "\n" + returnSmali)
 }

@@ -68,6 +68,12 @@
     "pointer_owner_type": "type",
     "pointer_pre_reset": "method",
     "pointer_reset": "method",
+    "rambler_selector_create": "method",
+    "rambler_selector_default": "method",
+    "rambler_selector_layout": "method",
+    "rambler_selector_read": "method",
+    "rambler_selector_setup": "method",
+    "rambler_selector_write": "method",
     "rounded_keyboard_admission": "method",
     "rounded_keyboard_radii_constructor": "method",
     "rounded_keyboard_radii_type": "type",
@@ -97,7 +103,12 @@
     "termux_close": "method",
     "termux_creation": "method",
     "termux_header": "method",
+    "voice_eligibility_constructor": "method",
+    "voice_formatter_constructor": "method",
+    "voice_mdd_constructor": "method",
+    "voice_native_readiness": "method",
     "web_clipboard_create": "method",
+    "writing_official_preference": "method",
     "zhuyin_toggle_popup_action": "method"
   },
   "anchor_families": [
@@ -174,11 +185,13 @@
       ],
       "migration_scope": "version-sensitive",
       "consumer_files": [
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/advancedvoice/GboardAdvancedVoice1803ZhTwPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/advancedvoice/GboardAdvancedVoiceFeatureMarkerPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/advancedvoice/GboardAdvancedVoiceFlagValuePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/advancedvoice/GboardAdvancedVoicePatchSupport.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/rambler/GboardRambler1803OfficialSelectorPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/advancedvoice/GboardAdvancedVoiceZhTwPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/advancedvoice/GboardS3AirplaneModePatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/rambler/GboardRamblerAutoStopPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/rambler/GboardRamblerOfficialSelectorPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardFlagFamilyComposer.kt"
       ],
@@ -201,18 +214,33 @@
           "anchor_family_id": "dedicated_bytecode",
           "phase": "dedicated",
           "order": 200,
-          "required_bindings": [],
+          "required_bindings": [
+            "rambler_selector_create",
+            "rambler_selector_default",
+            "rambler_selector_layout",
+            "rambler_selector_read",
+            "rambler_selector_setup",
+            "rambler_selector_write",
+            "voice_eligibility_constructor",
+            "voice_formatter_constructor",
+            "voice_mdd_constructor",
+            "voice_native_readiness"
+          ],
           "runtime_calls": [
-            "ADVANCED_VOICE_RUNTIME_AFTER_1803_NATIVE_SPLIT_READINESS",
-            "ADVANCED_VOICE_RUNTIME_AFTER_MDD_PROVIDER_CONSTRUCTED",
-            "ADVANCED_VOICE_RUNTIME_BEFORE_FORMATTER_CONSTRUCTED",
             "ADVANCED_VOICE_RUNTIME_INCLUDE_EXACT_ZH_TW_SUPPORTED_LOCALE",
             "ADVANCED_VOICE_RUNTIME_SEED_APPLICATION_CONTEXT",
             "RAMBLER_RUNTIME_ENTER_DEFAULT_SELECTION_SUPPRESSION",
             "RAMBLER_RUNTIME_ENTER_VOICE_SETTINGS_SCOPE",
             "RAMBLER_RUNTIME_EXIT_DEFAULT_SELECTION_SUPPRESSION",
             "RAMBLER_RUNTIME_EXIT_VOICE_SETTINGS_SCOPE",
-            "RAMBLER_RUNTIME_UPDATE_OFFICIAL_SELECTION"
+            "RAMBLER_RUNTIME_UPDATE_OFFICIAL_SELECTION",
+            "ADVANCED_VOICE_RUNTIME_SHOULD_CHECK_NATIVE",
+            "ADVANCED_VOICE_RUNTIME_CLAIM_MDD",
+            "ADVANCED_VOICE_RUNTIME_RESET_MDD",
+            "ADVANCED_VOICE_RUNTIME_FORMATTER_GATE",
+            "RAMBLER_AUTO_STOP_RUNTIME_ON_SESSION_START",
+            "RAMBLER_AUTO_STOP_RUNTIME_ON_SPEECH_LEVEL",
+            "S3_AIRPLANE_MODE_POLICY_SHOULD_OVERRIDE"
           ]
         }
       ]
@@ -227,9 +255,11 @@
       ],
       "migration_scope": "version-sensitive",
       "consumer_files": [
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/writingtools/GboardAiWritingToolsEntrancePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/writingtools/GboardAiWritingToolsFeatureMarkerPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/writingtools/GboardAiWritingToolsFlagValuePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/writingtools/GboardAiWritingToolsPatchConstants.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/writingtools/GboardAiWritingToolsPreferenceObserverPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardFlagFamilyComposer.kt"
       ],
@@ -241,16 +271,33 @@
           "order": 300,
           "required_bindings": [
             "flag_bool_getter",
-            "flag_name_field"
+            "flag_name_field",
+            "writing_official_preference"
           ],
           "runtime_calls": [
-            "AI_WRITING_TOOLS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE",
-            "AI_WRITING_TOOLS_VOICE_COMMAND_RUNTIME_APPLY_GEN_AI_INIT_CLIENT_TYPE",
-            "AI_WRITING_TOOLS_VOICE_COMMAND_RUNTIME_APPLY_SMART_EDIT_INIT_CLIENT_TYPE",
-            "AI_WRITING_TOOLS_VOICE_COMMAND_RUNTIME_BEGIN_GEN_AI_REFRESH",
-            "AI_WRITING_TOOLS_VOICE_COMMAND_RUNTIME_FINISH_GEN_AI_REFRESH",
-            "AI_WRITING_TOOLS_VOICE_COMMAND_RUNTIME_OBSERVE_GEN_AI_REFRESH_CLIENT_TYPE",
-            "AI_WRITING_TOOLS_VOICE_COMMAND_RUNTIME_REMEMBER_GEN_AI_INIT_CALL"
+            "AI_WRITING_TOOLS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE"
+          ]
+        },
+        {
+          "contribution_id": "ai_writing_tools.preference_observer",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 300,
+          "required_bindings": [
+            "writing_official_preference"
+          ],
+          "runtime_calls": [
+            "AI_WRITING_TOOLS_RUNTIME_NOTE_OFFICIAL_PREFERENCE"
+          ]
+        },
+        {
+          "contribution_id": "ai_writing_tools.entrance",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 300,
+          "required_bindings": [],
+          "runtime_calls": [
+            "AI_WRITING_TOOLS_RUNTIME_APPLY_ENTRANCE_HANDLER_TYPE"
           ]
         }
       ]
