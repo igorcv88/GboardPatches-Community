@@ -1,5 +1,9 @@
 package dev.jason.gboardpatches.patches.gboard.registry
 
+import dev.jason.gboardpatches.patches.gboard.features.cursortrackpad.gboardCursorTrackpadFlagValuePatch
+import dev.jason.gboardpatches.patches.gboard.features.cursortrackpad.gboardCursorTrackpadPreferencePatch
+import dev.jason.gboardpatches.patches.gboard.features.signaturebypass.gboardEdgeToEdgeKeyboardFlagValuePatch
+import dev.jason.gboardpatches.patches.gboard.features.signaturebypass.gboardSignatureBypassBytecodePatch
 import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelCachePatch
 import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelHmmPatch
@@ -71,6 +75,18 @@ internal object GboardContributionWiring {
             unit("language_model_versions.cache") { arrayOf(gboardLanguageModelCachePatch) },
             unit("language_model_versions.hmm") { arrayOf(gboardLanguageModelHmmPatch) },
             unit("language_model_versions.decoder") { arrayOf(gboardLanguageModelDecoderPatch) },
+        ),
+        "add_gboard_signature_bypass" to listOf(
+            unit("add_gboard_signature_bypass.bytecode") {
+                arrayOf(gboardSignatureBypassBytecodePatch)
+            },
+            unit("add_gboard_signature_bypass.edge_to_edge_flag") {
+                arrayOf(gboardEdgeToEdgeKeyboardFlagValuePatch)
+            },
+        ),
+        "enable_cursor_trackpad_mode" to listOf(
+            unit("enable_cursor_trackpad_mode.flag") { arrayOf(gboardCursorTrackpadFlagValuePatch) },
+            unit("enable_cursor_trackpad_mode.preferences") { arrayOf(gboardCursorTrackpadPreferencePatch) },
         ),
         "ai_writing_tools" to listOf(
             unit("ai_writing_tools.flag") { arrayOf(gboardAiWritingToolsFlagValuePatch) },

@@ -174,7 +174,7 @@ class GboardPortProductCatalogContractTest {
                 }
         }.toSet()
 
-        assertEquals(185, authoritativeKeys.size)
+        assertEquals(187, authoritativeKeys.size)
         assertEquals(authoritativeKeys, requiredKeys)
         assertEquals(
             authoritativeKinds,
@@ -205,18 +205,18 @@ class GboardPortProductCatalogContractTest {
                 .map { contribution -> feature["feature_id"].asString to contribution }
         }.sortedBy { (_, contribution) -> contribution["order"].asInt }
 
-        assertEquals(18, flagContributions.size)
+        assertEquals(19, flagContributions.size)
         assertEquals(
             listOf(
                 5, 10, 20, 30, 40, 200, 300,
-                500, 600, 700, 800, 900, 1000, 1100, 1300, 1400, 1500, 1600,
+                500, 600, 700, 800, 900, 1000, 1100, 1300, 1400, 1500, 1600, 1700,
             ),
             flagContributions.map { (_, contribution) -> contribution["order"].asInt },
         )
         val runtimeCalls = flagContributions.map { (_, contribution) ->
             contribution.getAsJsonArray("runtime_calls").first().asString
         }
-        assertEquals(18, runtimeCalls.distinct().size)
+        assertEquals(19, runtimeCalls.distinct().size)
         assertFalse("FEATURE_FLAGS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE" in runtimeCalls)
         flagContributions.forEach { (featureId, contribution) ->
             val required = setOf("flag_bool_getter", "flag_name_field") +

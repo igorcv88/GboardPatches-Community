@@ -22,8 +22,9 @@ class GboardSignatureBypassPatchContractTest {
         assertEquals(SIGNATURE_BYPASS_DESCRIPTION, patch.description)
         assertTrue(patch.default)
         assertTrue(patch.options.isEmpty())
-        assertEquals(1, patch.dependencies.size)
-        assertSame(gboardSignatureBypassBytecodePatch, patch.dependencies.single())
+        assertEquals(setOf(gboardSignatureBypassBytecodePatch,
+            dev.jason.gboardpatches.patches.gboard.features.signaturebypass.gboardEdgeToEdgeKeyboardFlagValuePatch),
+            patch.dependencies)
 
         val compatibilities = checkNotNull(patch.compatibility)
         assertEquals(1, compatibilities.size)

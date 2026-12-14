@@ -80,6 +80,8 @@
     "community_selection": "method",
     "community_toolbar_event": "method",
     "community_toolbar_view": "method",
+    "cursor_resource_preference": "method",
+    "cursor_string_preference": "method",
     "custom_theme_fragment_peer_field": "field",
     "custom_theme_launcher_launch": "method",
     "custom_theme_peer_context_field": "field",
@@ -238,10 +240,12 @@
       "public_patch_name": "Add Gboard Signature Bypass",
       "feature_marker": null,
       "target_family_ids": [
-        "signaturebypass"
+        "signaturebypass",
+        "flag.reader"
       ],
       "migration_scope": "version-sensitive",
       "consumer_files": [
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/signaturebypass/GboardEdgeToEdgeKeyboardFlagValuePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/signaturebypass/GboardSignatureBypassBytecodePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt"
       ],
@@ -253,6 +257,19 @@
           "order": 100,
           "required_bindings": [],
           "runtime_calls": []
+        },
+        {
+          "contribution_id": "add_gboard_signature_bypass.edge_to_edge_flag",
+          "anchor_family_id": "flag_bool_getter",
+          "phase": "after_stock_result",
+          "order": 1700,
+          "required_bindings": [
+            "flag_bool_getter",
+            "flag_name_field"
+          ],
+          "runtime_calls": [
+            "EDGE_TO_EDGE_KEYBOARD_RUNTIME_APPLY_FLAG_VALUE"
+          ]
         }
       ]
     },
@@ -906,6 +923,7 @@
       "consumer_files": [
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/cursortrackpad/GboardCursorTrackpadFeatureMarkerPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/cursortrackpad/GboardCursorTrackpadFlagValuePatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/cursortrackpad/GboardCursorTrackpadPreferencePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardFlagFamilyComposer.kt"
       ],
@@ -921,6 +939,20 @@
           ],
           "runtime_calls": [
             "CURSOR_TRACKPAD_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE"
+          ]
+        },
+        {
+          "contribution_id": "enable_cursor_trackpad_mode.preferences",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 100,
+          "required_bindings": [
+            "cursor_resource_preference",
+            "cursor_string_preference"
+          ],
+          "runtime_calls": [
+            "CURSOR_TRACKPAD_RUNTIME_APPLY_BOOLEAN_PREFERENCE",
+            "CURSOR_TRACKPAD_RUNTIME_APPLY_RESOURCE_BOOLEAN_PREFERENCE"
           ]
         }
       ]
@@ -2028,7 +2060,8 @@
             "web_clipboard_create"
           ],
           "runtime_calls": [
-            "WEB_CLIPBOARD_CAPTURE_BOOTSTRAP_AFTER_LATIN_IME_ON_CREATE"
+            "WEB_CLIPBOARD_CAPTURE_BOOTSTRAP_AFTER_LATIN_IME_ON_CREATE",
+            "WEB_CLIPBOARD_CAPTURE_BOOTSTRAP_AFTER_CLIPBOARD_PROVIDER_INSERT"
           ]
         }
       ]
