@@ -60,6 +60,36 @@ public final class GboardEditingAccessPointsRuntime {
                     @Override public void afterHostTurn(Runnable task) {
                         new android.os.Handler(Looper.getMainLooper()).postDelayed(task, 64);
                     }
+                    @Override public long copyState(String selected) {
+                        try {
+                            InputMethodService current = reference.get();
+                            if (current == null || !allowSnapshots() || !enabled(current, EditorAction.COPY))
+                                return UNKNOWN;
+                            android.content.ClipboardManager manager =
+                                    current.getSystemService(android.content.ClipboardManager.class);
+                            android.content.ClipData clip = manager.getPrimaryClip();
+                            if (clip == null) return manager.hasPrimaryClip() ? UNKNOWN : 0;
+                            if (clip.getItemCount() != 1) return UNKNOWN;
+                            android.content.ClipData.Item item = clip.getItemAt(0);
+                            CharSequence text = item.getText();
+                            if (text != null && selected.contentEquals(text)) return MATCH;
+                            android.content.ClipDescription description = clip.getDescription();
+                            android.os.PersistableBundle flags = description.getExtras();
+                            if (item.getIntent() != null || item.getUri() != null || item.getHtmlText() != null
+                                    || text == null || text instanceof android.text.Spanned
+                                    || (flags != null && flags.getBoolean("android.content.extra.IS_SENSITIVE", false)))
+                                return UNKNOWN;
+                            long stamp = description.getTimestamp();
+                            return stamp > 0 ? stamp : UNKNOWN;
+                        } catch (RuntimeException unavailable) { return UNKNOWN; }
+                    }
+                    @Override public boolean copyPlain(String selected, long stamp) {
+                        InputMethodService current = reference.get();
+                        if (current == null || stamp < 0 || copyState(selected) != stamp) return false;
+                        current.getSystemService(android.content.ClipboardManager.class)
+                                .setPrimaryClip(android.content.ClipData.newPlainText("", selected));
+                        return copyState(selected) == MATCH;
+                    }
                     @Override public String plainClipForUndo() {
                         try {
                             InputMethodService ime = reference.get();

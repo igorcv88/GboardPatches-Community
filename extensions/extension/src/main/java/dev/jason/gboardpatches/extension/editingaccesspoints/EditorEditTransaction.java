@@ -38,7 +38,7 @@ final class EditorEditTransaction {
                 : after.equals(text) && start == insertedEnd && end == insertedEnd;
     }
 
-    private static boolean boundary(String text, int offset) {
+    static boolean boundary(String text, int offset) {
         return offset == 0 || offset == text.length()
                 || !Character.isHighSurrogate(text.charAt(offset - 1))
                 || !Character.isLowSurrogate(text.charAt(offset));

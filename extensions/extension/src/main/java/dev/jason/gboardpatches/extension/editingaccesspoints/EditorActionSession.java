@@ -15,6 +15,10 @@ public final class EditorActionSession {
     public interface Editor {
         InputConnection connection();
         default void afterHostTurn(Runnable task) {}
+        // Negative values are not writable. Zero denotes a confirmed empty clipboard.
+        long UNKNOWN = -1, MATCH = -2;
+        default long copyState(String selected) { return UNKNOWN; }
+        default boolean copyPlain(String selected, long stamp) { return false; }
         default String plainClipForUndo() { return null; }
         default boolean allowSnapshots() { return false; }
     }
@@ -145,6 +149,8 @@ public final class EditorActionSession {
                 EditorProbe.event(selected == null ? "selection=unknown" :
                         selected.length() == 0 ? "selection=empty" : "selection=present");
                 if (selected != null && selected.length() == 0) return false;
+                if (action == EditorAction.COPY && current(editor, connection, expected))
+                    return copy(editor, connection, expected, epoch, selected);
             }
             if (!current(editor, connection, expected)) return false;
             boolean needsSnapshot = action == EditorAction.SELECT_ALL || transaction != null || action == EditorAction.PASTE
@@ -237,6 +243,54 @@ public final class EditorActionSession {
         } finally {
             dispatching = false;
         }
+    }
+
+    private boolean copy(Editor editor, InputConnection connection, long expected, long epoch,
+            CharSequence exposed) {
+        Snapshot before = !composing && editor.allowSnapshots() ? snapshot(connection) : null;
+        String selected = verifiedSelection(before, exposed);
+        long stamp = selected == null ? Editor.UNKNOWN : editor.copyState(selected);
+        if (epoch != actionEpoch || !current(editor, connection, expected)) return false;
+        boolean accepted = connection.performContextMenuAction(android.R.id.copy);
+        EditorProbe.event("route=native-context accepted=" + accepted);
+        if (selected == null || stamp == Editor.UNKNOWN) {
+            EditorProbe.event("copy=unverifiable");
+            return false;
+        }
+        if (!current(editor, connection, expected) || !editor.allowSnapshots()) return false;
+        long after = editor.copyState(selected);
+        if (after == Editor.MATCH) {
+            EditorProbe.event("copy=matched");
+            return true;
+        }
+        if (after != stamp || stamp < 0) return false;
+        editor.afterHostTurn(() -> {
+            try {
+                if (epoch != actionEpoch || composing || dispatching
+                        || !current(editor, connection, expected) || !editor.allowSnapshots()) return;
+                long latest = editor.copyState(selected);
+                if (latest != stamp) {
+                    EditorProbe.event(latest == Editor.MATCH ? "copy=host-late" : "copy=changed");
+                    return;
+                }
+                CharSequence now = connection.getSelectedText(0);
+                Snapshot stable = snapshot(connection);
+                if (!before.same(stable) || !selected.equals(verifiedSelection(stable, now))
+                        || epoch != actionEpoch || composing || !current(editor, connection, expected)
+                        || !editor.allowSnapshots() || editor.copyState(selected) != stamp) return;
+                EditorProbe.event(editor.copyPlain(selected, stamp) ? "copy=local-verified" : "copy=cancelled");
+            } catch (Throwable unavailable) { EditorProbe.event("copy=unavailable"); }
+        });
+        return false;
+    }
+
+    private static String verifiedSelection(Snapshot state, CharSequence exposed) {
+        if (state == null || !state.spans.isEmpty() || state.start == state.end) return null;
+        int low = Math.min(state.start, state.end), high = Math.max(state.start, state.end);
+        if (!EditorEditTransaction.boundary(state.text.toString(), low)
+                || !EditorEditTransaction.boundary(state.text.toString(), high)) return null;
+        String range = state.text.subSequence(low, high).toString();
+        return exposed == null || range.contentEquals(exposed) ? range : null;
     }
 
     private void verifySelection(Editor editor, InputConnection connection, long expected,

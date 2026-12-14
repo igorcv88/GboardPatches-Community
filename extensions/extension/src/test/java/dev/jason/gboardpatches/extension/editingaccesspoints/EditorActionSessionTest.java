@@ -35,7 +35,7 @@ public class EditorActionSessionTest {
             EditorActionSession.Editor editor = () -> connection;
             session.begin(editor);
             int before = calls.get();
-            assertEquals(action != EditorAction.UNDO && action != EditorAction.REDO, session.execute(action));
+            assertEquals(action != EditorAction.COPY && action != EditorAction.UNDO && action != EditorAction.REDO, session.execute(action));
             assertEquals(before + 1, calls.get());
             assertEquals(action.contextMenuId, last.get());
         }
@@ -48,7 +48,7 @@ public class EditorActionSessionTest {
                 InputConnection connection = connection(selected, true, null);
                 EditorActionSession.Editor editor = () -> connection;
                 session.begin(editor);
-                assertEquals(!"".equals(selected), session.execute(action));
+                assertEquals(action != EditorAction.COPY && !"".equals(selected), session.execute(action));
             }
         }
         assertEquals(4, calls.get());
