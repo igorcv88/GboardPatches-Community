@@ -164,6 +164,29 @@ public class JournalingInputConnectionTest {
         }
     }
 
+    @Test public void delayedHostUndoAfterTypingLeavesRedoAndNextPasteNative() {
+        ExternalHost x = new ExternalHost("", 0, 0);
+        InputConnection keyboard = JournalingInputConnection.wrap(x.host.connection);
+        keyboard.commitText("hey", 1);
+        x.host.replace(x.host.clipboard, false);
+        assertFalse(x.session.execute(EditorAction.UNDO));
+        x.host.text.setLength(3);
+        x.host.start = x.host.end = 3;
+        x.session.onSelectionUpdated(3, 3, -1, -1);
+        x.flush();
+        x.host.functional = true;
+        assertTrue(x.session.execute(EditorAction.REDO));
+        assertEquals("hey" + x.host.clipboard, x.host.text.toString());
+        keyboard.commitText("!", 1);
+        x.host.functional = false; // A slow response must not trigger a competing edit.
+        x.host.replace(x.host.clipboard, false);
+        assertFalse(x.session.execute(EditorAction.UNDO));
+        assertNull(x.pending);
+        assertEquals(3, x.host.hostUndo);
+        assertEquals(0, x.reads);
+        assertEquals(2, x.host.mutations);
+    }
+
     @Test public void gestureAfterTypingPreservesPreviousUndoStep() {
         ExternalHost x = new ExternalHost("", 0, 0);
         JournalingInputConnection.wrap(x.host.connection).commitText("hey", 1);

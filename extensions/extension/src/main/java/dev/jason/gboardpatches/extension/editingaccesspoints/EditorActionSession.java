@@ -22,6 +22,10 @@ public final class EditorActionSession {
     private WeakReference<Editor> active = new WeakReference<>(null);
     private WeakReference<InputConnection> journalConnection = new WeakReference<>(null);
     private long generation, actionEpoch;
+    // Only the same connection can establish a working native history. An outstanding
+    // command is reconciled at the next action even if a selection callback cancelled the check.
+    private WeakReference<InputConnection> nativeHistory = new WeakReference<>(null);
+    private WeakReference<ImeEditJournal.State> awaitingNativeBase = new WeakReference<>(null);
     private EditorEditTransaction transaction;
     private Snapshot original, pasted;
     private boolean localUndo;
@@ -63,6 +67,8 @@ public final class EditorActionSession {
     public void end() {
         generation++;
         active.clear();
+        nativeHistory.clear();
+        awaitingNativeBase.clear();
         clearHistory();
         composing = false;
     }
@@ -152,6 +158,14 @@ public final class EditorActionSession {
             }
             boolean historyAction = action == EditorAction.UNDO || action == EditorAction.REDO;
             if (historyAction) {
+                ImeEditJournal.State waiting = awaitingNativeBase.get();
+                awaitingNativeBase.clear();
+                JournalingInputConnection owner = JournalingInputConnection.forConnection(connection);
+                if (waiting != null && owner != null && owner.journal.pasteBase() == waiting
+                        && before != null && before.spans.isEmpty() && waiting.text.contentEquals(before.text)) {
+                    nativeHistory = new WeakReference<>(connection);
+                    owner.journal.clear();
+                }
                 // Keyboard-typed history is independent of the host's undo support.
                 Boolean journaled = journalHistory(editor, connection, expected, action == EditorAction.UNDO, before);
                 if (journaled != null) {
@@ -183,6 +197,7 @@ public final class EditorActionSession {
                 }
                 return current(editor, connection, expected) && changed(before, after);
             }
+            awaitingNativeBase.clear();
             if (action != EditorAction.COPY) clearHistory();
             boolean accepted = connection.performContextMenuAction(action.contextMenuId);
             EditorProbe.event("route=native-context accepted=" + accepted);
@@ -398,6 +413,7 @@ public final class EditorActionSession {
             JournalingInputConnection wrapper, ImeEditJournal.State base, ImeEditJournal.State state,
             Snapshot live, EditorEditTransaction change) {
         long epoch = actionEpoch;
+        awaitingNativeBase = new WeakReference<>(base);
         boolean accepted = connection.performContextMenuAction(android.R.id.undo);
         EditorProbe.event("route=native-context accepted=" + accepted);
         if (!current(editor, connection, expected) || !editor.allowSnapshots()) return false;
@@ -405,10 +421,14 @@ public final class EditorActionSession {
         if (observed == null || !current(editor, connection, expected)) return false;
         if (!live.same(observed)) {
             boolean applied = changed(live, observed);
-            if (applied) wrapper.journal.clear(); // Keep the following Redo native as well.
+            if (applied) {
+                nativeHistory = new WeakReference<>(connection);
+                awaitingNativeBase.clear();
+                wrapper.journal.clear(); // Keep the following Redo native as well.
+            }
             return applied;
         }
-        if (composing || epoch != actionEpoch) return false;
+        if (composing || epoch != actionEpoch || nativeHistory.get() == connection) return false;
         // The binder acknowledgement is not an edit. Re-read after the host turn;
         // the delay alone never authorizes a replacement.
         editor.afterHostTurn(() -> {
@@ -430,6 +450,7 @@ public final class EditorActionSession {
                 dispatching = true;
                 try {
                     if (!wrapper.recordObserved(base, state)) return;
+                    awaitingNativeBase.clear();
                     EditorProbe.event("paste=external-match");
                     Boolean applied = journalHistory(editor, connection, expected, true, null);
                     EditorProbe.event("route=journal applied=" + Boolean.TRUE.equals(applied));
