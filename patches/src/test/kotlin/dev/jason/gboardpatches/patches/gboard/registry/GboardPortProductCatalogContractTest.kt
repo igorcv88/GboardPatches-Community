@@ -174,7 +174,7 @@ class GboardPortProductCatalogContractTest {
                 }
         }.toSet()
 
-        assertEquals(159, authoritativeKeys.size)
+        assertEquals(185, authoritativeKeys.size)
         assertEquals(authoritativeKeys, requiredKeys)
         assertEquals(
             authoritativeKinds,
@@ -205,10 +205,10 @@ class GboardPortProductCatalogContractTest {
                 .map { contribution -> feature["feature_id"].asString to contribution }
         }.sortedBy { (_, contribution) -> contribution["order"].asInt }
 
-        assertEquals(17, flagContributions.size)
+        assertEquals(18, flagContributions.size)
         assertEquals(
             listOf(
-                10, 20, 30, 40, 200, 300,
+                5, 10, 20, 30, 40, 200, 300,
                 500, 600, 700, 800, 900, 1000, 1100, 1300, 1400, 1500, 1600,
             ),
             flagContributions.map { (_, contribution) -> contribution["order"].asInt },
@@ -216,11 +216,15 @@ class GboardPortProductCatalogContractTest {
         val runtimeCalls = flagContributions.map { (_, contribution) ->
             contribution.getAsJsonArray("runtime_calls").first().asString
         }
-        assertEquals(17, runtimeCalls.distinct().size)
+        assertEquals(18, runtimeCalls.distinct().size)
         assertFalse("FEATURE_FLAGS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE" in runtimeCalls)
         flagContributions.forEach { (featureId, contribution) ->
             val required = setOf("flag_bool_getter", "flag_name_field") +
-                if (featureId == "ai_writing_tools") setOf("writing_official_preference") else emptySet()
+                when (featureId) {
+                    "ai_writing_tools" -> setOf("writing_official_preference")
+                    "language_model_versions" -> setOf("language_models_baked_getter")
+                    else -> emptySet()
+                }
             assertEquals(
                 required,
                 contribution.getAsJsonArray("required_bindings").map { it.asString }.toSet(),
@@ -666,6 +670,7 @@ class GboardPortProductCatalogContractTest {
             "hide_long_press_accents" to "version-sensitive",
             "keypress_haptics" to "version-sensitive",
             "emoji_kitchen_browse" to "version-sensitive",
+            "language_model_versions" to "version-sensitive",
             "backup_restore" to "version-sensitive",
             "clipboard_custom_character_limit" to "version-sensitive",
             "clipboard_enhancements" to "version-sensitive",

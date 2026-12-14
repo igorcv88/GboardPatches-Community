@@ -15,6 +15,7 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.hide_long_press_accents";
     public static final String FEATURE_KEYPRESS_HAPTICS =
             "dev.jason.gboardpatches.feature.keypress_haptics";
+    public static final String FEATURE_LANGUAGE_MODELS = "dev.jason.gboardpatches.feature.language_models";
     public static final String FEATURE_EDITING_ACCESS_POINTS =
             "dev.jason.gboardpatches.feature.editing_access_points";
     public static final String FEATURE_CLIPBOARD_ENHANCEMENTS =

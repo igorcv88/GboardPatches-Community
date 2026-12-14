@@ -1,5 +1,9 @@
 package dev.jason.gboardpatches.patches.gboard.registry
 
+import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelFlagValuePatch
+import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelCachePatch
+import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelHmmPatch
+import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelDecoderPatch
 import dev.jason.gboardpatches.patches.gboard.features.backuprestore.gboardBackupRestoreFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.backuprestore.gboardBackupRestoreManifestPatch
 import dev.jason.gboardpatches.patches.gboard.features.backuprestore.gboardDataBackupFlagValuePatch
@@ -61,6 +65,12 @@ internal object GboardContributionWiring {
                     gboardS3AirplaneModePatch,
                 )
             },
+        ),
+        "language_model_versions" to listOf(
+            unit("language_model_versions.flag") { arrayOf(gboardLanguageModelFlagValuePatch) },
+            unit("language_model_versions.cache") { arrayOf(gboardLanguageModelCachePatch) },
+            unit("language_model_versions.hmm") { arrayOf(gboardLanguageModelHmmPatch) },
+            unit("language_model_versions.decoder") { arrayOf(gboardLanguageModelDecoderPatch) },
         ),
         "ai_writing_tools" to listOf(
             unit("ai_writing_tools.flag") { arrayOf(gboardAiWritingToolsFlagValuePatch) },

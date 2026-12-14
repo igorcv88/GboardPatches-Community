@@ -49,6 +49,7 @@ public final class GboardKeyboardToolsSettingsGroupFeature
                         new dev.jason.gboardpatches.extension.swipedismiss.GboardSwipeDismissSettingsFeature(context),
                         new dev.jason.gboardpatches.extension.hidelongpressaccents.GboardHideLongPressAccentsSettingsFeature(context),
                         new dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.languagemodels.GboardLanguageModelSettingsFeature(context),
                         new GboardCalculatorSettingsFeature(context)));
     }
 

@@ -3057,6 +3057,9 @@ public final class GboardPatchesSettingsActivity extends Activity
         if (row instanceof GboardPatchesSettingsContract.CustomViewRow customViewRow) {
             return customViewRow.getViewFactory().create(this);
         }
+        if (row instanceof GboardPatchesSettingsContract.CustomViewRow customViewRow) {
+            return customViewRow.getViewFactory().create(this);
+        }
         if (row instanceof GboardPatchesSettingsContract.ToggleRow toggleRow) {
             return createToggleRow(toggleRow);
         }
