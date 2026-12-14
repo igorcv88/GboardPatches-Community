@@ -1,6 +1,13 @@
 package dev.jason.gboardpatches.patches.gboard.shared.runtimeabi
 
 internal enum class RuntimeCallId(internal val encodedAbi: String) {
+    CLIPBOARD_SELECT_ALL_INTERCEPT_TOUCH("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardSelectAllRuntime;->interceptTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z"),
+    CLIPBOARD_SELECT_ALL_BEFORE_OPEN_OR_CLOSE("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardSelectAllRuntime;->beforeOpenOrClose(Ljava/lang/Object;)V"),
+    CLIPBOARD_SELECT_ALL_AFTER_STATE("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardSelectAllRuntime;->afterState(Ljava/lang/Object;I)V"),
+    CLIPBOARD_SELECT_ALL_AFTER_OPEN("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardSelectAllRuntime;->afterOpen(Ljava/lang/Object;)V"),
+    CLIPBOARD_SELECT_ALL_AFTER_DATA("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardSelectAllRuntime;->afterData(Ljava/lang/Object;)V"),
+    CLIPBOARD_RUNTIME_AFTER_LAYOUT("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardRuntime;->afterLayout(Ljava/lang/Object;)V"),
+    CLIPBOARD_RUNTIME_RESOLVE_COLUMN_COUNT("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardRuntime;->resolveColumnCount(Ljava/lang/Object;I)I"),
     GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE("Ldev/jason/gboardpatches/extension/backuprestore/gboarddata/GboardDataBackupFlagRuntime;->applyFlagValue(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;"),
     AI_WRITING_TOOLS_RUNTIME_APPLY_ENTRANCE_HANDLER_TYPE("Ldev/jason/gboardpatches/extension/writingtools/GboardAiWritingToolsRuntime;->applyEntranceHandlerType(I)I"),
     AI_WRITING_TOOLS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE("Ldev/jason/gboardpatches/extension/writingtools/GboardAiWritingToolsRuntime;->applyOverriddenFlagValue(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),

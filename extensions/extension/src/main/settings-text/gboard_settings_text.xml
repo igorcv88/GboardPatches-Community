@@ -3478,4 +3478,24 @@
         <translation locale="en">Working with Gboard…</translation>
         <translation locale="zh-Hant">正在處理 Gboard 資料…</translation>
     </string>
+    <string name="gboard_clipboard_exclude_pinned">
+        <translation locale="en">Exclude pinned clips</translation>
+        <translation locale="zh-Hant">排除釘選</translation>
+    </string>
+    <string name="gboard_clipboard_no_items">
+        <translation locale="en">No clips in this list</translation>
+        <translation locale="zh-Hant">目前列表沒有剪貼簿項目</translation>
+    </string>
+    <string name="gboard_clipboard_no_unpinned">
+        <translation locale="en">No unpinned clips in this list</translation>
+        <translation locale="zh-Hant">目前列表沒有未釘選項目</translation>
+    </string>
+    <string name="gboard_clipboard_select_all_summary">
+        <translation locale="en">Select multiple clipboard items, then tap Delete to remove them together.</translation>
+        <translation locale="zh-Hant">一次勾選多筆剪貼簿項目，再按刪除鍵一起刪除。</translation>
+    </string>
+    <string name="gboard_clipboard_select_all_toggle">
+        <translation locale="en">Add a Select All button in edit mode</translation>
+        <translation locale="zh-Hant">編輯時新增全選按鈕</translation>
+    </string>
 </settings-text>

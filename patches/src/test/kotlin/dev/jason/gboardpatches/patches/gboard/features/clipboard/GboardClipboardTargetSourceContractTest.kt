@@ -19,7 +19,7 @@ class GboardClipboardTargetSourceContractTest {
             stock.mutate("Lfsl;", "Levu;"),
             stock.mutate("Lfsc;", "Levn;"),
             stock.mutate("Lku;", "Lkl;"),
-            stock.mutate("name = \"l\"", "name = \"k\""),
+            stock.mutate("it.name == \"l\"", "name = \"k\""),
             stock.mutate("0x7f140914", "0x7f14094c"),
             stock.mutate("\"fqz\"", "\"euk\""),
             stock.mutate("\"frb\"", "\"eum\""),
@@ -51,7 +51,7 @@ class GboardClipboardTargetSourceContractTest {
             "ITEM_BIND_ENTRY", "ITEM_BIND_BEFORE_METHOD_DESCRIPTOR",
             "ITEM_BIND_EXPANDED_REGISTER_COUNT",
             "expandClipboardItemBindRegisters()", "validateExpandedClipboardItemBind()")
-        requireAll(sources.columnPatch, "name = \"l\"", "parameterTypes = emptyList()")
+        requireAll(sources.columnPatch, "it.name == \"l\"", "it.parameterTypes.isEmpty()")
         requireAll(sources.runtimeSupport,
             "CLIPBOARD_LOADER_CALLABLE_CLASS = \"frc\"",
             "CLIPBOARD_ADAPTER_CLASS = \"fsc\"",
@@ -136,7 +136,7 @@ class GboardClipboardTargetSourceContractTest {
         read("patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardLoaderPatch.kt"),
         read("patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardPrunePatch.kt"),
         read("patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardAdapterPatch.kt"),
-        read("patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardColumnCountPatch.kt"),
+        read("patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardGridPatch.kt"),
         read("extensions/extension/src/main/java/dev/jason/gboardpatches/extension/clipboard/runtime/GboardClipboardRuntimeSupport.java"),
         read("extensions/extension/src/main/java/dev/jason/gboardpatches/extension/clipboard/runtime/hooks/GboardClipboardPruneHookAdapter.java"),
         read("extensions/extension/src/main/java/dev/jason/gboardpatches/extension/clipboard/runtime/hooks/GboardClipboardUiHookAdapter.java"),

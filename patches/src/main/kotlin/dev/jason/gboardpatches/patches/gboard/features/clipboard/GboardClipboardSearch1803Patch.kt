@@ -25,7 +25,7 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
     description = "Clipboard search on the native alphabet keyboard with results above it.",
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
-    dependsOn(gboardClipboardPinned1803Patch, gboardTermuxClipboardDiagnosticsPatch)
+    dependsOn(gboardClipboardSelectAllPatch, gboardClipboardPinned1803Patch, gboardTermuxClipboardDiagnosticsPatch)
     execute {
         findMutableMethodOrThrow(INPUT_METHOD_SERVICE_OWNER, "onStartInputView", "V",
             listOf("Landroid/view/inputmethod/EditorInfo;", "Z"))

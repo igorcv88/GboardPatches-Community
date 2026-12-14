@@ -113,6 +113,11 @@ public final class GboardClipboardRuntime {
         UI_HOOK_ADAPTER.afterItemBind(receiver, holderObject, position);
     }
 
+    public static int resolveColumnCount(Object receiver,int stock) {
+        return GboardClipboardGridRuntime.resolve(receiver,stock,SUPPORT);
+    }
+    public static void afterLayout(Object receiver) { GboardClipboardGridRuntime.afterLayout(receiver,SUPPORT); }
+
     public static Integer resolveColumnCountOverride(Object receiver) {
         return COLUMN_COUNT_HOOK_ADAPTER.resolveColumnCountOverride(receiver);
     }

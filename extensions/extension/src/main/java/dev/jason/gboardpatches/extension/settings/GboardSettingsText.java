@@ -13,6 +13,10 @@ public final class GboardSettingsText {
     private GboardSettingsText() {
     }
 
+    public static String getInLanguage(int resId, String languageTag) {
+        return resolveStableText(resId, normalizeLanguageTag(languageTag));
+    }
+
     public static String get(Context context, int resId) {
         String stableText = resolveStableText(context, resId);
         if (stableText != null) {
