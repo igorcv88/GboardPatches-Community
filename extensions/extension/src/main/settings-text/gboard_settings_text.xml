@@ -2314,6 +2314,14 @@
         <translation locale="en">Appearance</translation>
         <translation locale="zh-Hant">外觀</translation>
     </string>
+    <string name="gboard_patches_search_title">
+        <translation locale="en">Search settings</translation>
+        <translation locale="zh-Hant">搜尋設定</translation>
+    </string>
+    <string name="gboard_patches_search_empty">
+        <translation locale="en">No matching settings</translation>
+        <translation locale="zh-Hant">找不到相符的設定</translation>
+    </string>
     <string name="gboard_patches_spacebar_logo_size_title">
         <translation locale="en">Icon size</translation>
         <translation locale="zh-Hant">圖示大小</translation>
