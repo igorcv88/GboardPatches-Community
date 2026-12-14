@@ -1,5 +1,8 @@
 package dev.jason.gboardpatches.patches.gboard.registry
 
+import dev.jason.gboardpatches.patches.gboard.features.backuprestore.gboardBackupRestoreFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.backuprestore.gboardBackupRestoreManifestPatch
+import dev.jason.gboardpatches.patches.gboard.features.backuprestore.gboardDataBackupFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsPreferenceObserverPatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsEntrancePatch
@@ -63,6 +66,12 @@ internal object GboardContributionWiring {
             unit("ai_writing_tools.flag") { arrayOf(gboardAiWritingToolsFlagValuePatch) },
             unit("ai_writing_tools.preference_observer") { arrayOf(gboardAiWritingToolsPreferenceObserverPatch) },
             unit("ai_writing_tools.entrance") { arrayOf(gboardAiWritingToolsEntrancePatch) },
+        ),
+        "backup_restore" to listOf(
+            unit("backup_restore.resources") {
+                arrayOf(gboardBackupRestoreFeatureMarkerPatch, gboardBackupRestoreManifestPatch)
+            },
+            unit("backup_restore.flag") { arrayOf(gboardDataBackupFlagValuePatch) },
         ),
         "custom_symbols" to listOf(
             unit("custom_symbols.soft_key") {

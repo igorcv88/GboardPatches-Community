@@ -93,6 +93,11 @@ internal enum class GboardFlagFamilyFeature(
         RuntimeCallId.FLOW_MODE_RUNTIME_APPLY_FLAG_VALUE,
         GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
     ),
+    GBOARD_DATA_BACKUP(
+        1500,
+        RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE,
+        GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
+    ),
     ACCESS_POINT_COUNT(
         1300,
         RuntimeCallId.ACCESS_POINT_COUNT_RUNTIME_APPLY_FLAG_VALUE,
@@ -217,6 +222,7 @@ private data class GboardFlagFamilyTransformationPlan(
             receiverPreservationIndex,
             "move-object v$RECEIVER_SCRATCH_REGISTER, p0",
         )
+        method.protectGuardedFlagCalls()
     }
 
     companion object {
@@ -315,7 +321,7 @@ private data class GboardFlagFamilyTransformationPlan(
                         familyCallIndices = familyCallIndices,
                         registers = registers,
                         resultMaterializationIndex = resultMaterializationIndex,
-                    ) -> GboardFlagFamilyTransformationState.PATCHED
+                    ) && method.hasGuardedFlagCalls() -> GboardFlagFamilyTransformationState.PATCHED
                 else -> error(
                     "Malformed or extraneous flag-family transformation before mutation: " +
                         "receiverMoves=$receiverMoves, familyCalls=$familyCallIndices, " +
@@ -517,6 +523,9 @@ private fun MethodReference.matches(abi: RuntimeAbi): Boolean =
 private fun String.normalized(): String = uppercase().replace('-', '_').replace('/', '_')
 
 private fun emitFlagFamilyRuntimeCall(call: RuntimeCallId, registers: String): String = when (call) {
+    RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
+        RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE, registers,
+    )
     RuntimeCallId.ACCESS_POINT_COUNT_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
         RuntimeCallId.ACCESS_POINT_COUNT_RUNTIME_APPLY_FLAG_VALUE,
         registers,
@@ -598,6 +607,7 @@ private const val FORMAL_18_0_3_REGISTER_COUNT = 3
 private const val MAX_MOVE_RESULT_OBJECT_REGISTER = 255
 
 private val ALL_FLAG_FAMILY_RUNTIME_CALLS: Set<RuntimeCallId> = setOf(
+    RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.ACCESS_POINT_COUNT_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.ACCESSIBILITY_LAYOUT_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
     RuntimeCallId.ADVANCED_VOICE_RUNTIME_AFTER_FLAG_VALUE,
@@ -614,3 +624,35 @@ private val ALL_FLAG_FAMILY_RUNTIME_CALLS: Set<RuntimeCallId> = setOf(
     RuntimeCallId.KEY_SHAPE_SELECTION_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.OCR_RUNTIME_APPLY_FLAG_VALUE,
 )
+
+private val GUARDED_FLAG_FAMILY_CALLS = setOf(RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE)
+
+/** Ignore an extension linkage/initialization failure without clobbering the three live registers. */
+internal fun MutableMethod.protectGuardedFlagCalls() {
+    val code = checkNotNull(implementation)
+    val calls = code.instructions.indices.filter { index ->
+        code.instructions[index].runtimeCallId() in GUARDED_FLAG_FAMILY_CALLS
+    }
+    calls.forEach { index ->
+        check(code.instructions[index + 1].opcode.name.normalized() == "MOVE_RESULT_OBJECT")
+        val resume = code.newLabelForIndex(index + 2)
+        code.addCatch("Ljava/lang/Throwable;", code.newLabelForIndex(index), resume, resume)
+    }
+}
+
+private fun MutableMethod.hasGuardedFlagCalls(): Boolean {
+    val code = checkNotNull(implementation)
+    val instructions = code.instructions
+    return instructions.indices.filter { index ->
+        instructions[index].runtimeCallId() in GUARDED_FLAG_FAMILY_CALLS
+    }.all { index ->
+        val start = instructions.take(index).sumOf { it.codeUnits }
+        val end = start + instructions.drop(index).take(2).sumOf { it.codeUnits }
+        code.tryBlocks.count { block ->
+            block.startCodeAddress == start && block.codeUnitCount == end - start &&
+                block.exceptionHandlers.singleOrNull()?.let { handler ->
+                    handler.exceptionType == "Ljava/lang/Throwable;" && handler.handlerCodeAddress == end
+                } == true
+        } == 1
+    }
+}

@@ -204,18 +204,18 @@ class GboardPortProductCatalogContractTest {
                 .map { contribution -> feature["feature_id"].asString to contribution }
         }.sortedBy { (_, contribution) -> contribution["order"].asInt }
 
-        assertEquals(14, flagContributions.size)
+        assertEquals(15, flagContributions.size)
         assertEquals(
             listOf(
                 10, 20, 30, 40, 200, 300,
-                500, 600, 700, 800, 900, 1000, 1100, 1300,
+                500, 600, 700, 800, 900, 1000, 1100, 1300, 1500,
             ),
             flagContributions.map { (_, contribution) -> contribution["order"].asInt },
         )
         val runtimeCalls = flagContributions.map { (_, contribution) ->
             contribution.getAsJsonArray("runtime_calls").first().asString
         }
-        assertEquals(14, runtimeCalls.distinct().size)
+        assertEquals(15, runtimeCalls.distinct().size)
         assertFalse("FEATURE_FLAGS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE" in runtimeCalls)
         flagContributions.forEach { (featureId, contribution) ->
             val required = setOf("flag_bool_getter", "flag_name_field") +
@@ -660,7 +660,7 @@ class GboardPortProductCatalogContractTest {
             "add_gboard_signature_bypass" to "version-sensitive",
             "advanced_voice_typing" to "version-sensitive",
             "ai_writing_tools" to "version-sensitive",
-            "backup_restore" to "version-neutral-extension",
+            "backup_restore" to "version-sensitive",
             "clipboard_custom_character_limit" to "version-sensitive",
             "clipboard_enhancements" to "version-sensitive",
             "close_proactive_suggestions" to "version-sensitive",

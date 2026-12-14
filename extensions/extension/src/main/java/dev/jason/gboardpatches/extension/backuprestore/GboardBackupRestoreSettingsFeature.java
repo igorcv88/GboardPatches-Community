@@ -1,5 +1,7 @@
 package dev.jason.gboardpatches.extension.backuprestore;
 
+import dev.jason.gboardpatches.extension.backuprestore.gboarddata.GboardDataBackupSettings;
+import dev.jason.gboardpatches.extension.backuprestore.gboarddata.GboardDataBackupTargetBinding;
 import android.content.Context;
 
 import java.util.ArrayList;
@@ -84,6 +86,8 @@ public final class GboardBackupRestoreSettingsFeature
                 null,
                 GboardPatchesSettingsContract.SectionStyle.DEFAULT,
                 patchesRows));
+        sections.add(GboardDataBackupSettings.section(host,
+                GboardDataBackupTargetBinding.gateway()));
         sections.add(new GboardPatchesSettingsContract.Section(
                 text(context, R.string.gboard_patches_backup_section_flags),
                 null,
