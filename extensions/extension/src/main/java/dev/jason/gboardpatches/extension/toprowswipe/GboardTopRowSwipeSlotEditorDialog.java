@@ -50,7 +50,7 @@ final class GboardTopRowSwipeSlotEditorDialog {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
             AlertDialog dialog = new AlertDialog.Builder(activity)
-                    .setTitle(strings.slotTitle(slotIndex))
+                    .setTitle(slotIndex < 0 ? "Snippet or script" : strings.slotTitle(slotIndex))
                     .setView(scrollView)
                     .setPositiveButton(strings.saveButton, null)
                     .setNegativeButton(strings.cancelButton, null)
@@ -281,7 +281,7 @@ final class GboardTopRowSwipeSlotEditorDialog {
         }
 
         void resetToDefaultSlot(int slotIndex) {
-            applySlotDraft(GboardTopRowSwipeSettings.defaultSlot(slotIndex));
+            applySlotDraft(slotIndex < 0 ? new GboardTopRowSwipeSettings.SlotText("","") : GboardTopRowSwipeSettings.defaultSlot(slotIndex));
         }
 
         private void applySlotDraft(GboardTopRowSwipeSettings.SlotText slot) {

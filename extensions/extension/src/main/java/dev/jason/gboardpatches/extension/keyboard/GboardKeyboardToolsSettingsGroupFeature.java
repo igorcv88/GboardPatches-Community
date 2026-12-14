@@ -40,6 +40,8 @@ public final class GboardKeyboardToolsSettingsGroupFeature
                         new GboardManualIncognitoSettingsFeature(context),
                         new GboardLongPressQuickActionsSettingsFeature(context),
                         new GboardEditingAccessPointsSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.secondtoolbar.SecondToolbarFeature(),
+                        new dev.jason.gboardpatches.extension.toprowswipe.Snippets(),
                         new GboardCursorTrackpadSettingsFeature(context),
                         new GboardOcrSettingsFeature(context),
                         new GboardFloatingWebSearchSettingsFeature(context),
