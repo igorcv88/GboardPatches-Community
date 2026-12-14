@@ -177,6 +177,13 @@ public final class WebClipboardPreferences {
                 && preferences.getBoolean(SYNC_IMAGES, false);
     }
 
+    // Check and read the same item. Never resolve a URI as text when images are disabled.
+    static CharSequence transferText(android.content.ClipData clip) {
+        if (sensitive(clip) || clip.getItemCount() != 1) return null;
+        android.content.ClipData.Item item = clip.getItemAt(0);
+        return item.getUri() == null && item.getIntent() == null ? item.getText() : null;
+    }
+
     static boolean sensitive(android.content.ClipData clip) {
         try {
             if (clip == null || clip.getDescription() == null) return true;

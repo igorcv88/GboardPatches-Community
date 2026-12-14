@@ -155,7 +155,7 @@ public final class GboardWebClipboardCaptureBootstrap {
                 dispatchImageUriWithConfig(context, imageUri, declaredMime, runtimeLookup.config);
                 return;
             }
-            CharSequence text = currentClipboardText(context, clipData);
+            CharSequence text = WebClipboardPreferences.transferText(clipData);
             if (text == null) {
                 return;
             }
@@ -319,17 +319,6 @@ public final class GboardWebClipboardCaptureBootstrap {
                     label == null ? "" : label);
         } catch (Throwable ignored) {
             return false;
-        }
-    }
-
-    private static CharSequence currentClipboardText(Context context, ClipData clipData) {
-        try {
-            if (clipData == null || clipData.getItemCount() <= 0) {
-                return null;
-            }
-            return clipData.getItemAt(0).coerceToText(context);
-        } catch (Throwable ignored) {
-            return null;
         }
     }
 

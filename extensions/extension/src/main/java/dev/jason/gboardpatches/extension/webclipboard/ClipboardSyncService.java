@@ -66,10 +66,10 @@ public final class ClipboardSyncService extends Service {
     private ClipboardManager serviceClipboardManager;
     private ClipboardManager.OnPrimaryClipChangedListener serviceClipboardListener;
     private boolean foregroundRefused;
-    private ClipboardSyncWebPortal webPortal;
+    private volatile ClipboardSyncWebPortal webPortal;
     private int currentPortalPort;
     private boolean currentPairingRequired;
-    private boolean currentImages;
+    private volatile boolean currentImages;
     private String currentPairingCode = WebClipboardPreferences.DEFAULT_PAIRING_CODE;
     private String currentLoopbackIngressToken =
             WebClipboardPreferences.DEFAULT_LOOPBACK_INGRESS_TOKEN;
@@ -393,6 +393,7 @@ public final class ClipboardSyncService extends Service {
                 + " current=" + describePortal(portal)
                 + ", active=" + describePortal(activePortal));
         webPortal = null;
+        currentImages = false;
         if (activePortal == portal) {
             activePortal = null;
         }
@@ -425,7 +426,7 @@ public final class ClipboardSyncService extends Service {
                     publishClipboardImageUriToPortal(imageUri, mimeType);
                     return;
                 }
-                CharSequence currentText = currentClipboardText(clipboardManager);
+                CharSequence currentText = WebClipboardPreferences.transferText(clipData);
                 if (currentText != null) {
                     Log.i(TAG, LOG_PREFIX + " service clipboard listener fired"
                             + " len=" + currentText.length()
@@ -633,7 +634,7 @@ public final class ClipboardSyncService extends Service {
             publishClipboardImageUriToPortal(imageUri, mimeType);
             return;
         }
-        CharSequence currentText = currentClipboardText(clipboardManager);
+        CharSequence currentText = WebClipboardPreferences.transferText(primaryClip);
         if (currentText == null || currentText.length() == 0) {
             return;
         }
@@ -644,21 +645,29 @@ public final class ClipboardSyncService extends Service {
     }
 
     private void publishClipboardImageUriToPortal(Uri imageUri, String declaredMimeType) {
-        if (imageUri == null || !currentImages) {
+        ClipboardSyncWebPortal owner = webPortal;
+        if (imageUri == null || owner == null || !currentImages) {
             return;
         }
         try {
             clipboardPublishExecutor.execute(
-                    () -> publishClipboardImageUriInternal(imageUri, declaredMimeType));
+                    () -> publishClipboardImageUriInternal(owner, imageUri, declaredMimeType));
         } catch (RejectedExecutionException ignored) {
             Log.i(TAG, LOG_PREFIX + " portal image publish ignored during teardown");
         }
     }
 
-    private void publishClipboardImageUriInternal(Uri imageUri, String declaredMimeType) {
+    private boolean imageTransferActive(ClipboardSyncWebPortal owner) {
+        SharedPreferences prefs = WebClipboardPreferences.preferences(this);
+        return owner != null && currentImages && WebClipboardPreferences.isEnabled(prefs)
+                && WebClipboardPreferences.imagesEnabled(prefs)
+                && WebClipboardLocalNetworkPermission.isGranted(this) && owner == webPortal;
+    }
+
+    private void publishClipboardImageUriInternal(ClipboardSyncWebPortal portal, Uri imageUri,
+            String declaredMimeType) {
         try {
-            ClipboardSyncWebPortal portal = webPortal;
-            if (portal == null || imageUri == null) {
+            if (!imageTransferActive(portal) || imageUri == null) {
                 return;
             }
             byte[] bytes = readUriBytesBounded(imageUri, WebClipboardMediaStore.MAX_IMAGE_BYTES);
@@ -680,6 +689,7 @@ public final class ClipboardSyncService extends Service {
                     && now - lastPublishedImageAtElapsedMs <= DUPLICATE_SUPPRESSION_WINDOW_MS) {
                 return;
             }
+            if (!imageTransferActive(portal)) return;
             lastPublishedImageHash = sha256;
             lastPublishedImageAtElapsedMs = now;
             String fileName = "clipboard-image";
@@ -837,21 +847,6 @@ public final class ClipboardSyncService extends Service {
         int suffixStart = Math.max(0, loopbackIngressToken.length() - 4);
         return "len=" + loopbackIngressToken.length()
                 + ", suffix=" + loopbackIngressToken.substring(suffixStart);
-    }
-
-    private CharSequence currentClipboardText(ClipboardManager clipboardManager) {
-        try {
-            if (!clipboardManager.hasPrimaryClip()) {
-                return null;
-            }
-            ClipData clipData = clipboardManager.getPrimaryClip();
-            if (clipData == null || clipData.getItemCount() <= 0) {
-                return null;
-            }
-            return clipData.getItemAt(0).coerceToText(this);
-        } catch (Throwable ignored) {
-            return null;
-        }
     }
 
     private void startForeground(String statusText) {
