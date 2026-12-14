@@ -19,6 +19,7 @@ public final class EditorActionSession {
         long UNKNOWN = -1, MATCH = -2;
         default long copyState(String selected) { return UNKNOWN; }
         default boolean copyPlain(String selected, long stamp) { return false; }
+        default String largePlainClip() { return plainClipForUndo(); }
         default String plainClipForUndo() { return null; }
         default boolean allowSnapshots() { return false; }
     }
@@ -37,6 +38,22 @@ public final class EditorActionSession {
     private PendingPaste pendingPaste;
     private long pasteSequence;
     private boolean composing;
+    private Snapshot largeBase;
+    private EditorEditTransaction largeStep;
+    private WeakReference<JournalingInputConnection> largeOwner = new WeakReference<>(null);
+    private long largeVersion;
+
+    private void forgetLarge() {
+        largeBase = null;
+        largeStep = null;
+        largeOwner.clear();
+    }
+
+    private void anchorLarge(JournalingInputConnection wrapper, Snapshot base) {
+        largeOwner = new WeakReference<>(wrapper);
+        largeVersion = wrapper.mutationVersion();
+        largeBase = base;
+    }
     private final List<int[]> pendingOwnSelections = new ArrayList<>();
 
     public void begin(Editor editor) {
@@ -54,22 +71,28 @@ public final class EditorActionSession {
             try {
                 if (!current(editor, connection, expected) || composing || dispatching
                         || !editor.allowSnapshots() || actionEpoch != epoch) return;
-                Snapshot base = snapshot(connection);
+                Snapshot base = exceptionalSnapshot(connection);
                 if (current(editor, connection, expected) && editor.allowSnapshots()
                         && actionEpoch == epoch && !composing) rememberPlain(connection, base);
             } catch (Throwable ignored) { /* Optional reference only. */ }
         });
     }
 
-    private static void rememberPlain(InputConnection connection, Snapshot base) {
+    private void rememberPlain(InputConnection connection, Snapshot base) {
         JournalingInputConnection wrapper = JournalingInputConnection.forConnection(connection);
         if (wrapper != null && base != null && base.spans.isEmpty()) {
+            forgetLarge();
+            if (base.text.length() > EditorEditTransaction.MAX_CHARACTERS) {
+                anchorLarge(wrapper, base);
+                return;
+            }
             wrapper.journal.rememberPlain(new ImeEditJournal.State(base.text.toString(), base.start, base.end));
         }
     }
 
     public void end() {
         generation++;
+        forgetLarge();
         active.clear();
         nativeHistory.clear();
         awaitingNativeBase.clear();
@@ -155,15 +178,19 @@ public final class EditorActionSession {
             if (!current(editor, connection, expected)) return false;
             boolean needsSnapshot = action == EditorAction.SELECT_ALL || transaction != null || action == EditorAction.PASTE
                     || action == EditorAction.CUT || action == EditorAction.UNDO || action == EditorAction.REDO;
-            Snapshot before = needsSnapshot && editor.allowSnapshots() ? snapshot(connection) : null;
+            boolean historyAction = action == EditorAction.UNDO || action == EditorAction.REDO;
+            Snapshot before = !needsSnapshot || !editor.allowSnapshots() ? null
+                    : historyAction || action == EditorAction.SELECT_ALL
+                    ? exceptionalSnapshot(connection) : snapshot(connection);
             if (!current(editor, connection, expected)) return false;
             if (transaction != null && (journalConnection.get() != connection || before == null
                     || !transaction.matches(before.text.toString(), before.start, before.end)
                     || !(transaction.undone ? original : pasted).same(before))) {
                 clearHistory();
             }
-            boolean historyAction = action == EditorAction.UNDO || action == EditorAction.REDO;
             if (historyAction) {
+                Boolean large = largeHistory(editor, connection, expected, epoch, action, before);
+                if (large != null) return large;
                 ImeEditJournal.State waiting = awaitingNativeBase.get();
                 awaitingNativeBase.clear();
                 JournalingInputConnection owner = JournalingInputConnection.forConnection(connection);
@@ -208,7 +235,7 @@ public final class EditorActionSession {
             boolean accepted = connection.performContextMenuAction(action.contextMenuId);
             EditorProbe.event("route=native-context accepted=" + accepted);
             if (action == EditorAction.SELECT_ALL && before != null && current(editor, connection, expected)) {
-                Snapshot after = snapshot(connection);
+                Snapshot after = exceptionalSnapshot(connection);
                 if (after != null && current(editor, connection, expected)) {
                     EditorProbe.event(before.same(after) ? "selectionEffect=unchanged" : "selectionEffect=changed");
                     if (!composing && editor.allowSnapshots()
@@ -247,7 +274,7 @@ public final class EditorActionSession {
 
     private boolean copy(Editor editor, InputConnection connection, long expected, long epoch,
             CharSequence exposed) {
-        Snapshot before = !composing && editor.allowSnapshots() ? snapshot(connection) : null;
+        Snapshot before = !composing && editor.allowSnapshots() ? exceptionalSnapshot(connection) : null;
         String selected = verifiedSelection(before, exposed);
         long stamp = selected == null ? Editor.UNKNOWN : editor.copyState(selected);
         if (epoch != actionEpoch || !current(editor, connection, expected)) return false;
@@ -274,7 +301,7 @@ public final class EditorActionSession {
                     return;
                 }
                 CharSequence now = connection.getSelectedText(0);
-                Snapshot stable = snapshot(connection);
+                Snapshot stable = exceptionalSnapshot(connection);
                 if (!before.same(stable) || !selected.equals(verifiedSelection(stable, now))
                         || epoch != actionEpoch || composing || !current(editor, connection, expected)
                         || !editor.allowSnapshots() || editor.copyState(selected) != stamp) return;
@@ -298,14 +325,14 @@ public final class EditorActionSession {
         try {
             if (epoch != actionEpoch || composing || dispatching || !current(editor, connection, expected)
                     || !editor.allowSnapshots()) return;
-            Snapshot stable = snapshot(connection);
+            Snapshot stable = exceptionalSnapshot(connection);
             if (!before.same(stable) || !current(editor, connection, expected)
                     || !editor.allowSnapshots() || composing || epoch != actionEpoch) return;
             actionEpoch++;
             int length = before.text.length();
             boolean accepted = connection.setSelection(0, length);
             if (!current(editor, connection, expected) || !editor.allowSnapshots()) return;
-            Snapshot result = snapshot(connection);
+            Snapshot result = exceptionalSnapshot(connection);
             boolean selected = result != null && current(editor, connection, expected)
                     && before.text.toString().contentEquals(result.text)
                     && Math.abs(result.end - result.start) == length;
@@ -461,6 +488,117 @@ public final class EditorActionSession {
         return true;
     }
 
+    // No large data enters ImeEditJournal. A reference is obtained once at session
+    // start, on verified Select All, or from the last verified large operation.
+    private Boolean largeHistory(Editor editor, InputConnection connection, long expected,
+            long epoch, EditorAction action, Snapshot live) {
+        JournalingInputConnection wrapper = JournalingInputConnection.forConnection(connection);
+        if (wrapper == null || wrapper != largeOwner.get() || largeVersion != wrapper.mutationVersion())
+            forgetLarge();
+        if (wrapper == null || live == null || composing || !live.spans.isEmpty()
+                || epoch != actionEpoch || !editor.allowSnapshots()) {
+            forgetLarge();
+            return null;
+        }
+        if (largeStep != null && largeStep.matches(live.text.toString(), live.start, live.end)) {
+            if ((action == EditorAction.UNDO) == largeStep.undone) return null;
+            return applyLarge(editor, connection, wrapper, expected, epoch, live, largeStep);
+        }
+        largeStep = null;
+        if (action != EditorAction.UNDO || nativeHistory.get() == connection) return null;
+        Snapshot base = largeBase;
+        if (base == null) {
+            if (live.text.length() <= EditorEditTransaction.MAX_CHARACTERS) return null;
+            ImeEditJournal.State previous = wrapper.journal.pasteBase();
+            if (previous == null) return null;
+            base = new Snapshot(previous.text, previous.start, previous.end, Map.of());
+        }
+        if (Math.max(base.text.length(), live.text.length()) <= EditorEditTransaction.MAX_CHARACTERS)
+            return null;
+        EditorEditTransaction edit = EditorEditTransaction.captureBounded(base.text.toString(),
+                base.start, base.end, live.text.toString(), live.start, live.end,
+                EditorEditTransaction.LARGE_LIMIT);
+        if (edit == null || edit.insertedEnd <= edit.offset) return null;
+        long version = wrapper.mutationVersion();
+        connection.performContextMenuAction(android.R.id.undo);
+        if (!validLarge(editor, connection, expected, epoch, wrapper, version)) return false;
+        Snapshot after = exceptionalSnapshot(connection);
+        if (!live.same(after)) {
+            forgetLarge();
+            if (after != null && changed(live, after) && current(editor, connection, expected)) {
+                nativeHistory = new WeakReference<>(connection);
+                wrapper.journal.clear();
+                return true;
+            }
+            return false;
+        }
+        editor.afterHostTurn(() -> {
+            try {
+                if (dispatching || !validLarge(editor, connection, expected, epoch, wrapper, version)
+                        || !live.same(exceptionalSnapshot(connection))
+                        || !validLarge(editor, connection, expected, epoch, wrapper, version)) return;
+                String clip = editor.largePlainClip();
+                if (clip == null || clip.length() != edit.insertedEnd - edit.offset
+                        || !edit.after.startsWith(clip, edit.offset)
+                        || !validLarge(editor, connection, expected, epoch, wrapper, version)) return;
+                dispatching = true;
+                try {
+                    anchorLarge(wrapper, live);
+                    boolean applied = applyLarge(editor, connection, wrapper, expected, epoch, live, edit);
+                    EditorProbe.event("route=large applied=" + applied);
+                } finally { dispatching = false; }
+            } catch (Throwable unavailable) { forgetLarge(); }
+        });
+        return false;
+    }
+
+    private boolean validLarge(Editor editor, InputConnection connection, long expected, long epoch,
+            JournalingInputConnection wrapper, long version) {
+        return current(editor, connection, expected) && editor.allowSnapshots() && !composing
+                && epoch == actionEpoch && wrapper == JournalingInputConnection.forConnection(connection)
+                && version == wrapper.mutationVersion();
+    }
+
+    private boolean applyLarge(Editor editor, InputConnection connection, JournalingInputConnection wrapper,
+            long expected, long epoch, Snapshot live, EditorEditTransaction edit) {
+        long version = largeVersion;
+        forgetLarge();
+        int from = edit.offset, high = Math.max(edit.selectionStart, edit.selectionEnd);
+        int to = edit.undone ? high : edit.insertedEnd;
+        String replacement = edit.undone ? edit.after.substring(from, edit.insertedEnd)
+                : edit.before.substring(from, high);
+        int start = edit.undone ? edit.insertedEnd : edit.selectionStart;
+        int end = edit.undone ? edit.insertedEnd : edit.selectionEnd;
+        if (!validLarge(editor, connection, expected, epoch, wrapper, version)
+                || !live.same(exceptionalSnapshot(connection))
+                || !validLarge(editor, connection, expected, epoch, wrapper, version)) return false;
+        connection.beginBatchEdit();
+        try {
+            if (!validLarge(editor, connection, expected, epoch, wrapper, version)
+                    || !connection.setSelection(from, to)
+                    || !validLarge(editor, connection, expected, epoch, wrapper, version)) return false;
+            Snapshot selected = exceptionalSnapshot(connection);
+            if (selected == null || !selected.spans.isEmpty()
+                    || !live.text.toString().contentEquals(selected.text)
+                    || !validLarge(editor, connection, expected, epoch, wrapper, version)
+                    || selected.start != from || selected.end != to) return false;
+            if (!connection.commitText(replacement, 1)
+                    || !current(editor, connection, expected) || !editor.allowSnapshots()
+                    || composing || !connection.setSelection(start, end)) return false;
+        } finally { connection.endBatchEdit(); }
+        if (!current(editor, connection, expected) || !editor.allowSnapshots()) return false;
+        Snapshot result = exceptionalSnapshot(connection);
+        if (result == null || !result.spans.isEmpty() || result.start != start || result.end != end
+                || !(edit.undone ? edit.after : edit.before).contentEquals(result.text)
+                || !current(editor, connection, expected) || composing || !editor.allowSnapshots()
+                || version != wrapper.mutationVersion()) return false;
+        edit.undone = !edit.undone;
+        clearHistory();
+        anchorLarge(wrapper, result);
+        largeStep = edit;
+        return true;
+    }
+
     // An external replacement may already be in the editor's native stack. Dispatch
     // exactly once. Never identify a capability by package, class or extraction format.
     private boolean externalUndo(Editor editor, InputConnection connection, long expected,
@@ -603,19 +741,25 @@ public final class EditorActionSession {
     }
 
     private static Snapshot snapshot(InputConnection connection) {
-        try { return readSnapshot(connection); }
+        try { return readSnapshot(connection, EditorEditTransaction.MAX_CHARACTERS); }
         catch (Throwable ignored) { return null; } // Optional extraction must not block native actions.
     }
 
-    private static Snapshot readSnapshot(InputConnection connection) {
+    private static Snapshot exceptionalSnapshot(InputConnection connection) {
+        try { return readSnapshot(connection, EditorEditTransaction.LARGE_LIMIT); }
+        catch (Throwable unavailable) { return null; }
+    }
+
+    private static Snapshot readSnapshot(InputConnection connection, int limit) {
         ExtractedTextRequest request = new ExtractedTextRequest();
-        request.hintMaxChars = EditorEditTransaction.MAX_CHARACTERS;
+        request.hintMaxChars = limit;
         request.flags = InputConnection.GET_TEXT_WITH_STYLES;
         ExtractedText value = connection.getExtractedText(request, 0);
         if (EditorProbe.enabled()) EditorProbe.event("snapshot=" + EditorProbe.eligibility(value));
-        if (!EditorProbe.complete(value)) return null;
+        String quality = EditorProbe.eligibility(value, limit);
+        if (!"full".equals(quality) && !"full-length-end".equals(quality)) return null;
         CharSequence frozen = value.text instanceof Spanned ? new SpannedString(value.text) : value.text.toString();
-        if (frozen.length() > EditorEditTransaction.MAX_CHARACTERS
+        if (frozen.length() > limit
                 || value.selectionStart > frozen.length() || value.selectionEnd > frozen.length()) return null;
         Map<List<Object>, Integer> spanValues = StableEditorSpans.describe(frozen);
         if (spanValues == null) return null;

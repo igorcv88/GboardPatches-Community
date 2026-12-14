@@ -91,6 +91,12 @@ public final class GboardEditingAccessPointsRuntime {
                         return copyState(selected) == MATCH;
                     }
                     @Override public String plainClipForUndo() {
+                        return readClip(ImeEditJournal.MAX_CHARACTERS);
+                    }
+                    @Override public String largePlainClip() {
+                        return readClip(EditorEditTransaction.LARGE_LIMIT);
+                    }
+                    private String readClip(int limit) {
                         try {
                             InputMethodService ime = reference.get();
                             if (ime == null || !allowSnapshots() || !enabled(ime, EditorAction.UNDO)) return null;
@@ -103,7 +109,7 @@ public final class GboardEditingAccessPointsRuntime {
                             android.content.ClipData.Item item = clip.getItemAt(0);
                             CharSequence text = item.getText();
                             if (item.getUri() != null || item.getIntent() != null || item.getHtmlText() != null
-                                    || text == null || text.length() > ImeEditJournal.MAX_CHARACTERS
+                                    || text == null || text.length() > limit
                                     || (text instanceof android.text.Spanned styled
                                     && styled.getSpans(0, text.length(), Object.class).length != 0)) return null;
                             return text.toString();

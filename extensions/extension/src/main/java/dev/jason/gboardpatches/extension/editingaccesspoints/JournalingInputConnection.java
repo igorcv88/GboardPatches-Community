@@ -33,6 +33,8 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
 
     final InputConnection raw;
     final ImeEditJournal journal = new ImeEditJournal();
+    private volatile long mutation;
+    long mutationVersion() { return mutation; }
     private int batchDepth;
     private boolean recording;
     /** An open composing run: one snapshot pair per run, not per composing keystroke. */
@@ -78,7 +80,7 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
         }
     }
 
-    synchronized void reset() { journal.clear(); batchDepth = 0; recording = false; composing = false; }
+    synchronized void reset() { mutation++; journal.clear(); batchDepth = 0; recording = false; composing = false; }
 
     /** Closes an open composing run so the journal reflects the editor before Undo/Redo. */
     synchronized void seal() {
@@ -130,6 +132,7 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
     // ---- recording ----
 
     private synchronized void before() {
+        mutation++;
         if (recording && (batchDepth > 0 || composing)) return; // Base already captured.
         boolean allowed;
         try { allowed = policy.getAsBoolean(); } catch (Throwable ignored) { allowed = false; }

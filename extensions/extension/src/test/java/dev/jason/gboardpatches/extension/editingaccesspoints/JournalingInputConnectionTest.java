@@ -16,7 +16,8 @@ public class JournalingInputConnectionTest {
     static final class FakeEditor {
         final StringBuilder text = new StringBuilder();
         String clipboard = "pasted 😃\n";
-        boolean lengthEnd, functional;
+        boolean lengthEnd, functional, partial, unreadable, styled, ignoreSelection;
+        int largeReads;
         int start, end, composeStart = -1, composeEnd = -1, hostUndo, mutations;
         final InputConnection connection = (InputConnection) Proxy.newProxyInstance(
                 FakeEditor.class.getClassLoader(), new Class<?>[] {InputConnection.class},
@@ -31,11 +32,19 @@ public class JournalingInputConnectionTest {
                             int a = Math.max(0, start - before), b = Math.min(text.length(), end + after);
                             text.delete(end, b); text.delete(a, start); start = end = a; return true;
                         }
-                        case "setSelection": start = (Integer) args[0]; end = (Integer) args[1]; return true;
+                        case "setSelection": if (ignoreSelection) return true; start = (Integer) args[0]; end = (Integer) args[1]; return true;
                         case "getExtractedText": {
+                            if (unreadable) return null;
+                            if (((android.view.inputmethod.ExtractedTextRequest) args[0]).hintMaxChars > 32768)
+                                largeReads++;
                             ExtractedText extracted = new ExtractedText();
                             extracted.text = text.toString(); extracted.startOffset = 0;
-                            extracted.partialStartOffset = -1;
+                            if (styled) {
+                                android.text.SpannableString span = new android.text.SpannableString(extracted.text);
+                                span.setSpan(new android.text.style.UnderlineSpan(), 0, 1, 33);
+                                extracted.text = span;
+                            }
+                            extracted.partialStartOffset = partial ? 1 : -1;
                             extracted.partialEndOffset = lengthEnd ? text.length() : -1;
                             extracted.selectionStart = start; extracted.selectionEnd = end;
                             return extracted;
@@ -102,7 +111,8 @@ public class JournalingInputConnectionTest {
             session.scheduleInitialReference();
             flush();
         }
-        public InputConnection connection() { return host.connection; }
+        FakeEditor other;
+        public InputConnection connection() { return other == null ? host.connection : other.connection; }
         public boolean allowSnapshots() { return !denied; }
         public void afterHostTurn(Runnable task) { pending = task; }
         void flush() { Runnable task = pending; pending = null; if (task != null) task.run(); }
@@ -111,6 +121,117 @@ public class JournalingInputConnectionTest {
             if (duringRead != null) duringRead.run();
             return host.clipboard;
         }
+    }
+
+    private static String fixture(int length) {
+        String tail = "\r\n\t😃漢á";
+        return "a".repeat(length - tail.length()) + tail;
+    }
+
+    private static void roundTrip(String initial, int start, int end, String insertion) {
+        ExternalHost x = new ExternalHost(initial, start, end);
+        x.host.clipboard = insertion;
+        x.host.replace(insertion, false);
+        String pasted = x.host.text.toString();
+        x.session.onSelectionUpdated(x.host.start, x.host.end, -1, -1);
+        assertFalse(x.session.execute(EditorAction.UNDO));
+        x.flush();
+        assertEquals(initial, x.host.text.toString());
+        assertEquals(start, x.host.start);
+        assertEquals(end, x.host.end);
+        assertTrue(x.session.execute(EditorAction.REDO));
+        assertEquals(pasted, x.host.text.toString());
+        assertEquals(2, x.host.mutations);
+        assertEquals(1, x.host.hostUndo);
+        if (Math.max(initial.length(), pasted.length()) > 32768)
+            assertEquals(0, JournalingInputConnection.forConnection(x.host.connection).journal.undoSize());
+    }
+
+    @Test public void exactUtf16BoundariesAndMixedUnicode() {
+        for (int length : new int[]{32767,32768,32769,65536,131072,262144}) {
+            String clip = fixture(length);
+            assertEquals(length, clip.length());
+            roundTrip("", 0, 0, clip);
+        }
+        roundTrip(fixture(65536), 100, 100, "short");
+        roundTrip(fixture(65536), 100, 100, fixture(131072));
+        roundTrip(fixture(65536), 60000, 2, "short");
+        roundTrip("left right", 5, 5, fixture(65536));
+    }
+
+    @Test public void noLargeRecoveryAcrossMissingOrChangingEvidence() {
+        for (int i = 0; i < 14; i++) {
+            ExternalHost x = new ExternalHost("before", 2, 2);
+            x.host.clipboard = fixture(i == 0 ? 524288 : 65536);
+            x.host.replace(x.host.clipboard, false);
+            switch (i) {
+                case 1 -> x.host.partial = true;
+                case 2 -> x.host.clipboard = null;
+                case 3 -> x.host.clipboard = fixture(65535);
+                case 4 -> x.host.start--;
+                case 5 -> x.denied = true;
+                case 6 -> x.session.onSelectionUpdated(1, 1, 0, 1);
+                case 7 -> x.duringRead = x.session::end;
+                case 8 -> x.duringRead = () -> x.host.text.setCharAt(0, 'X');
+                case 9 -> x.host.text.setCharAt(0, 'X');
+                case 10 -> JournalingInputConnection.resetAll();
+                case 11 -> x.host.unreadable = true;
+                case 12 -> x.host.styled = true;
+                case 13 -> x.host.ignoreSelection = true;
+            }
+            x.session.execute(EditorAction.UNDO);
+            x.flush();
+            assertEquals("case " + i, 0, x.host.mutations);
+        }
+    }
+
+    @Test public void noLargeRestoreOfUnobservedSelectionOrReplacedConnection() {
+        ExternalHost x = new ExternalHost(fixture(65536), 10, 10);
+        x.host.end = 55000;
+        x.host.replace(x.host.clipboard, false);
+        x.session.execute(EditorAction.UNDO);
+        x.flush();
+        assertEquals(0, x.host.mutations);
+        ExternalHost y = new ExternalHost("", 0, 0);
+        y.host.clipboard = fixture(65536);
+        y.host.replace(y.host.clipboard, false);
+        y.session.execute(EditorAction.UNDO);
+        y.other = new FakeEditor();
+        y.flush();
+        assertEquals(0, y.host.mutations + y.other.mutations);
+    }
+
+    @Test public void nativeLargeHistoryWinsEvenWhenDelayed() {
+        for (int mode = 0; mode < 4; mode++) {
+            ExternalHost x = new ExternalHost("prefix", 6, 6);
+            x.host.clipboard = fixture(65536);
+            x.host.replace(x.host.clipboard, false);
+            x.host.functional = mode == 0;
+            x.session.execute(EditorAction.UNDO);
+            if (mode == 1) { x.host.text.setLength(6); x.host.start = x.host.end = 6; }
+            if (mode == 2) x.session.onSelectionUpdated(0,0,-1,-1);
+            if (mode == 3) x.host.replace("more", false);
+            x.flush();
+            assertEquals(0, x.reads);
+            assertEquals(0, x.host.mutations);
+            assertEquals(1, x.host.hostUndo);
+            if (mode <= 1) {
+                x.host.functional = true;
+                assertTrue(x.session.execute(EditorAction.REDO));
+                assertEquals("prefix" + x.host.clipboard, x.host.text.toString());
+            }
+        }
+    }
+
+    @Test public void typingNeverRequestsTheLargeBudget() {
+        ExternalHost x = new ExternalHost(fixture(65536), 10, 10);
+        int initialReads = x.host.largeReads;
+        InputConnection keyboard = JournalingInputConnection.wrap(x.host.connection);
+        for (int i = 0; i < 100; i++) keyboard.commitText("x", 1);
+        assertEquals(1, initialReads);
+        assertEquals(initialReads, x.host.largeReads);
+        assertEquals(32768, ImeEditJournal.MAX_CHARACTERS);
+        assertEquals(0, x.reads);
     }
 
     @Test public void externalPasteFromEmptyMiddleOrSelectionRoundTripsOnce() {

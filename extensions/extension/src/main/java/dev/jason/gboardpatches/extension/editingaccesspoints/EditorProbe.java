@@ -46,9 +46,13 @@ final class EditorProbe {
     }
 
     static String eligibility(ExtractedText v) {
+        return eligibility(v, EditorEditTransaction.MAX_CHARACTERS);
+    }
+
+    static String eligibility(ExtractedText v, int limit) {
         if (v == null || v.text == null) return "missing";
         if (v.startOffset != 0) return "offset";
-        if (v.text.length() > EditorEditTransaction.MAX_CHARACTERS) return "oversized";
+        if (v.text.length() > limit) return "oversized";
         // Android defines a full report by partialStartOffset == -1. Some hosts also
         // populate partialEndOffset with the length of the complete UTF-16 buffer.
         if (v.partialStartOffset != -1

@@ -3,6 +3,8 @@ package dev.jason.gboardpatches.extension.editingaccesspoints;
 /** A single proven replacement, in UTF-16 offsets. No persistent editor history. */
 final class EditorEditTransaction {
     static final int MAX_CHARACTERS = 32768;
+    // Exceptional single-step history only. At most 512 KiB of raw UTF-16 per side.
+    static final int LARGE_LIMIT = 262144;
     final String before, after;
     final int selectionStart, selectionEnd, offset, insertedEnd;
     boolean undone;
@@ -18,8 +20,13 @@ final class EditorEditTransaction {
 
     static EditorEditTransaction capture(String before, int start, int end,
             String after, int afterStart, int afterEnd) {
+        return captureBounded(before, start, end, after, afterStart, afterEnd, MAX_CHARACTERS);
+    }
+
+    static EditorEditTransaction captureBounded(String before, int start, int end,
+            String after, int afterStart, int afterEnd, int limit) {
         if (before == null || after == null || before.equals(after)
-                || before.length() > MAX_CHARACTERS || after.length() > MAX_CHARACTERS) return null;
+                || before.length() > limit || after.length() > limit) return null;
         int low = Math.min(start, end), high = Math.max(start, end);
         if (low < 0 || high > before.length() || !boundary(before, low)
                 || !boundary(before, high)) return null;
