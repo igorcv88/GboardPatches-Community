@@ -133,9 +133,7 @@ public final class GboardSettingsText {
         }
         if (languageTag != null && !languageTag.isBlank()) {
             Locale locale = Locale.forLanguageTag(languageTag);
-            if (isTraditionalChinese(locale)) {
-                return LANGUAGE_TRADITIONAL_CHINESE;
-            }
+            return GboardSettingsLocaleManager.resolveEffectiveLanguageTag("system", locale);
         }
         return LANGUAGE_ENGLISH;
     }

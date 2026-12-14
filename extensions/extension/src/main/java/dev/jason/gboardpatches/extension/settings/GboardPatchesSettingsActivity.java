@@ -2977,21 +2977,19 @@ public final class GboardPatchesSettingsActivity extends Activity
             return;
         }
         Context context = host.getContext();
+        java.util.List<String> tags = new java.util.ArrayList<>(java.util.List.of(
+                GboardSettingsLocaleManager.LANGUAGE_SYSTEM, GboardSettingsLocaleManager.LANGUAGE_ENGLISH,
+                GboardSettingsLocaleManager.LANGUAGE_TRADITIONAL_CHINESE));
+        tags.addAll(GboardSettingsLocaleManager.TRANSLATIONS);
+        java.util.List<String> labels = new java.util.ArrayList<>(java.util.List.of(
+                GboardSettingsText.get(context, R.string.gboard_patches_language_system_label),
+                GboardSettingsText.get(context, R.string.gboard_patches_language_english_label),
+                GboardSettingsText.get(context, R.string.gboard_patches_language_traditional_chinese_label)));
+        for (String tag : GboardSettingsLocaleManager.TRANSLATIONS)
+            labels.add(GboardSettingsLocaleManager.nativeLabel(tag));
         GboardPatchesSettingsContract.showChoiceDialog(host,
                 GboardSettingsText.get(context, R.string.gboard_patches_language_title),
-                new String[] {
-                        GboardSettingsText.get(context,
-                                R.string.gboard_patches_language_system_label),
-                        GboardSettingsText.get(context,
-                                R.string.gboard_patches_language_english_label),
-                        GboardSettingsText.get(context,
-                                R.string.gboard_patches_language_traditional_chinese_label)
-                },
-                new String[] {
-                        GboardSettingsLocaleManager.LANGUAGE_SYSTEM,
-                        GboardSettingsLocaleManager.LANGUAGE_ENGLISH,
-                        GboardSettingsLocaleManager.LANGUAGE_TRADITIONAL_CHINESE
-                },
+                labels.toArray(new String[0]), tags.toArray(new String[0]),
                 context == null
                         ? GboardSettingsLocaleManager.LANGUAGE_SYSTEM
                         : GboardSettingsLocaleManager.readLanguagePreference(
@@ -3028,8 +3026,11 @@ public final class GboardPatchesSettingsActivity extends Activity
         String effectiveLanguage = GboardSettingsLocaleManager.resolveEffectiveLanguageTag(
                 preference,
                 Locale.getDefault());
-        String effectiveLabel =
-                GboardSettingsLocaleManager.LANGUAGE_TRADITIONAL_CHINESE.equals(effectiveLanguage)
+        if (GboardSettingsLocaleManager.TRANSLATIONS.contains(preference))
+            return GboardSettingsLocaleManager.nativeLabel(preference);
+        String effectiveLabel = GboardSettingsLocaleManager.TRANSLATIONS.contains(effectiveLanguage)
+                ? GboardSettingsLocaleManager.nativeLabel(effectiveLanguage)
+                : GboardSettingsLocaleManager.LANGUAGE_TRADITIONAL_CHINESE.equals(effectiveLanguage)
                         ? GboardSettingsText.get(context,
                                 R.string.gboard_patches_language_traditional_chinese_label)
                         : GboardSettingsText.get(context,

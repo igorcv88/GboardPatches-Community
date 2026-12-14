@@ -198,6 +198,8 @@ $renderedChunks
 }
 
 val generateSettingsText = tasks.register("generateSettingsText") {
+    val translationsDir = layout.projectDirectory.dir("src/main/settings-text/translations")
+    inputs.dir(translationsDir)
     inputs.file(settingsTextAuthority)
     outputs.dir(generatedSettingsTextResDir)
     outputs.dir(generatedSettingsTextJavaDir)
@@ -295,6 +297,19 @@ val generateSettingsText = tasks.register("generateSettingsText") {
 
         val stringEntries = entries.filter { it.type == "string" }
         val pluralEntries = entries.filter { it.type == "plurals" }
+        val stringNames = stringEntries.map { it.name }.toSet()
+        val overlays = translationsDir.asFile.listFiles().orEmpty().filter { it.extension == "xml" }
+            .sortedBy { it.name }.associate { file ->
+                val tag = file.nameWithoutExtension
+                require(tag.matches(Regex("[A-Za-z-]+")))
+                val rows = documentBuilderFactory.newDocumentBuilder().parse(file)
+                    .documentElement.childElements("string")
+                val strings = rows.associate { it.getAttribute("name") to it.textContent }
+                require(strings.size == rows.size && stringNames.containsAll(strings.keys)) {
+                    "Unknown or duplicate setting translation in $tag"
+                }
+                tag to strings
+            }
         val javaOutput = generatedSettingsTextJavaDir.get().asFile.resolve(
             "dev/jason/gboardpatches/extension/settings/GboardSettingsTextCatalog.java"
         )
@@ -315,7 +330,23 @@ val generateSettingsText = tasks.register("generateSettingsText") {
             appendLine("    private GboardSettingsTextCatalog() {")
             appendLine("    }")
             appendLine()
+            // Only load the selected translation map. Community-only keys fall back to English.
+            overlays.forEach { (tag, strings) ->
+                val holder = "Text" + tag.replace("-", "")
+                appendLine("    private static final class $holder {")
+                appendLine("        static final Map<Integer, String> values = new HashMap<>();")
+                appendLine("        static {")
+                strings.forEach { (key, text) ->
+                    appendLine("            values.put(R.string.$key, \"${escapeJavaString(text)}\");")
+                }
+                appendLine("        }")
+                appendLine("    }")
+            }
             appendLine("    static String template(int resId, String languageTag) {")
+            overlays.keys.forEach { tag ->
+                val holder = "Text" + tag.replace("-", "")
+                appendLine("        if (\"$tag\".equals(languageTag)) return $holder.values.getOrDefault(resId, ENGLISH.get(resId));")
+            }
             appendLine("        return \"zh-Hant\".equals(languageTag)")
             appendLine("                ? TRADITIONAL_CHINESE.get(resId)")
             appendLine("                : ENGLISH.get(resId);")

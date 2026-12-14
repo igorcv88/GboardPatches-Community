@@ -64,6 +64,8 @@ public final class GboardSettingsTextTest {
 
     @Test
     public void localeNormalizationAndFormattingStayBehindTheSeam() {
+        Assert.assertEquals("Vidro fosco", GboardSettingsText.resolveStableTextForTesting(
+                R.string.gboard_patches_frosted_glass_title, "pt-BR"));
         Assert.assertEquals(
                 "跟隨系統（繁體中文）",
                 GboardSettingsText.resolveStableTextForTesting(
@@ -74,7 +76,7 @@ public final class GboardSettingsTextTest {
                 "System default (English)",
                 GboardSettingsText.resolveStableTextForTesting(
                         R.string.gboard_patches_language_system_value,
-                        "fr-FR",
+                        "fi-FI",
                         "English"));
     }
 
