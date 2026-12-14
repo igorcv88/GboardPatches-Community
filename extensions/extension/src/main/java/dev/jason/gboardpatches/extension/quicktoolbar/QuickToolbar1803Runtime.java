@@ -13,7 +13,7 @@ import java.lang.reflect.Method;
 import dev.jason.gboardpatches.extension.editingaccesspoints.GboardEditingAccessPointsSettings;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
 
-/** Only original 18.8.3 members reviewed against APK SHA-256 30992621…05e5b3. */
+/** Only original 18.8.3 members reviewed against APK SHA-256 d328f3d6…092f3b. */
 public final class QuickToolbar1803Runtime {
     private static WeakReference<Object> controller = new WeakReference<>(null);
     private static WeakReference<Object> manager = new WeakReference<>(null);

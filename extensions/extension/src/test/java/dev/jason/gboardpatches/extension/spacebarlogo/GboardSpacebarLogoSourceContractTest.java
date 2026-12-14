@@ -22,11 +22,11 @@ public final class GboardSpacebarLogoSourceContractTest {
         Assert.assertTrue(source.contains(
                 "com.google.android.libraries.inputmethod.metadata.ActionDef"));
         Assert.assertTrue(source.contains("ACTION_ENTRY_CLASS = \"qey\""));
-        Assert.assertTrue(source.contains("SPACEBAR_VIEW_ID = 0x7f0b0606"));
-        Assert.assertTrue(source.contains("PRIMARY_LABEL_VIEW_ID = 0x7f0b0651"));
-        Assert.assertTrue(source.contains("GOOGLE_G_DRAWABLE_ID = 0x7f08048b"));
-        Assert.assertTrue(source.contains("HEART_DRAWABLE_ID = 0x7f080476"));
-        Assert.assertTrue(source.contains("EMOJI_DRAWABLE_ID = 0x7f0804c3"));
+        Assert.assertTrue(source.contains("SPACEBAR_VIEW_ID = 0x7f0b05ab"));
+        Assert.assertTrue(source.contains("PRIMARY_LABEL_VIEW_ID = 0x7f0b05e9"));
+        Assert.assertTrue(source.contains("GOOGLE_G_DRAWABLE_ID = 0x7f08046d"));
+        Assert.assertTrue(source.contains("HEART_DRAWABLE_ID = 0x7f080458"));
+        Assert.assertTrue(source.contains("EMOJI_DRAWABLE_ID = 0x7f0804a6"));
     }
 
     @Test

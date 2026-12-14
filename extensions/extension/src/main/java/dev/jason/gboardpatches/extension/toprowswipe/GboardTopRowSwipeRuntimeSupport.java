@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 final class GboardTopRowSwipeRuntimeSupport {
-    static final int PRIMARY_LABEL_VIEW_ID = 0x7f0b0651;
+    static final int PRIMARY_LABEL_VIEW_ID = 0x7f0b05e9;
     static final int PLAIN_TEXT_KEYCODE = -0x2719;
     static final String[] TOP_ROW_SLOT_VIEW_NAMES = {
             "E01", "E02", "E03", "E04", "E05",

@@ -2,17 +2,17 @@ package dev.jason.gboardpatches.extension.longpressquickactions;
 
 public final class GboardLongPressQuickActions1803Policy {
     private static final QuickAction SELECT_ALL = new QuickAction(
-            -0x2766, 0x7f0804e3, GboardEditingShortcutPolicy.Shortcut.SELECT_ALL, true);
+            -0x2766, 0x7f0804c6, GboardEditingShortcutPolicy.Shortcut.SELECT_ALL, true);
     private static final QuickAction UNDO = new QuickAction(
-            -0x273d, 0x7f08051f, GboardEditingShortcutPolicy.Shortcut.UNDO, false);
+            -0x273d, 0x7f0804fe, GboardEditingShortcutPolicy.Shortcut.UNDO, false);
     private static final QuickAction COPY = new QuickAction(
-            -0x2767, 0x7f08044f, GboardEditingShortcutPolicy.Shortcut.COPY, true);
+            -0x2767, 0x7f080435, GboardEditingShortcutPolicy.Shortcut.COPY, true);
     private static final QuickAction CUT = new QuickAction(
-            -0x2769, 0x7f080450, GboardEditingShortcutPolicy.Shortcut.CUT, true);
+            -0x2769, 0x7f080436, GboardEditingShortcutPolicy.Shortcut.CUT, true);
     private static final QuickAction PASTE = new QuickAction(
-            -0x2768, 0x7f080452, GboardEditingShortcutPolicy.Shortcut.PASTE, true);
+            -0x2768, 0x7f080438, GboardEditingShortcutPolicy.Shortcut.PASTE, true);
     private static final QuickAction REDO = new QuickAction(
-            -0x27a3, 0x7f0804df, GboardEditingShortcutPolicy.Shortcut.REDO, false);
+            -0x27a3, 0x7f0804c2, GboardEditingShortcutPolicy.Shortcut.REDO, false);
 
     private GboardLongPressQuickActions1803Policy() {
     }
@@ -81,7 +81,7 @@ public final class GboardLongPressQuickActions1803Policy {
     }
 
     public static boolean isZhuyinKeyId(int keyId) {
-        return keyId >= 0x7f0b295e && keyId <= 0x7f0b298a;
+        return keyId >= 0x7f0b289f && keyId <= 0x7f0b28cb;
     }
 
     private static QuickAction resolve(int keyId, String pressText) {
@@ -89,24 +89,24 @@ public final class GboardLongPressQuickActions1803Policy {
             return null;
         }
         return switch (keyId) {
-            case 0x7f0b1990 -> "a".equals(pressText) ? SELECT_ALL : null;
-            case 0x7f0b18b2 -> "A".equals(pressText) ? SELECT_ALL : null;
-            case 0x7f0b1ac9 -> "z".equals(pressText) ? UNDO : null;
-            case 0x7f0b1969 -> "Z".equals(pressText) ? UNDO : null;
-            case 0x7f0b19a5 -> "c".equals(pressText) ? COPY : null;
-            case 0x7f0b18c3 -> "C".equals(pressText) ? COPY : null;
-            case 0x7f0b1abf -> "x".equals(pressText) ? CUT : null;
-            case 0x7f0b1964 -> "X".equals(pressText) ? CUT : null;
-            case 0x7f0b1ab7 -> "v".equals(pressText) ? PASTE : null;
-            case 0x7f0b195f -> "V".equals(pressText) ? PASTE : null;
-            case 0x7f0b1ac2 -> "y".equals(pressText) ? REDO : null;
-            case 0x7f0b1965 -> "Y".equals(pressText) ? REDO : null;
-            case 0x7f0b2976 -> "a".equals(pressText) ? SELECT_ALL : null;
-            case 0x7f0b296d -> "z".equals(pressText) ? UNDO : null;
-            case 0x7f0b2970 -> "c".equals(pressText) ? COPY : null;
-            case 0x7f0b2975 -> "x".equals(pressText) ? CUT : null;
-            case 0x7f0b2987 -> "v".equals(pressText) ? PASTE : null;
-            case 0x7f0b2989 -> "y".equals(pressText) ? REDO : null;
+            case 0x7f0b18bc -> "a".equals(pressText) ? SELECT_ALL : null;
+            case 0x7f0b17df -> "A".equals(pressText) ? SELECT_ALL : null;
+            case 0x7f0b19f5 -> "z".equals(pressText) ? UNDO : null;
+            case 0x7f0b1895 -> "Z".equals(pressText) ? UNDO : null;
+            case 0x7f0b18d1 -> "c".equals(pressText) ? COPY : null;
+            case 0x7f0b17f0 -> "C".equals(pressText) ? COPY : null;
+            case 0x7f0b19eb -> "x".equals(pressText) ? CUT : null;
+            case 0x7f0b1890 -> "X".equals(pressText) ? CUT : null;
+            case 0x7f0b19e3 -> "v".equals(pressText) ? PASTE : null;
+            case 0x7f0b188b -> "V".equals(pressText) ? PASTE : null;
+            case 0x7f0b19ee -> "y".equals(pressText) ? REDO : null;
+            case 0x7f0b1891 -> "Y".equals(pressText) ? REDO : null;
+            case 0x7f0b28b7 -> "a".equals(pressText) ? SELECT_ALL : null;
+            case 0x7f0b28ae -> "z".equals(pressText) ? UNDO : null;
+            case 0x7f0b28b1 -> "c".equals(pressText) ? COPY : null;
+            case 0x7f0b28b6 -> "x".equals(pressText) ? CUT : null;
+            case 0x7f0b28c8 -> "v".equals(pressText) ? PASTE : null;
+            case 0x7f0b28ca -> "y".equals(pressText) ? REDO : null;
             default -> null;
         };
     }

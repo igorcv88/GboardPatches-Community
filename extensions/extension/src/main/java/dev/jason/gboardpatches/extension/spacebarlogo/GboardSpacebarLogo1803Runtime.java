@@ -15,11 +15,11 @@ public final class GboardSpacebarLogo1803Runtime {
             "com.google.android.libraries.inputmethod.metadata.ActionDef";
     private static final String ACTION_ENTRY_CLASS = "qey";
     private static final int KEYCODE_SPACE = 62;
-    public static final int SPACEBAR_VIEW_ID = 0x7f0b0606;
-    public static final int PRIMARY_LABEL_VIEW_ID = 0x7f0b0651;
-    public static final int GOOGLE_G_DRAWABLE_ID = 0x7f08048b;
-    public static final int HEART_DRAWABLE_ID = 0x7f080476;
-    public static final int EMOJI_DRAWABLE_ID = 0x7f0804c3;
+    public static final int SPACEBAR_VIEW_ID = 0x7f0b05ab;
+    public static final int PRIMARY_LABEL_VIEW_ID = 0x7f0b05e9;
+    public static final int GOOGLE_G_DRAWABLE_ID = 0x7f08046d;
+    public static final int HEART_DRAWABLE_ID = 0x7f080458;
+    public static final int EMOJI_DRAWABLE_ID = 0x7f0804a6;
     private static final GboardSpacebarLogoRuntime.ViewBindings VIEW_BINDINGS =
             new GboardSpacebarLogoRuntime.ViewBindings(
                     SPACEBAR_VIEW_ID, PRIMARY_LABEL_VIEW_ID, GOOGLE_G_DRAWABLE_ID,
