@@ -271,6 +271,12 @@ public final class GboardPatchesSettingsActivity extends Activity
 
     @Override
     public void submit(GboardPatchesSettingsContract.Intent intent) {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) submit(intent);
+            });
+            return;
+        }
         applyOrchestration(settingsOrchestrator.accept(
                 GboardPatchesSettingsOrchestrator.Event.featureIntent(intent)));
     }

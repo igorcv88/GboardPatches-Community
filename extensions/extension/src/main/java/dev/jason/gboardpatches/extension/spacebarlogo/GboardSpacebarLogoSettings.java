@@ -101,10 +101,11 @@ public final class GboardSpacebarLogoSettings {
     private static int sizePercentValue(Map<String, ?> values) {
         if (values == null) return GboardSpacebarLogoContract.DEFAULT_SIZE_PERCENT;
         Integer percent = storedInt(values.get(PREF_KEY_SIZE_PERCENT));
+        if (percent != null && percent == 0) return 0;
         if (percent != null) return GboardSpacebarLogoContract.normalizeSizePercent(percent);
         Integer legacyDp = storedInt(values.get(PREF_KEY_LEGACY_SIZE_DP));
         if (legacyDp != null) return GboardSpacebarLogoContract.sizePercentFromLegacyDp(legacyDp);
-        return GboardSpacebarLogoContract.DEFAULT_SIZE_PERCENT;
+        return 0; // Preserve Community 20 dp until a proportional size is selected.
     }
 
     private static Integer storedInt(Object raw) {
@@ -117,7 +118,7 @@ public final class GboardSpacebarLogoSettings {
     }
 
     public static boolean writeSizePercent(SharedPreferences preferences, int sizePercent) {
-        return preferences != null && GboardSpacebarLogoContract.isValidSizePercent(sizePercent)
+        return preferences != null && (sizePercent == 0 || GboardSpacebarLogoContract.isValidSizePercent(sizePercent))
                 && preferences.edit()
                         .putInt(PREF_KEY_SIZE_PERCENT, sizePercent)
                         .remove(PREF_KEY_LEGACY_SIZE_DP)

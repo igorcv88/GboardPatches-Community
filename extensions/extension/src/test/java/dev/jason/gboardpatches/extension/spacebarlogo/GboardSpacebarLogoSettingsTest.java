@@ -69,15 +69,15 @@ public final class GboardSpacebarLogoSettingsTest {
 
     @Test public void sizeRespectsCommunityDefaultAndLegacyDp() {
         MemoryPreferences prefs = new MemoryPreferences();
-        Assert.assertEquals(0, GboardSpacebarLogoSettings.readSize(prefs));
-        prefs.edit().putInt(GboardSpacebarLogoSettings.LEGACY_SIZE, 24).commit();
-        Assert.assertEquals(60, GboardSpacebarLogoSettings.readSize(prefs));
-        prefs.edit().putInt(GboardSpacebarLogoSettings.SIZE, 95).commit();
-        Assert.assertEquals(95, GboardSpacebarLogoSettings.readSize(prefs));
+        Assert.assertEquals(0, GboardSpacebarLogoSettings.readSizePercent(prefs));
+        prefs.edit().putInt(GboardSpacebarLogoSettings.PREF_KEY_LEGACY_SIZE_DP, 24).commit();
+        Assert.assertEquals(60, GboardSpacebarLogoSettings.readSizePercent(prefs));
+        prefs.edit().putInt(GboardSpacebarLogoSettings.PREF_KEY_SIZE_PERCENT, 95).commit();
+        Assert.assertEquals(95, GboardSpacebarLogoSettings.readSizePercent(prefs));
         Assert.assertEquals(1, GboardSpacebarLogoContract.scaledPixels(0, 60));
         Assert.assertEquals(24, GboardSpacebarLogoContract.scaledPixels(40, 60));
         Assert.assertEquals(80, GboardSpacebarLogoContract.scaledPixels(80, 100));
-        Assert.assertFalse(GboardSpacebarLogoContract.validPercentage(101));
+        Assert.assertFalse(GboardSpacebarLogoContract.isValidSizePercent(101));
     }
 
     private static final class MemoryPreferences implements SharedPreferences {

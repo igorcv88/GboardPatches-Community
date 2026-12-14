@@ -184,7 +184,7 @@ public final class GboardSpacebarLogoSettingsFeature
             int sizePercent = GboardSpacebarLogoSettings.readSizePercent(preferences);
             rows.add(new GboardPatchesSettingsContract.SelectorRow(
                     textOrFallback(R.string.gboard_patches_spacebar_logo_size_title, "Icon size"),
-                    textOrFallback(R.string.gboard_patches_spacebar_logo_size_summary, ""), sizePercent + "%", true,
+                    textOrFallback(R.string.gboard_patches_spacebar_logo_size_summary, ""), sizePercent == 0 ? "20 dp" : sizePercent + "%", true,
                     () -> runSafely("choose spacebar image size", () -> showSizeDialog(host, hostContext, sizePercent))));
             return new GboardPatchesSettingsContract.Screen(
                     entryTitle, headerBadge, entryTitle, "", Collections.emptyList(),
@@ -244,12 +244,12 @@ public final class GboardSpacebarLogoSettingsFeature
 
     private void showSizeDialog(GboardPatchesSettingsContract.FeatureHost host, Context hostContext, int currentSize) {
         String title = textOrFallback(R.string.gboard_patches_spacebar_logo_size_title, "Icon size");
-        String[] values = {"30", "60", "80", "100", "CUSTOM"};
-        String[] labels = {"30%", textOrFallback(R.string.gboard_patches_spacebar_logo_size_default, "60% (default)"),
+        String[] values = {"0", "30", "60", "80", "100", "CUSTOM"};
+        String[] labels = {"20 dp", "30%", "60%",
                 "80%", textOrFallback(R.string.gboard_patches_spacebar_logo_size_max, "100% (largest)"),
                 colorLabels[colorLabels.length - 1]};
         java.util.function.IntConsumer save = value -> runSafely("save image size", () -> {
-            if (!GboardSpacebarLogoContract.isValidSizePercent(value)) {
+            if (value != 0 && !GboardSpacebarLogoContract.isValidSizePercent(value)) {
                 GboardPatchesSettingsContract.showMessage(host,
                         textOrFallback(R.string.gboard_patches_spacebar_logo_size_invalid, "Enter a size between 10 and 100%."));
             } else if (GboardSpacebarLogoSettings.writeSizePercent(hostContext, value)) {
@@ -259,7 +259,7 @@ public final class GboardSpacebarLogoSettingsFeature
         GboardPatchesSettingsContract.showChoiceDialog(host, title, labels, values,
                 Integer.toString(currentSize), "CUSTOM", () -> GboardPatchesSettingsContract.showPositiveIntegerDialog(
                         host, title, textOrFallback(R.string.gboard_patches_spacebar_logo_size_hint, "10–100% (default: 60)"),
-                        currentSize, save::accept), value -> save.accept(Integer.parseInt(value)));
+                        currentSize == 0 ? 60 : currentSize, save::accept), value -> save.accept(Integer.parseInt(value)));
     }
 
     private void showColorDialog(GboardPatchesSettingsContract.FeatureHost host,

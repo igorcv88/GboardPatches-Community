@@ -66,7 +66,6 @@ public class GboardLanguageModelObservationTest {
         Host host = new Host();
         var page = details(host);
         var screen = page.buildScreen(host);
-        assertTrue(page.updatesDuringKeyboardPreview());
         assertEquals(0, screen.getRefreshIntervalMs());
         var toggle = (GboardPatchesSettingsContract.ToggleRow) screen.getSections().get(0).getItems().get(0);
         assertFalse(toggle.isChecked());

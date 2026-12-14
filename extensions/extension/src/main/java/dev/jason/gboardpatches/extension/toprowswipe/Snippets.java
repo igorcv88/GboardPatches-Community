@@ -138,7 +138,10 @@ public final class Snippets implements Feature {
                         var current = read(context);
                         var merged = mergeImport(current, raw);
                         int count = merged.size() - current.size();
-                        new AlertDialog.Builder(context).setTitle("Import " + count + " new actions?")
+                        if (!(context instanceof Activity activity)) return;
+                        activity.runOnUiThread(() -> {
+                            if (activity.isFinishing() || activity.isDestroyed()) return;
+                            new AlertDialog.Builder(context).setTitle("Import " + count + " new actions?")
                                 .setMessage("Existing actions are preserved. Review scripts before pinning them.")
                                 .setNegativeButton(android.R.string.cancel, null)
                                 .setPositiveButton("Import", (dialog, which) -> {
@@ -147,6 +150,7 @@ public final class Snippets implements Feature {
                                         GboardPatchesSettingsContract.showMessage(host, "Library capacity exceeded");
                                     }
                                 }).show();
+                        });
                     } catch (JSONException | RuntimeException error) {
                         GboardPatchesSettingsContract.showMessage(host, "Invalid or oversized snippet library");
                     }

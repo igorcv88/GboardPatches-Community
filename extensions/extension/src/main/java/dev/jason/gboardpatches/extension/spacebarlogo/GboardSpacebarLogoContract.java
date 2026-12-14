@@ -56,4 +56,8 @@ public final class GboardSpacebarLogoContract {
     public static int sizePercentFromLegacyDp(int sizeDp) {
         return normalizeSizePercent(Math.round(sizeDp * 100f / LEGACY_FULL_SIZE_DP));
     }
+
+    static int scaledPixels(int innerPx, int percent) {
+        return Math.max(1, Math.round(innerPx * percent / 100f));
+    }
 }

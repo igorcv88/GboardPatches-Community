@@ -248,7 +248,7 @@ public final class GboardSpacebarLogoRuntime {
         }
 
         void setSizePercent(int sizePercent) {
-            this.sizePercent = GboardSpacebarLogoContract.normalizeSizePercent(sizePercent);
+            this.sizePercent = sizePercent == 0 ? 0 : GboardSpacebarLogoContract.normalizeSizePercent(sizePercent);
             fitWithinKey();
         }
 
@@ -265,7 +265,9 @@ public final class GboardSpacebarLogoRuntime {
         }
 
         private int scaled(int innerPx) {
-            return innerPx <= 0 ? 1 : Math.max(1, Math.round(innerPx * sizePercent / 100f));
+            if (sizePercent == 0) return Math.max(1, Math.min(innerPx,
+                    Math.round(20 * getResources().getDisplayMetrics().density)));
+            return GboardSpacebarLogoContract.scaledPixels(innerPx, sizePercent);
         }
 
         @Override public void onLayoutChange(View view, int left, int top, int right, int bottom,
@@ -329,7 +331,7 @@ public final class GboardSpacebarLogoRuntime {
             this.iconValue = GboardSpacebarLogoContract.normalizeIcon(iconValue);
             this.customImage = GboardSpacebarLogoContract.boundedImageValue(customImage);
             this.customImageTint = customImageTint;
-            this.sizePercent = GboardSpacebarLogoContract.normalizeSizePercent(sizePercent);
+            this.sizePercent = sizePercent == 0 ? 0 : GboardSpacebarLogoContract.normalizeSizePercent(sizePercent);
         }
 
         public boolean shouldTint() {
