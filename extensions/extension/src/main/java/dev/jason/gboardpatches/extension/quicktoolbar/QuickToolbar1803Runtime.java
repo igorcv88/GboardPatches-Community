@@ -253,6 +253,7 @@ public final class QuickToolbar1803Runtime {
     public static void clipboardPanel(boolean showing) {
         if (!main()) return;
         clipboardPanel = showing;
+        dev.jason.gboardpatches.extension.secondtoolbar.GboardSecondToolbarRuntime.panelChanged(showing);
         if (!showing) armFrameGuard();
     }
 
