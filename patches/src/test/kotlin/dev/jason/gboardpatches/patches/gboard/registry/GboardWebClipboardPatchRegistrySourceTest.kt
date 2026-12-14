@@ -72,12 +72,18 @@ class GboardWebClipboardPatchRegistrySourceTest {
     }
 
     @Test
-    fun webClipboardAddsNoBindingAndGeneratedBindingsStayReviewed() {
+    fun webClipboardUsesExactReviewedCreateBinding() {
         val bindingsText = readSource(BINDINGS_JSON_PATH)
         val bindings = JsonParser.parseString(bindingsText).asJsonObject
             .getAsJsonObject("bindings")
         assertFalse(bindings.has("flag_factory"))
-        assertTrue(bindings.keySet().none { it.contains("web_clipboard") })
+        assertEquals(setOf("web_clipboard_create"), bindings.keySet().filter { it.contains("web_clipboard") }.toSet())
+        val create = bindings.getAsJsonObject("web_clipboard_create")
+        assertEquals("method", create.get("kind").asString)
+        assertEquals("Lpki;", create.get("class_type").asString)
+        assertEquals("onCreate", create.get("method_name").asString)
+        assertEquals("V", create.get("return_type").asString)
+        assertTrue(create.getAsJsonArray("parameter_types").size() == 0)
     }
 
     private fun readSource(relativePath: String): String = Files.readString(
