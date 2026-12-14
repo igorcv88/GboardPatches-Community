@@ -21,6 +21,27 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=33,manifest=Config.NONE,shadows={GboardFrostedGlassRuntimeTest.BlurWindow.class,GboardFrostedGlassRuntimeTest.BlurManager.class})
 public class GboardFrostedGlassRuntimeTest {
+    @Test public void softwarePreviewSkipsHardwareBlurWithOrWithoutOriginal() {
+        android.graphics.Canvas canvas = new android.graphics.Canvas();
+        int[] draws = {0};
+        Drawable original = new android.graphics.drawable.ColorDrawable() {
+            @Override public void draw(android.graphics.Canvas c) { draws[0]++; }
+        };
+        Drawable blur = new android.graphics.drawable.ColorDrawable() {
+            @Override public void draw(android.graphics.Canvas c) { fail("hardware blur"); }
+        };
+        GboardFrostedGlassRuntime.localLayers(original, blur).draw(canvas);
+        GboardFrostedGlassRuntime.localLayers(null, blur).draw(canvas);
+        assertEquals(1, draws[0]);
+    }
+
+    @Test public void expressionFooterOpacityExcludesTabAccents() {
+        assertTrue(GboardFrostedGlassRuntime.isThemeSurfaceTag(".navbar.for-expression-footer"));
+        assertTrue(GboardFrostedGlassRuntime.isThemeSurfaceTag(".navbar.for-expression-footer.dark"));
+        assertFalse(GboardFrostedGlassRuntime.isThemeSurfaceTag(".navbar.for-expression-footer-extra"));
+        assertFalse(GboardFrostedGlassRuntime.isThemeSurfaceTag(".scrollable-expression-tab.selected"));
+    }
+
     @Implements(className="android.view.WindowManagerImpl",isInAndroidSdk=false)
     public static class BlurManager extends org.robolectric.shadows.ShadowWindowManagerImpl {
         @Implementation protected boolean isCrossWindowBlurEnabled() { return true; }
@@ -55,6 +76,20 @@ public class GboardFrostedGlassRuntimeTest {
         assertEquals(backgrounds,shadow.backgroundWrites);
         GboardFrostedGlassRuntime.afterConfigureWindow(window,true,false);
         assertEquals(1,shadow.clearWrites);
+    }
+    @Test public void disablingDoesNotOverwriteAReplacementTheme() {
+        Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
+        GboardPatchesSettings.preferences(activity).edit().putBoolean(GboardFrostedGlassSettings.PREF_KEY_ENABLED,true).apply();
+        Window window=activity.getWindow();
+        window.getDecorView().layout(0,0,320,160);
+        GboardFrostedGlassRuntime.afterConfigureWindow(window,false,false);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(32));
+        BlurWindow shadow=org.robolectric.shadow.api.Shadow.extract(window);
+        assertTrue(shadow.blurWrites > 0);
+        Drawable replacement=new android.graphics.drawable.ColorDrawable(0xff432101);
+        window.getDecorView().setBackground(replacement);
+        GboardFrostedGlassRuntime.afterConfigureWindow(window,true,false);
+        assertSame(replacement,window.getDecorView().getBackground());
     }
     @Test public void disablingCancelsPendingWorkAndRestoresWindowBackground() {
         Activity activity=Robolectric.buildActivity(Activity.class).setup().get();

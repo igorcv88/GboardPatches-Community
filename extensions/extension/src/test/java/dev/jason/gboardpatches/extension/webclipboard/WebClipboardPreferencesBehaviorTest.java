@@ -15,6 +15,15 @@ public final class WebClipboardPreferencesBehaviorTest {
     private static final String LOOPBACK_TOKEN =
             "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
+    @Test public void imageSyncNeedsBothPairingAndExplicitOptIn() {
+        CountingSharedPreferences prefs = new CountingSharedPreferences();
+        Assert.assertFalse(WebClipboardPreferences.imagesEnabled(prefs));
+        prefs.edit().putBoolean(WebClipboardPreferences.SYNC_IMAGES, true).commit();
+        Assert.assertTrue(WebClipboardPreferences.imagesEnabled(prefs));
+        WebClipboardPreferences.setPairingRequired(prefs, false);
+        Assert.assertFalse(WebClipboardPreferences.imagesEnabled(prefs));
+    }
+
     @Test
     public void runtimeWritesUseSynchronousCommitNotApply() {
         CountingSharedPreferences preferences = new CountingSharedPreferences();

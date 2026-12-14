@@ -57,6 +57,64 @@ public final class GboardEditingAccessPointsRuntime {
                         return current == null ? null
                                 : JournalingInputConnection.unwrap(current.getCurrentInputConnection());
                     }
+                    @Override public void afterHostTurn(Runnable task) {
+                        new android.os.Handler(Looper.getMainLooper()).postDelayed(task, 64);
+                    }
+                    @Override public long copyState(String selected) {
+                        try {
+                            InputMethodService current = reference.get();
+                            if (current == null || !allowSnapshots() || !enabled(current, EditorAction.COPY))
+                                return UNKNOWN;
+                            android.content.ClipboardManager manager =
+                                    current.getSystemService(android.content.ClipboardManager.class);
+                            android.content.ClipData clip = manager.getPrimaryClip();
+                            if (clip == null) return manager.hasPrimaryClip() ? UNKNOWN : 0;
+                            if (clip.getItemCount() != 1) return UNKNOWN;
+                            android.content.ClipData.Item item = clip.getItemAt(0);
+                            CharSequence text = item.getText();
+                            if (text != null && selected.contentEquals(text)) return MATCH;
+                            android.content.ClipDescription description = clip.getDescription();
+                            android.os.PersistableBundle flags = description.getExtras();
+                            if (item.getIntent() != null || item.getUri() != null || item.getHtmlText() != null
+                                    || text == null || text instanceof android.text.Spanned
+                                    || (flags != null && flags.getBoolean("android.content.extra.IS_SENSITIVE", false)))
+                                return UNKNOWN;
+                            long stamp = description.getTimestamp();
+                            return stamp > 0 ? stamp : UNKNOWN;
+                        } catch (RuntimeException unavailable) { return UNKNOWN; }
+                    }
+                    @Override public boolean copyPlain(String selected, long stamp) {
+                        InputMethodService current = reference.get();
+                        if (current == null || stamp < 0 || copyState(selected) != stamp) return false;
+                        current.getSystemService(android.content.ClipboardManager.class)
+                                .setPrimaryClip(android.content.ClipData.newPlainText("", selected));
+                        return copyState(selected) == MATCH;
+                    }
+                    @Override public String plainClipForUndo() {
+                        return readClip(ImeEditJournal.MAX_CHARACTERS);
+                    }
+                    @Override public String largePlainClip() {
+                        return readClip(EditorEditTransaction.LARGE_LIMIT);
+                    }
+                    private String readClip(int limit) {
+                        try {
+                            InputMethodService ime = reference.get();
+                            if (ime == null || !allowSnapshots() || !enabled(ime, EditorAction.UNDO)) return null;
+                            android.content.ClipData clip = ime.getSystemService(
+                                    android.content.ClipboardManager.class).getPrimaryClip();
+                            if (clip == null || clip.getItemCount() != 1) return null;
+                            android.os.PersistableBundle extras = clip.getDescription().getExtras();
+                            if (extras != null && extras.getBoolean("android.content.extra.IS_SENSITIVE", false))
+                                return null;
+                            android.content.ClipData.Item item = clip.getItemAt(0);
+                            CharSequence text = item.getText();
+                            if (item.getUri() != null || item.getIntent() != null || item.getHtmlText() != null
+                                    || text == null || text.length() > limit
+                                    || (text instanceof android.text.Spanned styled
+                                    && styled.getSpans(0, text.length(), Object.class).length != 0)) return null;
+                            return text.toString();
+                        } catch (RuntimeException unavailable) { return null; }
+                    }
                     @Override public boolean allowSnapshots() {
                         InputMethodService current = reference.get();
                         android.view.inputmethod.EditorInfo info = current == null
@@ -73,7 +131,9 @@ public final class GboardEditingAccessPointsRuntime {
                 };
                 SESSION.begin(editor);
                 boolean record = enabled(ime, EditorAction.UNDO) && editor.allowSnapshots();
+                EditorProbe.start(ime, record);
                 JournalingInputConnection.setPolicy(() -> record);
+                if (record) SESSION.scheduleInitialReference();
                 if (record && !journalReported) {
                     android.view.inputmethod.InputConnection current = ime.getCurrentInputConnection();
                     if (current != null && !(current instanceof JournalingInputConnection)) {
@@ -94,6 +154,7 @@ public final class GboardEditingAccessPointsRuntime {
             if (counters != null) android.util.Log.i("GboardPatches", "Undo journal session: " + counters);
         } catch (Throwable ignored) { }
         JournalingInputConnection.setPolicy(null);
+        EditorProbe.reset();
         JournalingInputConnection.resetAll();
         dev.jason.gboardpatches.extension.quicktoolbar.QuickToolbar1803Runtime.reset();
         SESSION.end();
@@ -118,6 +179,7 @@ public final class GboardEditingAccessPointsRuntime {
             if (Looper.myLooper() != Looper.getMainLooper()
                     || !enabled(service.get(), EditorAction.UNDO)) return;
             long token = SESSION.beginNativePaste(text);
+            EditorProbe.event(token == 0 ? "paste=skipped" : "paste=pending");
             if (token != 0) new android.os.Handler(Looper.getMainLooper())
                     .postDelayed(() -> SESSION.expireNativePaste(token), 1500);
         } catch (Throwable ignored) { /* Capture is optional; leave stock insertion untouched. */ }
@@ -148,17 +210,6 @@ public final class GboardEditingAccessPointsRuntime {
             // Stock AP clicks are synchronous UI callbacks. Do not queue stale edits.
             if (Looper.myLooper() == Looper.getMainLooper() && enabled(service.get(), action)) {
                 boolean applied = SESSION.execute(action);
-                if (!applied && (action == EditorAction.UNDO || action == EditorAction.REDO)) {
-                    // The stock Gboard button can undo a paste even when the editor rejects
-                    // android.R.id.undo. Forward the conventional keyboard shortcut as the
-                    // host-owned fallback; never replay snapshots of unverified text.
-                    InputMethodService current = service.get();
-                    android.view.inputmethod.InputConnection connection = current == null
-                            ? null : JournalingInputConnection.unwrap(current.getCurrentInputConnection());
-                    applied = HostHistoryShortcuts.send(connection, action);
-                    android.util.Log.i("GboardHistory", "action=" + action
-                            + " route=host-shortcut accepted=" + applied);
-                }
                 if (applied && (action == EditorAction.UNDO || action == EditorAction.REDO)) {
                     dev.jason.gboardpatches.extension.quicktoolbar.QuickToolbar1803Runtime
                             .afterSuccessfulHistoryAction();

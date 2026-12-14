@@ -35,23 +35,23 @@ public class EditorActionSessionTest {
             EditorActionSession.Editor editor = () -> connection;
             session.begin(editor);
             int before = calls.get();
-            assertTrue(session.execute(action));
+            assertEquals(action != EditorAction.COPY && action != EditorAction.UNDO && action != EditorAction.REDO, session.execute(action));
             assertEquals(before + 1, calls.get());
             assertEquals(action.contextMenuId, last.get());
         }
     }
 
-    @Test public void copyAndCutRejectEmptyButAllowWhitespace() {
+    @Test public void copyAndCutDispatchUnknownSelectionAndRejectKnownEmpty() {
         for (EditorAction action : new EditorAction[] {EditorAction.COPY, EditorAction.CUT}) {
             for (String selected : new String[] {null, "", " "}) {
                 EditorActionSession session = new EditorActionSession();
                 InputConnection connection = connection(selected, true, null);
                 EditorActionSession.Editor editor = () -> connection;
                 session.begin(editor);
-                assertEquals(" ".equals(selected), session.execute(action));
+                assertEquals(action != EditorAction.COPY && !"".equals(selected), session.execute(action));
             }
         }
-        assertEquals(2, calls.get());
+        assertEquals(4, calls.get());
     }
 
     @Test public void hiddenAndReplacedSessionsCannotDispatch() {

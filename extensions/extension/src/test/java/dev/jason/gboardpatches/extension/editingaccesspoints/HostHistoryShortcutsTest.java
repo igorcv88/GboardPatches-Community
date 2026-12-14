@@ -14,6 +14,35 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 33, manifest = Config.NONE)
 public class HostHistoryShortcutsTest {
+    @Test public void acceptedKeysAreNotProofAndAcceptedMenuIsNeverRetried() {
+        for (boolean acceptMenu : new boolean[]{true, false}) {
+            List<KeyEvent> keys = new ArrayList<>();
+            InputConnection host = (InputConnection) Proxy.newProxyInstance(
+                    getClass().getClassLoader(), new Class<?>[]{InputConnection.class},
+                    (proxy, method, args) -> {
+                        switch (method.getName()) {
+                            case "getExtractedText":
+                                android.view.inputmethod.ExtractedText e = new android.view.inputmethod.ExtractedText();
+                                e.text = "same";
+                                e.partialStartOffset = e.partialEndOffset = -1;
+                                return e;
+                            case "performContextMenuAction": return acceptMenu;
+                            case "sendKeyEvent": keys.add((KeyEvent) args[0]); return true;
+                            case "hashCode": return 42;
+                            default: return null;
+                        }
+                    });
+            EditorActionSession session = new EditorActionSession();
+            EditorActionSession.Editor editor = new EditorActionSession.Editor() {
+                public InputConnection connection() { return host; }
+                public boolean allowSnapshots() { return true; }
+            };
+            session.begin(editor);
+            assertFalse(session.execute(EditorAction.UNDO));
+            assertEquals(acceptMenu ? 0 : 2, keys.size());
+        }
+    }
+
     @Test public void sendsOneMatchedCtrlZShortcutForUndo() {
         verify(EditorAction.UNDO, KeyEvent.META_CTRL_ON);
     }

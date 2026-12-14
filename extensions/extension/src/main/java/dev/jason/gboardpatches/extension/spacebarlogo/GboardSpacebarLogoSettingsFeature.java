@@ -131,6 +131,8 @@ public final class GboardSpacebarLogoSettingsFeature
             String selection = GboardSpacebarLogoSettings.readColorSelection(preferences);
             String custom = GboardSpacebarLogoSettings.readCustomColorHex(preferences);
             String icon = GboardSpacebarLogoSettings.readIcon(preferences);
+            int percent = GboardSpacebarLogoSettings.readSize(preferences);
+            String sizeTitle = textOrFallback(R.string.gboard_patches_spacebar_logo_size_title, "Icon size");
             return new GboardPatchesSettingsContract.Screen(
                     entryTitle, headerBadge, entryTitle, "", Collections.emptyList(),
                     Collections.singletonList(new GboardPatchesSettingsContract.Section(
@@ -147,6 +149,9 @@ public final class GboardSpacebarLogoSettingsFeature
                                             iconTitle, iconSummary, displayIcon(icon), true,
                                             () -> showIconDialog(host, hostContext, icon)),
                                     new GboardPatchesSettingsContract.SelectorRow(
+                                            sizeTitle, "10–100%", percent == 0 ? "20 dp" : percent + "%", true,
+                                            () -> showSizeDialog(host, hostContext, sizeTitle, percent)),
+                                    new GboardPatchesSettingsContract.SelectorRow(
                                             colorTitle, colorSummary, displayColor(color), true,
                                             () -> showColorDialog(host, hostContext, color,
                                                     selection, custom))))),
@@ -156,6 +161,21 @@ public final class GboardSpacebarLogoSettingsFeature
             Log.w(TAG, "Failed to render spacebar logo settings", throwable);
             return errorScreen();
         }
+    }
+
+    private void showSizeDialog(GboardPatchesSettingsContract.FeatureHost host,
+            Context hostContext, String title, int percent) {
+        GboardPatchesSettingsContract.PositiveIntegerConsumer write =
+                value -> runSafely("update icon size", () -> {
+                    GboardSpacebarLogoSettings.writeSize(hostContext, value);
+                    GboardPatchesSettingsContract.refresh(host);
+                });
+        runSafely("show icon size", () -> GboardPatchesSettingsContract.showChoiceDialog(
+                host, title, new String[]{"20 dp", "10–100%"}, new String[]{"fixed", "percent"},
+                percent == 0 ? "fixed" : "percent", "percent",
+                () -> GboardPatchesSettingsContract.showPositiveIntegerDialog(
+                        host, title, "10–100%", percent == 0 ? 60 : percent, write),
+                value -> { if ("fixed".equals(value)) write.accept(0); }));
     }
 
     private void showIconDialog(GboardPatchesSettingsContract.FeatureHost host,

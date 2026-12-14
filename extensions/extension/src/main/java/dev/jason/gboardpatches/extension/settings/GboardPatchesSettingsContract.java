@@ -390,7 +390,7 @@ public final class GboardPatchesSettingsContract {
     }
 
     public enum ToolbarIcon {
-        DELETE
+        DELETE, SEARCH
     }
 
     public static final class ToolbarAction {

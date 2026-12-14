@@ -33,6 +33,8 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
 
     final InputConnection raw;
     final ImeEditJournal journal = new ImeEditJournal();
+    private volatile long mutation;
+    long mutationVersion() { return mutation; }
     private int batchDepth;
     private boolean recording;
     /** An open composing run: one snapshot pair per run, not per composing keystroke. */
@@ -78,7 +80,7 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
         }
     }
 
-    synchronized void reset() { journal.clear(); batchDepth = 0; recording = false; composing = false; }
+    synchronized void reset() { mutation++; journal.clear(); batchDepth = 0; recording = false; composing = false; }
 
     /** Closes an open composing run so the journal reflects the editor before Undo/Redo. */
     synchronized void seal() {
@@ -95,6 +97,12 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
     @Override public int hashCode() { return raw.hashCode(); }
 
     synchronized ImeEditJournal.State state() { return read(); }
+
+    /** Delimit script output even when it is a single character. Never wrap an
+     * uninstrumented editor or create a second history for a script. */
+    public static void scriptBoundary(InputConnection connection) {
+        if (connection instanceof JournalingInputConnection wrapper) wrapper.breakGroup();
+    }
 
     synchronized void breakGroup() { journal.breakGroup(); }
 
@@ -124,6 +132,7 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
     // ---- recording ----
 
     private synchronized void before() {
+        mutation++;
         if (recording && (batchDepth > 0 || composing)) return; // Base already captured.
         boolean allowed;
         try { allowed = policy.getAsBoolean(); } catch (Throwable ignored) { allowed = false; }
@@ -270,12 +279,7 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
             ExtractedTextRequest request = new ExtractedTextRequest();
             request.hintMaxChars = ImeEditJournal.MAX_CHARACTERS;
             ExtractedText value = connection.getExtractedText(request, 0);
-            if (value == null || value.text == null || value.startOffset != 0
-                    || value.partialStartOffset != -1 || value.partialEndOffset != -1
-                    || value.text.length() > ImeEditJournal.MAX_CHARACTERS
-                    || value.selectionStart < 0 || value.selectionEnd < 0
-                    || value.selectionStart > value.text.length()
-                    || value.selectionEnd > value.text.length()) return null;
+            if (!EditorProbe.complete(value)) return null;
             String text = value.text instanceof Spanned ? value.text.toString() : String.valueOf(value.text);
             return new ImeEditJournal.State(text, value.selectionStart, value.selectionEnd);
         } catch (Throwable ignored) {

@@ -110,7 +110,7 @@ public final class GboardSpacebarLogoRuntime {
                 rememberLabelVisibility(label);
                 label.setVisibility(View.INVISIBLE);
             }
-            ImageView overlay = ensureOverlay(root);
+            ImageView overlay = ensureOverlay(root, settings.percent);
             overlay.setImageDrawable(drawable);
             overlay.setVisibility(View.VISIBLE);
         } catch (Throwable throwable) {
@@ -124,10 +124,13 @@ public final class GboardSpacebarLogoRuntime {
                 && view.getId() == bindings.spacebarViewId ? (ViewGroup) view : null;
     }
 
-    private static ImageView ensureOverlay(ViewGroup root) {
+    private static ImageView ensureOverlay(ViewGroup root, int percent) {
         ImageView existing = findOverlay(root);
-        if (existing != null) return existing;
-        ImageView overlay = new ImageView(root.getContext());
+        if (existing instanceof LogoView logo) {
+            logo.resize(root, percent);
+            return logo;
+        }
+        LogoView overlay = new LogoView(root);
         overlay.setTag(OVERLAY_TAG);
         overlay.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         overlay.setClickable(false);
@@ -139,13 +142,47 @@ public final class GboardSpacebarLogoRuntime {
         int size = Math.max(1, Math.round(LOGO_SIZE_DP
                 * root.getResources().getDisplayMetrics().density));
         root.addView(overlay, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+        overlay.resize(root, percent);
         return overlay;
+    }
+
+    private static final class LogoView extends ImageView implements View.OnLayoutChangeListener {
+        private int percent;
+        LogoView(ViewGroup root) { super(root.getContext()); }
+        void resize(ViewGroup root, int value) {
+            if (percent != value) {
+                root.removeOnLayoutChangeListener(this);
+                percent = value;
+                if (percent > 0) root.addOnLayoutChangeListener(this);
+            }
+            setScaleType(percent > 0 ? ScaleType.FIT_CENTER : ScaleType.CENTER_INSIDE);
+            update(root);
+        }
+        @Override public void onLayoutChange(View root, int l, int t, int r, int b,
+                int oldL, int oldT, int oldR, int oldB) {
+            if (getParent() == root) update(root);
+            else root.removeOnLayoutChangeListener(this);
+        }
+        private void update(View root) {
+            int size = Math.max(1, Math.round(LOGO_SIZE_DP * getResources().getDisplayMetrics().density));
+            int width = percent == 0 ? size : GboardSpacebarLogoContract.scaledPixels(
+                    root.getWidth() - root.getPaddingLeft() - root.getPaddingRight(), percent);
+            int height = percent == 0 ? size : GboardSpacebarLogoContract.scaledPixels(
+                    root.getHeight() - root.getPaddingTop() - root.getPaddingBottom(), percent);
+            ViewGroup.LayoutParams params = getLayoutParams();
+            if (params != null && (params.width != width || params.height != height)) {
+                params.width = width;
+                params.height = height;
+                setLayoutParams(params);
+            }
+        }
     }
 
     private static void restoreStockAppearance(ViewGroup root, ViewBindings bindings) {
         View label = root.findViewById(bindings.primaryLabelViewId);
         if (label != null) restoreLabelVisibility(label);
         ImageView overlay = findOverlay(root);
+        if (overlay instanceof LogoView logo) root.removeOnLayoutChangeListener(logo);
         if (overlay != null) root.removeView(overlay);
     }
 
@@ -196,9 +233,15 @@ public final class GboardSpacebarLogoRuntime {
         public final boolean useFixedColor;
         public final int color;
         public final String iconValue;
+        final int percent;
 
         public SettingsSnapshot(boolean enabled, boolean useFixedColor, int color,
                 String iconValue) {
+            this(enabled, useFixedColor, color, iconValue, 0);
+        }
+
+        SettingsSnapshot(boolean enabled, boolean useFixedColor, int color, String iconValue, int percent) {
+            this.percent = GboardSpacebarLogoContract.validPercentage(percent) ? percent : 0;
             this.enabled = enabled;
             this.useFixedColor = useFixedColor;
             this.color = color;

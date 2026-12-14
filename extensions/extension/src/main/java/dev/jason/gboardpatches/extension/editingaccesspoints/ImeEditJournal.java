@@ -48,6 +48,22 @@ public final class ImeEditJournal {
     private final Deque<Edit> undo = new ArrayDeque<>();
     private final Deque<Edit> redo = new ArrayDeque<>();
     private State recorded;
+    // A full plain-text reference does not create an undo step. A later keyboard
+    // edit replaces it through afterEdit, and reset/clear drops it with the session.
+    private State plainReference;
+
+    void rememberPlain(State state) {
+        if (pendingBase != null || state == null) return;
+        if (recorded != null && !recorded.text.equals(state.text)) clear();
+        recorded = plainReference = state;
+    }
+
+    State pasteBase() {
+        if (pendingBase != null || recorded == null) return null;
+        // Only restore removed text when we previously checked it for styles.
+        return recorded == plainReference || recorded.start == recorded.end ? recorded : null;
+    }
+
     private State pendingBase;
     private boolean groupBreak;
 
@@ -67,6 +83,7 @@ public final class ImeEditJournal {
         if (base == null) return;
         if (current == null) { clear(); return; }
         Edit edit = diff(base, current, now);
+        plainReference = null;
         recorded = current;
         if (edit == null) return; // Selection/composing-only change.
         redo.clear();
@@ -138,6 +155,7 @@ public final class ImeEditJournal {
             return false;
         }
         if (isUndo) redo.addLast(undo.pollLast()); else undo.addLast(redo.pollLast());
+        plainReference = null;
         recorded = observed;
         groupBreak = true;
         return true;
@@ -145,7 +163,7 @@ public final class ImeEditJournal {
 
     public void clear() {
         undo.clear(); redo.clear();
-        recorded = null; pendingBase = null; groupBreak = false;
+        recorded = plainReference = null; pendingBase = null; groupBreak = false;
     }
 
     int undoSize() { return undo.size(); }

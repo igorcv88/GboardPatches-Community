@@ -2596,6 +2596,15 @@ public final class GboardPatchesSettingsActivity extends Activity
             return;
         }
         toolbarActionsView.removeAllViews();
+        if (settingsOrchestrator.snapshot().getCurrent() == null && features != null) {
+            String title = GboardSettingsText.get(this, R.string.gboard_patches_search_title);
+            String empty = GboardSettingsText.get(this, R.string.gboard_patches_search_empty);
+            toolbarActionsView.addView(buildToolbarActionButton(new GboardPatchesSettingsContract.ToolbarAction(
+                    title, GboardPatchesSettingsContract.ToolbarIcon.SEARCH,
+                    () -> showManagedDialog(done ->
+                            dev.jason.gboardpatches.extension.settings.search.CommunitySettingsSearch.show(
+                                    this, features, title, empty, done)))));
+        }
         if (actions == null) {
             return;
         }
@@ -2620,6 +2629,14 @@ public final class GboardPatchesSettingsActivity extends Activity
             @Override
             protected void onDraw(Canvas canvas) {
                 super.onDraw(canvas);
+                if (action.getIcon() == GboardPatchesSettingsContract.ToolbarIcon.SEARCH) {
+                    float unit = getResources().getDisplayMetrics().density;
+                    float x = getWidth() / 2f, y = getHeight() / 2f;
+                    paint.setColor(palette.textPrimary);
+                    canvas.drawCircle(x - 2 * unit, y - 2 * unit, 7 * unit, paint);
+                    canvas.drawLine(x + 3 * unit, y + 3 * unit, x + 9 * unit, y + 9 * unit, paint);
+                    return;
+                }
                 if (action.getIcon() != GboardPatchesSettingsContract.ToolbarIcon.DELETE) {
                     return;
                 }

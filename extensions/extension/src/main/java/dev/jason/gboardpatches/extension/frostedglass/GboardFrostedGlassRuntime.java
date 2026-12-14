@@ -3,6 +3,7 @@ package dev.jason.gboardpatches.extension.frostedglass;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -287,18 +288,18 @@ public final class GboardFrostedGlassRuntime {
                 Log.w(TAG, "local blur root not found");
                 return false;
             }
+            if (state.localBlurDrawable != null && (state.localBlurView != keyboardRoot
+                    || keyboardRoot.getBackground() != state.installedLayers)) {
+                restoreLocalBackground(state);
+            }
             applyThemeOpacity(decor, customOpacity, state);
             if (state.localBlurView == keyboardRoot && state.localBlurDrawable != null) {
                 Method setRadius = state.localBlurDrawable.getClass().getDeclaredMethod(
                         "setBlurRadius", int.class);
                 setRadius.setAccessible(true);
                 setRadius.invoke(state.localBlurDrawable, radiusPx);
-                applyThemeOpacity(decor, customOpacity, state);
                 keyboardRoot.invalidate();
                 return true;
-            }
-            if (state.localBlurDrawable != null && state.localBlurView != keyboardRoot) {
-                restoreLocalBackground(state);
             }
             Drawable original = keyboardRoot.getBackground();
             Object blurDrawable = null;
@@ -308,12 +309,12 @@ public final class GboardFrostedGlassRuntime {
                 Log.i(TAG, "background blur drawable unavailable; trying RenderNode blur");
             }
             if (blurDrawable != null) {
-                Drawable combined = original == null
-                        ? (Drawable) blurDrawable
-                        : new LayerDrawable(new Drawable[]{original, (Drawable) blurDrawable});
+                Drawable combined = localLayers(original, (Drawable) blurDrawable);
                 keyboardRoot.setBackground(combined);
-                keyboardRoot.invalidate();
+                // Give the newly attached blur a draw after the first frame, without relayout.
+                keyboardRoot.postInvalidateOnAnimation();
                 state.localBlurView = keyboardRoot;
+                state.installedLayers = combined;
                 state.localBlurDrawable = blurDrawable;
                 state.localOriginalBackground = original;
                 state.localOriginalAlpha = state.originalSurfaceAlphas.getOrDefault(
@@ -525,7 +526,8 @@ public final class GboardFrostedGlassRuntime {
             Drawable background = view.getBackground();
             if (view != state.localBlurView && background != null
                     && background != state.localBlurDrawable
-                    && !state.originalSurfaceAlphas.containsKey(view)) {
+                    && state.surfaceBackgrounds.get(view) != background) {
+                state.surfaceBackgrounds.put(view, background);
                 state.originalSurfaceAlphas.put(view, background.getAlpha());
             }
             if (view != state.localBlurView && background != null
@@ -544,8 +546,24 @@ public final class GboardFrostedGlassRuntime {
         }
     }
 
-    private static boolean isThemeSurfaceTag(String tag) {
-        return tag.equals(".keyboard-base-area")
+    static Drawable localLayers(Drawable original, Drawable blur) {
+        Drawable[] layers = original == null ? new Drawable[]{blur} : new Drawable[]{original, blur};
+        return new LayerDrawable(layers) {
+            @Override public void draw(Canvas canvas) {
+                // Software previews cannot draw the blur's RenderNode.
+                if (canvas.isHardwareAccelerated()) {
+                    super.draw(canvas);
+                } else if (original != null) {
+                    original.draw(canvas);
+                }
+            }
+        };
+    }
+
+    static boolean isThemeSurfaceTag(String tag) {
+        return tag.equals(".navbar.for-expression-footer")
+                || tag.startsWith(".navbar.for-expression-footer.")
+                || tag.equals(".keyboard-base-area")
                 || tag.equals(".keyboard-base-area.keyboard-outline")
                 || tag.contains(".keyboard-header-area")
                 || tag.contains(".keyboard-body-area")
@@ -555,13 +573,14 @@ public final class GboardFrostedGlassRuntime {
     private static void restoreLocalBackground(State state) {
         for (Map.Entry<View, Integer> entry : state.originalSurfaceAlphas.entrySet()) {
             Drawable background = entry.getKey().getBackground();
-            if (background != null && background != state.localBlurDrawable) {
+            if (background != null && background == state.surfaceBackgrounds.get(entry.getKey())) {
                 background.setAlpha(entry.getValue());
                 entry.getKey().invalidate();
             }
         }
         if (state.localBlurView != null && state.localBlurDrawable != null) {
-            state.localBlurView.setBackground(state.localOriginalBackground);
+            if (state.localBlurView.getBackground() == state.installedLayers)
+                state.localBlurView.setBackground(state.localOriginalBackground);
             if (state.localOriginalBackground != null) {
                 state.localOriginalBackground.setAlpha(state.localOriginalAlpha);
             }
@@ -569,9 +588,11 @@ public final class GboardFrostedGlassRuntime {
         }
         state.localBlurView = null;
         state.localBlurDrawable = null;
-            state.localOriginalBackground = null;
+        state.installedLayers = null;
+        state.localOriginalBackground = null;
         state.localOriginalAlpha = 255;
         state.originalSurfaceAlphas.clear();
+        state.surfaceBackgrounds.clear();
     }
 
     private static Drawable transparentRoundedBackground(Context context) {
@@ -664,9 +685,11 @@ public final class GboardFrostedGlassRuntime {
         }
         restoreLocalBackground(state);
         if (state.windowBackgroundChanged) {
-            window.setBackgroundDrawable(state.originalWindowBackground);
             View decor = window.getDecorView();
-            if (decor != null) decor.setBackground(state.originalWindowBackground);
+            if (decor != null && decor.getBackground() == state.blurBackground) {
+                window.setBackgroundDrawable(state.originalWindowBackground);
+                decor.setBackground(state.originalWindowBackground);
+            }
             state.windowBackgroundChanged = false;
         }
         state.applied = false;
@@ -685,6 +708,8 @@ public final class GboardFrostedGlassRuntime {
         View localBlurView;
         Object localRenderNode;
         Object localBlurDrawable;
+        Drawable installedLayers;
+        final Map<View, Drawable> surfaceBackgrounds = new IdentityHashMap<>();
         Drawable localOriginalBackground;
         int localOriginalAlpha = 255;
         final Map<View, Integer> originalSurfaceAlphas = new IdentityHashMap<>();
