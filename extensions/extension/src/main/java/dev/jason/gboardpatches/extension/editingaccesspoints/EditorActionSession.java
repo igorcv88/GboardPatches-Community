@@ -15,7 +15,6 @@ public final class EditorActionSession {
     public interface Editor {
         InputConnection connection();
         default void afterHostTurn(Runnable task) {}
-        default boolean externalPasteRecovery() { return false; }
         default String plainClipForUndo() { return null; }
         default boolean allowSnapshots() { return false; }
     }
@@ -39,7 +38,7 @@ public final class EditorActionSession {
 
     void scheduleInitialReference() {
         Editor editor = active.get();
-        if (editor == null || !editor.externalPasteRecovery()) return;
+        if (editor == null || !editor.allowSnapshots()) return;
         long expected = generation, epoch = actionEpoch;
         InputConnection connection = editor.connection();
         if (connection == null) return;
@@ -191,7 +190,7 @@ public final class EditorActionSession {
                 Snapshot after = snapshot(connection);
                 if (after != null && current(editor, connection, expected)) {
                     EditorProbe.event(before.same(after) ? "selectionEffect=unchanged" : "selectionEffect=changed");
-                    if (!composing && editor.allowSnapshots() && editor.externalPasteRecovery()
+                    if (!composing && editor.allowSnapshots()
                             && before.text.toString().contentEquals(after.text)) rememberPlain(connection, after);
                     int length = before.text.length();
                     if (!composing && before.same(after) && length > 0
@@ -241,7 +240,7 @@ public final class EditorActionSession {
             boolean selected = result != null && current(editor, connection, expected)
                     && before.text.toString().contentEquals(result.text)
                     && Math.abs(result.end - result.start) == length;
-            if (selected && !composing && editor.allowSnapshots() && editor.externalPasteRecovery())
+            if (selected && !composing && editor.allowSnapshots())
                 rememberPlain(connection, result);
             EditorProbe.event("route=selection accepted=" + accepted + " fullRange=" + selected);
         } catch (Throwable ignored) { EditorProbe.event("route=selection unavailable"); }
@@ -393,6 +392,56 @@ public final class EditorActionSession {
         return true;
     }
 
+    // An external replacement may already be in the editor's native stack. Dispatch
+    // exactly once. Never identify a capability by package, class or extraction format.
+    private boolean externalUndo(Editor editor, InputConnection connection, long expected,
+            JournalingInputConnection wrapper, ImeEditJournal.State base, ImeEditJournal.State state,
+            Snapshot live, EditorEditTransaction change) {
+        long epoch = actionEpoch;
+        boolean accepted = connection.performContextMenuAction(android.R.id.undo);
+        EditorProbe.event("route=native-context accepted=" + accepted);
+        if (!current(editor, connection, expected) || !editor.allowSnapshots()) return false;
+        Snapshot observed = snapshot(connection);
+        if (observed == null || !current(editor, connection, expected)) return false;
+        if (!live.same(observed)) {
+            boolean applied = changed(live, observed);
+            if (applied) wrapper.journal.clear(); // Keep the following Redo native as well.
+            return applied;
+        }
+        if (composing || epoch != actionEpoch) return false;
+        // The binder acknowledgement is not an edit. Re-read after the host turn;
+        // the delay alone never authorizes a replacement.
+        editor.afterHostTurn(() -> {
+            try {
+                if (epoch != actionEpoch || composing || dispatching
+                        || !current(editor, connection, expected) || !editor.allowSnapshots()
+                        || base != wrapper.journal.pasteBase()) return;
+                Snapshot stable = snapshot(connection);
+                if (!live.same(stable) || epoch != actionEpoch
+                        || !current(editor, connection, expected) || !editor.allowSnapshots()) return;
+                String clip = editor.plainClipForUndo();
+                if (clip == null || clip.length() != change.insertedEnd - change.offset
+                        || !state.text.startsWith(clip, change.offset)
+                        || !current(editor, connection, expected) || !editor.allowSnapshots()
+                        || !live.same(snapshot(connection)) || !current(editor, connection, expected)
+                        || !editor.allowSnapshots() || composing || epoch != actionEpoch
+                        || base != wrapper.journal.pasteBase()
+                        || JournalingInputConnection.forConnection(connection) != wrapper) return;
+                dispatching = true;
+                try {
+                    if (!wrapper.recordObserved(base, state)) return;
+                    EditorProbe.event("paste=external-match");
+                    Boolean applied = journalHistory(editor, connection, expected, true, null);
+                    EditorProbe.event("route=journal applied=" + Boolean.TRUE.equals(applied));
+                    if (Boolean.TRUE.equals(applied))
+                        dev.jason.gboardpatches.extension.quicktoolbar.QuickToolbar1803Runtime
+                                .afterSuccessfulHistoryAction();
+                } finally { dispatching = false; }
+            } catch (Throwable ignored) { /* A failed read never retries the host command. */ }
+        });
+        return false; // Queued work is not evidence that the editor changed.
+    }
+
     /** Null when the keyboard journal cannot act; the caller keeps the existing paths. */
     private Boolean journalHistory(Editor editor, InputConnection connection, long expected, boolean isUndo, Snapshot live) {
         if (!editor.allowSnapshots()) return null;
@@ -401,10 +450,7 @@ public final class EditorActionSession {
         InputConnection raw = wrapper.raw;
         wrapper.seal();
         ImeEditJournal.State state = wrapper.state();
-        // A system gesture or an editor menu may bypass both IME paste callbacks.
-        // Only an explicit Undo can inspect a clip, and only for a matching replacement.
-        if (isUndo && !composing && transaction == null && editor.externalPasteRecovery()
-                && state != null && live != null
+        if (isUndo && !composing && transaction == null && state != null && live != null
                 && live.spans.isEmpty() && state.text.contentEquals(live.text)
                 && state.start == live.start && state.end == live.end
                 && current(editor, connection, expected) && editor.allowSnapshots()) {
@@ -412,16 +458,7 @@ public final class EditorActionSession {
             EditorEditTransaction change = base == null ? null : EditorEditTransaction.capture(
                     base.text, base.start, base.end, state.text, state.start, state.end);
             if (change != null && change.insertedEnd > change.offset) {
-                long epoch = actionEpoch;
-                String clip = editor.plainClipForUndo();
-                if (clip != null && clip.length() == change.insertedEnd - change.offset
-                        && state.text.startsWith(clip, change.offset)) {
-                    if (!current(editor, connection, expected) || !editor.allowSnapshots()
-                            || !live.same(snapshot(connection)) || !current(editor, connection, expected)
-                            || !editor.allowSnapshots() || composing || epoch != actionEpoch
-                            || base != wrapper.journal.pasteBase()) return false;
-                    if (wrapper.recordObserved(base, state)) EditorProbe.event("paste=external-match");
-                }
+                return externalUndo(editor, connection, expected, wrapper, base, state, live, change);
             }
         }
         ImeEditJournal.Edit edit = state == null ? null

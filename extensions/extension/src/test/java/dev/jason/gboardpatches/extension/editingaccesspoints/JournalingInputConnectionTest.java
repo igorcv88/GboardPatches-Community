@@ -16,7 +16,7 @@ public class JournalingInputConnectionTest {
     static final class FakeEditor {
         final StringBuilder text = new StringBuilder();
         String clipboard = "pasted 😃\n";
-        boolean lengthEnd;
+        boolean lengthEnd, functional;
         int start, end, composeStart = -1, composeEnd = -1, hostUndo, mutations;
         final InputConnection connection = (InputConnection) Proxy.newProxyInstance(
                 FakeEditor.class.getClassLoader(), new Class<?>[] {InputConnection.class},
@@ -46,7 +46,13 @@ public class JournalingInputConnectionTest {
                                 replace(clipboard, false);
                             } else if (id == android.R.id.cut) {
                                 replace("", false);
-                            } else hostUndo++;
+                            } else {
+                                hostUndo++;
+                                if (functional && id == android.R.id.undo) {
+                                    text.delete(text.length() - clipboard.length(), text.length());
+                                    start = end = text.length();
+                                } else if (functional && id == android.R.id.redo) replace(clipboard, false);
+                            }
                             return true;
                         }
                         case "beginBatchEdit": case "endBatchEdit": return true;
@@ -83,8 +89,8 @@ public class JournalingInputConnectionTest {
         final EditorActionSession session = new EditorActionSession();
         int reads;
         Runnable duringRead;
-        boolean denied, nativeHistory;
-        public boolean externalPasteRecovery() { return !nativeHistory; }
+        boolean denied;
+        Runnable pending;
         ExternalHost(String initial, int start, int end) {
             host.text.append(initial);
             host.start = start;
@@ -94,10 +100,12 @@ public class JournalingInputConnectionTest {
             JournalingInputConnection.wrap(host.connection);
             session.begin(this);
             session.scheduleInitialReference();
+            flush();
         }
         public InputConnection connection() { return host.connection; }
         public boolean allowSnapshots() { return !denied; }
-        public void afterHostTurn(Runnable task) { task.run(); }
+        public void afterHostTurn(Runnable task) { pending = task; }
+        void flush() { Runnable task = pending; pending = null; if (task != null) task.run(); }
         public String plainClipForUndo() {
             reads++;
             if (duringRead != null) duringRead.run();
@@ -111,31 +119,57 @@ public class JournalingInputConnectionTest {
             ExternalHost x = new ExternalHost(initial, i == 0 ? 0 : 2, i == 2 ? 5 : i == 0 ? 0 : 2);
             x.host.replace(x.host.clipboard, false);
             String after = x.host.text.toString();
-            assertTrue(x.session.execute(EditorAction.UNDO));
+            assertFalse(x.session.execute(EditorAction.UNDO));
+            x.flush();
             assertEquals(initial, x.host.text.toString());
             assertTrue(x.session.execute(EditorAction.REDO));
             assertEquals(after, x.host.text.toString());
             assertEquals(1, x.reads);
-            assertEquals(0, x.host.hostUndo);
+            assertEquals(1, x.host.hostUndo);
         }
     }
 
     @Test public void otherHostsKeepNativeUndoWithoutConsultingClipboard() {
         ExternalHost x = new ExternalHost("", 0, 0);
-        x.nativeHistory = true;
+        x.host.functional = true;
         JournalingInputConnection.wrap(x.host.connection).commitText("hey", 1);
         x.host.replace(x.host.clipboard, false);
-        assertFalse(x.session.execute(EditorAction.UNDO)); // Fake host acknowledges without editing.
-        assertEquals(1, x.host.hostUndo);
+        assertTrue(x.session.execute(EditorAction.UNDO));
+        x.flush();
+        assertEquals("hey", x.host.text.toString());
+        assertTrue(x.session.execute(EditorAction.REDO));
+        assertEquals(2, x.host.hostUndo);
+        assertEquals(1, x.host.mutations); // Only the initial typed word.
         assertEquals(0, x.reads);
         assertEquals("hey" + x.host.clipboard, x.host.text.toString());
+    }
+
+    @Test public void lateNativeUndoAndSessionChangesCancelLocalReplacement() {
+        for (int mode = 0; mode < 5; mode++) {
+            ExternalHost x = new ExternalHost("abc", 3, 3);
+            x.host.replace(x.host.clipboard, false);
+            assertFalse(x.session.execute(EditorAction.UNDO));
+            assertNotNull(x.pending);
+            switch (mode) {
+                case 0 -> { x.host.text.setLength(3); x.host.start = x.host.end = 3; }
+                case 1 -> x.session.end();
+                case 2 -> x.session.onSelectionUpdated(0, 0, -1, -1);
+                case 3 -> x.denied = true;
+                case 4 -> x.session.onSelectionUpdated(3, 3, 0, 3);
+            }
+            x.flush();
+            assertEquals(0, x.reads);
+            assertEquals(0, x.host.mutations);
+            assertEquals(1, x.host.hostUndo);
+        }
     }
 
     @Test public void gestureAfterTypingPreservesPreviousUndoStep() {
         ExternalHost x = new ExternalHost("", 0, 0);
         JournalingInputConnection.wrap(x.host.connection).commitText("hey", 1);
         x.host.replace(x.host.clipboard, false);
-        assertTrue(x.session.execute(EditorAction.UNDO));
+        assertFalse(x.session.execute(EditorAction.UNDO));
+        x.flush();
         assertEquals("hey", x.host.text.toString());
         assertTrue(x.session.execute(EditorAction.UNDO));
         assertEquals("", x.host.text.toString());
@@ -157,6 +191,7 @@ public class JournalingInputConnectionTest {
                 case 7 -> x.session.onSelectionUpdated(1, 1, 0, 1);
             }
             assertFalse(x.session.execute(EditorAction.UNDO));
+            x.flush();
             assertEquals(0, x.host.mutations);
             if (mode == 2 || mode == 3 || mode == 4 || mode == 7) assertEquals(0, x.reads);
         }
