@@ -83,7 +83,8 @@ public class JournalingInputConnectionTest {
         final EditorActionSession session = new EditorActionSession();
         int reads;
         Runnable duringRead;
-        boolean denied;
+        boolean denied, nativeHistory;
+        public boolean externalPasteRecovery() { return !nativeHistory; }
         ExternalHost(String initial, int start, int end) {
             host.text.append(initial);
             host.start = start;
@@ -117,6 +118,17 @@ public class JournalingInputConnectionTest {
             assertEquals(1, x.reads);
             assertEquals(0, x.host.hostUndo);
         }
+    }
+
+    @Test public void otherHostsKeepNativeUndoWithoutConsultingClipboard() {
+        ExternalHost x = new ExternalHost("", 0, 0);
+        x.nativeHistory = true;
+        JournalingInputConnection.wrap(x.host.connection).commitText("hey", 1);
+        x.host.replace(x.host.clipboard, false);
+        assertFalse(x.session.execute(EditorAction.UNDO)); // Fake host acknowledges without editing.
+        assertEquals(1, x.host.hostUndo);
+        assertEquals(0, x.reads);
+        assertEquals("hey" + x.host.clipboard, x.host.text.toString());
     }
 
     @Test public void gestureAfterTypingPreservesPreviousUndoStep() {

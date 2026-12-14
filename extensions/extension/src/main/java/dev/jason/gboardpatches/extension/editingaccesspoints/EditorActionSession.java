@@ -15,6 +15,7 @@ public final class EditorActionSession {
     public interface Editor {
         InputConnection connection();
         default void afterHostTurn(Runnable task) {}
+        default boolean externalPasteRecovery() { return false; }
         default String plainClipForUndo() { return null; }
         default boolean allowSnapshots() { return false; }
     }
@@ -38,7 +39,7 @@ public final class EditorActionSession {
 
     void scheduleInitialReference() {
         Editor editor = active.get();
-        if (editor == null) return;
+        if (editor == null || !editor.externalPasteRecovery()) return;
         long expected = generation, epoch = actionEpoch;
         InputConnection connection = editor.connection();
         if (connection == null) return;
@@ -190,7 +191,7 @@ public final class EditorActionSession {
                 Snapshot after = snapshot(connection);
                 if (after != null && current(editor, connection, expected)) {
                     EditorProbe.event(before.same(after) ? "selectionEffect=unchanged" : "selectionEffect=changed");
-                    if (!composing && editor.allowSnapshots()
+                    if (!composing && editor.allowSnapshots() && editor.externalPasteRecovery()
                             && before.text.toString().contentEquals(after.text)) rememberPlain(connection, after);
                     int length = before.text.length();
                     if (!composing && before.same(after) && length > 0
@@ -240,7 +241,8 @@ public final class EditorActionSession {
             boolean selected = result != null && current(editor, connection, expected)
                     && before.text.toString().contentEquals(result.text)
                     && Math.abs(result.end - result.start) == length;
-            if (selected && !composing && editor.allowSnapshots()) rememberPlain(connection, result);
+            if (selected && !composing && editor.allowSnapshots() && editor.externalPasteRecovery())
+                rememberPlain(connection, result);
             EditorProbe.event("route=selection accepted=" + accepted + " fullRange=" + selected);
         } catch (Throwable ignored) { EditorProbe.event("route=selection unavailable"); }
     }
@@ -401,7 +403,8 @@ public final class EditorActionSession {
         ImeEditJournal.State state = wrapper.state();
         // A system gesture or an editor menu may bypass both IME paste callbacks.
         // Only an explicit Undo can inspect a clip, and only for a matching replacement.
-        if (isUndo && !composing && transaction == null && state != null && live != null
+        if (isUndo && !composing && transaction == null && editor.externalPasteRecovery()
+                && state != null && live != null
                 && live.spans.isEmpty() && state.text.contentEquals(live.text)
                 && state.start == live.start && state.end == live.end
                 && current(editor, connection, expected) && editor.allowSnapshots()) {

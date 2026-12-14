@@ -60,10 +60,18 @@ public final class GboardEditingAccessPointsRuntime {
                     @Override public void afterHostTurn(Runnable task) {
                         new android.os.Handler(Looper.getMainLooper()).postDelayed(task, 64);
                     }
+                    // Only this host has a confirmed acknowledged no-op after Ctrl+V.
+                    // Keep native history and avoid extra reads in other applications.
+                    @Override public boolean externalPasteRecovery() {
+                        InputMethodService current = reference.get();
+                        android.view.inputmethod.EditorInfo info = current == null
+                                ? null : current.getCurrentInputEditorInfo();
+                        return info != null && "com.openai.chatgpt".equals(info.packageName);
+                    }
                     @Override public String plainClipForUndo() {
                         try {
                             InputMethodService ime = reference.get();
-                            if (ime == null || !allowSnapshots() || !enabled(ime, EditorAction.UNDO)) return null;
+                            if (ime == null || !externalPasteRecovery() || !allowSnapshots() || !enabled(ime, EditorAction.UNDO)) return null;
                             android.content.ClipData clip = ime.getSystemService(
                                     android.content.ClipboardManager.class).getPrimaryClip();
                             if (clip == null || clip.getItemCount() != 1) return null;
@@ -74,7 +82,8 @@ public final class GboardEditingAccessPointsRuntime {
                             CharSequence text = item.getText();
                             if (item.getUri() != null || item.getIntent() != null || item.getHtmlText() != null
                                     || text == null || text.length() > ImeEditJournal.MAX_CHARACTERS
-                                    || text instanceof android.text.Spanned) return null;
+                                    || (text instanceof android.text.Spanned styled
+                                    && styled.getSpans(0, text.length(), Object.class).length != 0)) return null;
                             return text.toString();
                         } catch (RuntimeException unavailable) { return null; }
                     }
