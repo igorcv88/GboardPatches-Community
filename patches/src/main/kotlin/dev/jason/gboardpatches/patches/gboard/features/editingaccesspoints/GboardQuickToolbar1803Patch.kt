@@ -1,5 +1,7 @@
 package dev.jason.gboardpatches.patches.gboard.features.editingaccesspoints
 
+import dev.jason.gboardpatches.patches.gboard.shared.generated.GboardVersionBindings as Profile
+
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
 import dev.jason.gboardpatches.patches.gboard.shared.applyVoidExitLifecycleDelegate
@@ -15,7 +17,7 @@ internal val gboardQuickToolbar1803Patch = bytecodePatch(
     compatibleWith(COMPATIBILITY_GBOARD)
     dependsOn(gboardEditingAccessPointsLifecyclePatch)
     execute {
-        val candidates = findMutableMethodOrThrow("Leyj;", "b", "V", listOf("Ljava/util/List;", "Lozm;", "Z"))
+        val candidates = findMutableMethodOrThrow(Profile.communityCandidates)
         val listCall = RuntimeCallId.QUICK_TOOLBAR_CANDIDATE_LIST
         val listCalls = candidates.implementation!!.instructions.count { it.isMethodReference(listCall.encodedAbi) }
         check(listCalls <= 1) { "Duplicate candidate-list observer" }
@@ -23,18 +25,22 @@ internal val gboardQuickToolbar1803Patch = bytecodePatch(
         else check(candidates.implementation!!.instructions.first().isMethodReference(listCall.encodedAbi)) {
             "Misplaced candidate-list observer"
         }
-        findMutableMethodOrThrow("Lmyf;", "M", "V", listOf("Landroid/view/View;"))
-            .addInstructions(0, RuntimeCallEmitter.invoke(RuntimeCallId.QUICK_TOOLBAR_CONTROLLER_VIEW, "p0 .. p0"))
-        listOf("b" to listOf("Ljava/util/List;", "Lozm;", "Z"), "x" to emptyList())
-            .forEach { (name, parameters) ->
-                findMutableMethodOrThrow("Leyj;", name, "V", parameters)
-                    .applyVoidExitLifecycleDelegate(RuntimeCallId.QUICK_TOOLBAR_CANDIDATES, "p0 .. p0")
-            }
-        listOf("z", "close").forEach { name ->
-            findMutableMethodOrThrow("Leyj;", name, "V", emptyList())
+        // myf.M reuses p0 for a delegate. Capture its controller before stock runs.
+        val view = findMutableMethodOrThrow(Profile.communityToolbarView)
+        val viewCall = RuntimeCallId.QUICK_TOOLBAR_CONTROLLER_VIEW
+        val hooks = view.implementation!!.instructions.filter { it.isMethodReference(viewCall.encodedAbi) }
+        check(hooks.size <= 1)
+        if (hooks.isEmpty()) view.addInstructions(0, RuntimeCallEmitter.invoke(viewCall, "p0 .. p0"))
+        else check(view.implementation!!.instructions.first().isMethodReference(viewCall.encodedAbi))
+        listOf(Profile.communityCandidates, Profile.communityCandidatesReset).forEach { target ->
+            findMutableMethodOrThrow(target)
+                .applyVoidExitLifecycleDelegate(RuntimeCallId.QUICK_TOOLBAR_CANDIDATES, "p0 .. p0")
+        }
+        listOf(Profile.communityCandidatesClear, Profile.communityCandidatesClose).forEach { target ->
+            findMutableMethodOrThrow(target)
                 .applyVoidExitLifecycleDelegate(RuntimeCallId.QUICK_TOOLBAR_CLEARED, "p0 .. p0")
         }
-        val event = findMutableMethodOrThrow("Lmyl;", "m", "Z", listOf("Lojj;"))
+        val event = findMutableMethodOrThrow(Profile.communityToolbarEvent)
         val call = RuntimeCallId.QUICK_TOOLBAR_EVENT
         val instructions = event.implementation!!.instructions
         check(event.implementation!!.registerCount == 19) { "Unreviewed AP event register shape" }

@@ -1,5 +1,7 @@
 package dev.jason.gboardpatches.patches.gboard.features.clipboard
 
+import dev.jason.gboardpatches.patches.gboard.shared.generated.GboardVersionBindings as Profile
+
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
 import dev.jason.gboardpatches.patches.gboard.shared.findMutableMethodOrThrow
@@ -16,7 +18,7 @@ internal val gboardTermuxClipboardSuggestionPatch = bytecodePatch(
     compatibleWith(COMPATIBILITY_GBOARD)
     dependsOn(gboardPatchesExtensionCarrierPatch)
     execute {
-        val creation = findMutableMethodOrThrow("Lfqx;", "x", "Z", emptyList())
+        val creation = findMutableMethodOrThrow(Profile.termuxCreation)
         val call = RuntimeCallId.TERMUX_CLIPBOARD_SUGGESTION
         val instructions = creation.implementation!!.instructions
         // Original x has 14 registers; v0 is initialized immediately and p0 is v13.
@@ -33,12 +35,12 @@ internal val gboardTermuxClipboardSuggestionPatch = bytecodePatch(
         """.trimIndent())
         // Capture the real HEADER root even when no prediction list is ever delivered.
         // y(View,qgi) is the verified common initialization used by eL/e in 18.8.3.
-        val header = findMutableMethodOrThrow("Leyj;", "B", "V", listOf("Landroid/view/View;", "Lqgi;"))
+        val header = findMutableMethodOrThrow(Profile.termuxHeader)
         val ready = RuntimeCallId.TERMUX_CLIPBOARD_HEADER_PREPARED
         val readyCalls = header.implementation!!.instructions.count { it.isMethodReference(ready.encodedAbi) }
         check(readyCalls <= 1) { "Duplicate Termux clipboard header binding" }
         if (readyCalls == 0) header.addInstructions(0, RuntimeCallEmitter.invoke(ready, "p1 .. p2"))
-        val close = findMutableMethodOrThrow("Lfqx;", "k", "V", emptyList())
+        val close = findMutableMethodOrThrow(Profile.termuxClose)
         val closeCall = RuntimeCallId.TERMUX_CLIPBOARD_CLOSED
         val closes = close.implementation!!.instructions.count { it.isMethodReference(closeCall.encodedAbi) }
         check(closes <= 1) { "Duplicate Termux clipboard cleanup" }

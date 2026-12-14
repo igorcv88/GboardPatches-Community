@@ -1,5 +1,7 @@
 package dev.jason.gboardpatches.patches.gboard.features.editingaccesspoints
 
+import dev.jason.gboardpatches.patches.gboard.shared.generated.GboardVersionBindings as Profile
+
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
 import com.android.tools.smali.dexlib2.Opcode
@@ -18,10 +20,7 @@ internal val gboardNativeClipboardPastePatch = bytecodePatch(
     compatibleWith(COMPATIBILITY_GBOARD)
     dependsOn(gboardPatchesExtensionCarrierPatch)
     execute {
-        val method = findMutableMethodOrThrow(
-            classType = "Lcom/google/android/apps/inputmethod/libs/clipboard/ClipboardKeyboard;",
-            name = "D", returnType = "V", parameterTypes = listOf("Lfqz;", "Z"),
-        )
+        val method = findMutableMethodOrThrow(Profile.communityNativePaste)
         val before = RuntimeCallId.EDITING_NATIVE_CLIPBOARD_BEFORE_TEXT
         val after = RuntimeCallId.EDITING_NATIVE_CLIPBOARD_AFTER_TEXT
         val attempt = RuntimeCallId.EDITING_NATIVE_CLIPBOARD_ATTEMPT
@@ -32,8 +31,7 @@ internal val gboardNativeClipboardPastePatch = bytecodePatch(
         val attemptCount = instructions.count { it.isMethodReference(attempt.encodedAbi) }
         check(beforeCount == afterCount && beforeCount <= 1) { "Partial clipboard text capture" }
         check(attemptCount == beforeCount) { "Partial clipboard attempt capture" }
-        val dispatcher = "Lftd;->d(Landroid/content/Context;Ljava/util/function/Consumer;" +
-            "Landroid/view/inputmethod/EditorInfo;Ljava/lang/String;Ljava/lang/String;Lqhw;)V"
+        val dispatcher = Profile.communityPasteDispatch.reference
         val matches = instructions.indices.filter { instructions[it].isMethodReference(dispatcher) }
         check(matches.size == 1) { "Expected one stock clipboard text dispatcher" }
         val index = matches.single()

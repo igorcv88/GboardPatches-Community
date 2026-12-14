@@ -1,5 +1,7 @@
 package dev.jason.gboardpatches.patches.gboard.features.clipboard
 
+import dev.jason.gboardpatches.patches.gboard.shared.generated.GboardVersionBindings as Profile
+
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
 import dev.jason.gboardpatches.patches.gboard.shared.applyVoidExitLifecycleDelegate
@@ -30,8 +32,7 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
             .applyVoidExitLifecycleDelegate(RuntimeCallId.CLIPBOARD_NATIVE_SEARCH_INPUT_STARTED, "p0 .. p0")
         // InputView's Ljqy interceptor can consume the event before any SoftKeyboardView.
         // Handle the search gesture before that interceptor, in the input viewport coordinates.
-        val touch = findMutableMethodOrThrow("Lcom/google/android/libraries/inputmethod/inputview/InputView;",
-            "dispatchTouchEvent", "Z", listOf("Landroid/view/MotionEvent;"))
+        val touch = findMutableMethodOrThrow(Profile.communitySearchTouch)
         val touchCall = RuntimeCallId.CLIPBOARD_SEARCH_TOUCH
         check(touch.implementation!!.registerCount == 7) { "Unreviewed keyboard touch registers" }
         if (touch.implementation!!.instructions.none { it.isMethodReference(touchCall.encodedAbi) }) {
@@ -45,7 +46,7 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
             """.trimIndent())
         }
         // M reuses p0 for G():mln before RETURN_VOID. Capture the mlh receiver at entry.
-        val controller = findMutableMethodOrThrow("Lmyf;", "M", "V", listOf("Landroid/view/View;"))
+        val controller = findMutableMethodOrThrow(Profile.communitySearchController)
         val capture = RuntimeCallId.CLIPBOARD_NATIVE_SEARCH_CONTROLLER
         if (controller.implementation!!.instructions.none { it.isMethodReference(capture.encodedAbi) }) {
             controller.addInstructions(0, RuntimeCallEmitter.invoke(capture, "p0 .. p0"))
@@ -53,10 +54,9 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
         check(controller.implementation!!.instructions.first().isMethodReference(capture.encodedAbi)) {
             "Clipboard controller must be captured before M overwrites its receiver"
         }
-        findMutableMethodOrThrow(CLIPBOARD_KEYBOARD_CLASS, "e", "V",
-            listOf("Landroid/view/inputmethod/EditorInfo;", "Ljava/lang/Object;"))
+        findMutableMethodOrThrow(Profile.clipboardLayoutBuilt)
             .applyVoidExitLifecycleDelegate(RuntimeCallId.CLIPBOARD_SEARCH_OPENED, "p0 .. p0")
-        val close = findMutableMethodOrThrow(CLIPBOARD_KEYBOARD_CLASS, "f", "V", emptyList())
+        val close = findMutableMethodOrThrow(Profile.clipboardSelectAllClose)
         val call = RuntimeCallId.CLIPBOARD_SEARCH_CLOSED
         val count = close.implementation!!.instructions.count { it.isMethodReference(call.encodedAbi) }
         check(count <= 1) { "Duplicate clipboard search teardown" }

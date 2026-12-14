@@ -81,7 +81,7 @@ public class TermuxClipboardSuggestionRuntimeTest {
     }
     private fqz copy(String text, boolean sensitive) {
         fqz clip = new fqz(1, new j$.time.Instant(System.currentTimeMillis()), 0, false, false, sensitive);
-        clip.g.c = text; helper.k = List.of(clip); return clip;
+        clip.g.a = text; helper.k = List.of(clip); return clip;
     }
     private void open() {
         assertTrue(TermuxClipboardSuggestion.handle(helper));
