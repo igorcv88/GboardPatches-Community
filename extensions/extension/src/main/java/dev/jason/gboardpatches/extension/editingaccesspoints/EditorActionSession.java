@@ -220,13 +220,13 @@ public final class EditorActionSession {
                     EditorProbe.event("effect=unobservable");
                     return false;
                 }
-                Snapshot after = snapshot(connection);
+                Snapshot after = exceptionalSnapshot(connection);
                 // Never follow an acknowledged (possibly asynchronous) command, a
                 // local refusal, a selection change or an opaque result with another edit.
                 if (!accepted && !composing && before.same(after)
                         && current(editor, connection, expected) && editor.allowSnapshots()) {
                     HostHistoryShortcuts.send(connection, action);
-                    after = current(editor, connection, expected) ? snapshot(connection) : null;
+                    after = current(editor, connection, expected) ? exceptionalSnapshot(connection) : null;
                 }
                 return current(editor, connection, expected) && changed(before, after);
             }
@@ -531,6 +531,9 @@ public final class EditorActionSession {
                 EditorEditTransaction.LARGE_LIMIT);
         if (edit == null || edit.insertedEnd <= edit.offset) return null;
         long version = wrapper.mutationVersion();
+        // An asynchronous native Undo may restore an ordinary typed base. Keep its
+        // matching Redo native even when the ordinary journal still owns that text.
+        awaitingNativeBase = new WeakReference<>(wrapper.journal.pasteBase());
         connection.performContextMenuAction(android.R.id.undo);
         if (!validLarge(editor, connection, expected, epoch, wrapper, version)) return false;
         Snapshot after = exceptionalSnapshot(connection);
@@ -554,6 +557,7 @@ public final class EditorActionSession {
                         || !validLarge(editor, connection, expected, epoch, wrapper, version)) return;
                 dispatching = true;
                 try {
+                    awaitingNativeBase.clear();
                     anchorLarge(wrapper, live);
                     boolean applied = applyLarge(editor, connection, wrapper, expected, epoch, live, edit);
                     EditorProbe.event("route=large applied=" + applied);
