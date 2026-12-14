@@ -2314,6 +2314,10 @@
         <translation locale="en">Appearance</translation>
         <translation locale="zh-Hant">外觀</translation>
     </string>
+    <string name="gboard_patches_spacebar_logo_size_title">
+        <translation locale="en">Icon size</translation>
+        <translation locale="zh-Hant">圖示大小</translation>
+    </string>
     <string name="gboard_patches_spacebar_logo_icon_title">
         <translation locale="en">Spacebar icon</translation>
         <translation locale="zh-Hant">空白鍵圖示</translation>

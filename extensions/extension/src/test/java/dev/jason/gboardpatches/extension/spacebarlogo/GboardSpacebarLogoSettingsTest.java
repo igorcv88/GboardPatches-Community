@@ -67,6 +67,19 @@ public final class GboardSpacebarLogoSettingsTest {
                 GboardSpacebarLogoSettings.readCustomColorHex(preferences));
     }
 
+    @Test public void sizeRespectsCommunityDefaultAndLegacyDp() {
+        MemoryPreferences prefs = new MemoryPreferences();
+        Assert.assertEquals(0, GboardSpacebarLogoSettings.readSize(prefs));
+        prefs.edit().putInt(GboardSpacebarLogoSettings.LEGACY_SIZE, 24).commit();
+        Assert.assertEquals(60, GboardSpacebarLogoSettings.readSize(prefs));
+        prefs.edit().putInt(GboardSpacebarLogoSettings.SIZE, 95).commit();
+        Assert.assertEquals(95, GboardSpacebarLogoSettings.readSize(prefs));
+        Assert.assertEquals(1, GboardSpacebarLogoContract.scaledPixels(0, 60));
+        Assert.assertEquals(24, GboardSpacebarLogoContract.scaledPixels(40, 60));
+        Assert.assertEquals(80, GboardSpacebarLogoContract.scaledPixels(80, 100));
+        Assert.assertFalse(GboardSpacebarLogoContract.validPercentage(101));
+    }
+
     private static final class MemoryPreferences implements SharedPreferences {
         final Map<String, Object> values = new HashMap<>();
 

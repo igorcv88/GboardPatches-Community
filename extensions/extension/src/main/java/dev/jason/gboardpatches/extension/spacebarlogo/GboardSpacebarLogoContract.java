@@ -9,6 +9,12 @@ public final class GboardSpacebarLogoContract {
     private GboardSpacebarLogoContract() {
     }
 
+    static boolean validPercentage(int value) { return value >= 10 && value <= 100; }
+
+    static int scaledPixels(int innerPixels, int percent) {
+        return Math.max(1, Math.round(Math.max(0, innerPixels) * (percent / 100f)));
+    }
+
     public static String normalizeIcon(String icon) {
         String normalized = icon == null ? "" : icon.trim();
         if (ICON_HEART.equalsIgnoreCase(normalized)) {

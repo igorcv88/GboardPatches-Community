@@ -64,6 +64,28 @@ public final class GboardSpacebarLogoSettings {
         return raw instanceof String ? tryNormalizeColorHex((String) raw) : null;
     }
 
+    static final String SIZE = "pref_spacebar_logo_size_percent";
+    static final String LEGACY_SIZE = "pref_spacebar_logo_size_dp";
+
+    static int readSize(SharedPreferences preferences) {
+        if (preferences == null) return 0;
+        java.util.Map<String, ?> values = preferences.getAll();
+        Object raw = values.get(SIZE);
+        if (raw instanceof Integer percent && GboardSpacebarLogoContract.validPercentage(percent))
+            return percent;
+        if (values.get(LEGACY_SIZE) instanceof Integer dp && dp > 0)
+            return Math.max(10, Math.min(100, Math.round(dp * 2.5f)));
+        return 0; // Preserve Community's fixed 20dp until the user opts in.
+    }
+
+    static void writeSize(Context context, int percent) {
+        if (percent != 0 && !GboardSpacebarLogoContract.validPercentage(percent)) return;
+        SharedPreferences.Editor edit = GboardPatchesSettings.preferences(context).edit().remove(LEGACY_SIZE);
+        if (percent == 0) edit.remove(SIZE);
+        else edit.putInt(SIZE, percent);
+        writeAndRefresh(context, edit.commit());
+    }
+
     public static String readIcon(SharedPreferences preferences) {
         if (preferences == null) return DEFAULT_ICON;
         Object raw = preferences.getAll().get(PREF_KEY_ICON);
@@ -209,7 +231,7 @@ public final class GboardSpacebarLogoSettings {
                     isAutomaticColor(color) ? DEFAULT_COLOR_HEX : color);
             return new GboardSpacebarLogoRuntime.SettingsSnapshot(
                     readEnabled(preferences), !isAutomaticColor(color), parsedColor,
-                    readIcon(preferences));
+                    readIcon(preferences), readSize(preferences));
         } catch (Throwable throwable) {
             logWarningSafely("Failed to read spacebar logo settings", throwable);
             return disabledSnapshot();
