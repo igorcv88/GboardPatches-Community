@@ -16,11 +16,11 @@ internal object GboardManualIncognitoTargets {
         returns = "V",
     )
     val onWindowHidden = method("Lpki;", "onWindowHidden", emptyList(), "V")
-    val incognitoPredicate = method("Leva;", "G", emptyList(), "Z")
-    val clipboardListener = method("Lfjv;", "onPrimaryClipChanged", emptyList(), "V")
+    val incognitoPredicate = method("Leva;", "I", emptyList(), "Z")
+    val clipboardListener = method("Lfsl;", "onPrimaryClipChanged", emptyList(), "V")
     val voiceEligibility = method(
-        owner = "Lunb;",
-        name = "cm",
+        owner = "Lvki;",
+        name = "aH",
         parameters = listOf(
             "Landroid/content/Context;",
             "Landroid/view/inputmethod/EditorInfo;",
@@ -29,10 +29,10 @@ internal object GboardManualIncognitoTargets {
         returns = "Z",
     )
     val dictationEligibility = method(
-        owner = "Lsdg;",
+        owner = "Lsyz;",
         name = "b",
-        parameters = listOf("Lenf;", "Z", "Z"),
-        returns = "Lkmp;",
+        parameters = listOf("Lesx;", "Z", "Z"),
+        returns = "Lkxh;",
     )
     private fun method(
         owner: String,

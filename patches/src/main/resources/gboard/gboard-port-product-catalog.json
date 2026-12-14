@@ -82,6 +82,18 @@
     "soft_key_bind": "method",
     "soft_key_metadata_type": "type",
     "soft_key_view_type": "type",
+    "split_access_point_name": "field",
+    "split_device_eligibility": "method",
+    "split_eligibility": "method",
+    "split_mode_attach": "method",
+    "split_mode_current": "method",
+    "split_mode_manual": "method",
+    "split_mode_reload": "method",
+    "split_mode_restore": "method",
+    "split_mode_transition": "method",
+    "split_order": "method",
+    "split_state": "method",
+    "split_width_eligibility": "method",
     "termux_close": "method",
     "termux_creation": "method",
     "termux_header": "method",
@@ -771,11 +783,12 @@
       ],
       "migration_scope": "version-sensitive",
       "consumer_files": [
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/splitkeyboard/GboardSplitKeyboard1803Targets.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/splitkeyboard/GboardSplitKeyboardTargets.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/splitkeyboard/GboardSplitKeyboardAccessPointPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/splitkeyboard/GboardSplitKeyboardFeatureMarkerPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/splitkeyboard/GboardSplitKeyboardModePatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt"
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/splitkeyboard/GboardSplitKeyboardEligibilityPatch.kt"
       ],
       "contributions": [
         {
@@ -783,7 +796,20 @@
           "anchor_family_id": "dedicated_bytecode",
           "phase": "dedicated",
           "order": 1100,
-          "required_bindings": [],
+          "required_bindings": [
+            "split_access_point_name",
+            "split_device_eligibility",
+            "split_eligibility",
+            "split_mode_attach",
+            "split_mode_current",
+            "split_mode_manual",
+            "split_mode_reload",
+            "split_mode_restore",
+            "split_mode_transition",
+            "split_order",
+            "split_state",
+            "split_width_eligibility"
+          ],
           "runtime_calls": [
             "SPLIT_KEYBOARD_RUNTIME_AFTER_MODE_ENVIRONMENT_CHANGED",
             "SPLIT_KEYBOARD_RUNTIME_APPLY_ACCESS_POINT_STATE",

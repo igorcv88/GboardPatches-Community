@@ -3,13 +3,22 @@ package dev.jason.gboardpatches.extension.splitkeyboard;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class GboardSplitKeyboard1803Policy {
+public final class GboardSplitKeyboardPolicy {
     public static final String SPLIT_ACCESS_POINT = "split";
     public static final int ENABLED_ACCESS_POINT_STATE = 2;
     public static final int UNAVAILABLE_ACCESS_POINT_STATE = 5;
     public static final int SPLIT_KEYBOARD_MODE = 4;
 
-    private GboardSplitKeyboard1803Policy() {
+    private GboardSplitKeyboardPolicy() {
+    }
+
+    public static boolean resolveDeviceEligibility(boolean stockEligible, boolean enabled) {
+        return stockEligible || enabled;
+    }
+
+    public static boolean resolveWidthEligibility(boolean stockEligible,
+            boolean stockDeviceEligible, boolean admittedDeviceEligible, int availableWidth) {
+        return stockEligible || (!stockDeviceEligible && admittedDeviceEligible && availableWidth > 0);
     }
 
     public static int forceAccessPointState(

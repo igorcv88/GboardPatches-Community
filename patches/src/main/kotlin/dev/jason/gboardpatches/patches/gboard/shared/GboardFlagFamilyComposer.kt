@@ -265,9 +265,18 @@ private data class GboardFlagFamilyTransformationPlan(
                 flagNameScratch = FLAG_NAME_SCRATCH_REGISTER.takeIf { needsFlagName },
             )
 
+            val snapshots = instructions.filter { instruction ->
+                val load = instruction as? TwoRegisterInstruction
+                val field = (instruction as? ReferenceInstruction)?.reference as? FieldReference
+                instruction.opcode.name.normalized() == "IGET_OBJECT" &&
+                    load?.registerA == 0 && load.registerB == receiverRegister &&
+                    field?.definingClass == "Lomn;" && field.name == "f" && field.type == "Lomw;"
+            }
+            check(snapshots.size == 1) { "flag snapshot carrier drift" }
+
             val resultMaterializationIndex = instructions.indices.singleOrNull { index ->
                 instructions[index].isFormal1803ResultMaterialization(receiverRegister)
-            } ?: error("Could not resolve exact 18.0.3 nxw#g result materialization")
+            } ?: error("Could not resolve exact 18.8.3 omn#g result materialization")
             check(resultMaterializationIndex < returnIndices.single()) {
                 "18.0.3 flag result materialization must precede RETURN_OBJECT"
             }
@@ -455,7 +464,7 @@ private fun com.android.tools.smali.dexlib2.iface.instruction.Instruction
     return opcode.name.normalized() == "IGET_OBJECT" &&
         load.registerA == receiverRegister &&
         load.registerB == FLAG_NAME_SCRATCH_REGISTER &&
-        field.definingClass == "Lnyf;" && field.name == "c" &&
+        field.definingClass == "Lomw;" && field.name == "a" &&
         field.type == "Ljava/lang/Object;"
 }
 

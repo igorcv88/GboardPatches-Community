@@ -28,7 +28,6 @@ internal fun interface GboardPointerOwnerTransformation {
 internal enum class GboardPointerOwnerFeature {
     ENGLISH_QWERTY,
     LONG_PRESS_QUICK_ACTIONS,
-    TOP_ROW_SWIPE,
     ZHUYIN_SLIDE,
 }
 
@@ -40,7 +39,6 @@ internal data class GboardPointerOwnerFeatureSpec(
 internal val GBOARD_POINTER_OWNER_COMPOSITION_ORDER = listOf(
     GboardPointerOwnerFeature.ENGLISH_QWERTY,
     GboardPointerOwnerFeature.LONG_PRESS_QUICK_ACTIONS,
-    GboardPointerOwnerFeature.TOP_ROW_SWIPE,
     GboardPointerOwnerFeature.ZHUYIN_SLIDE,
 )
 
@@ -126,12 +124,12 @@ private fun MutableMethod.requireSupportedPointerOwnerStock() {
     check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported Gboard pointer-owner stock contract for ${GboardVersionBindings.targetVersion}"
     }
-    requireExact1803PointerOwnerStockShape()
+    requireExactPointerOwnerStockShape()
 }
 
-private fun MutableMethod.requireExact1803PointerOwnerStockShape() {
+private fun MutableMethod.requireExactPointerOwnerStockShape() {
     val methodImplementation = implementation
-        ?: error("No instructions in formal 18.0.3 pointer-owner target")
+        ?: error("No instructions in formal pointer-owner target")
     val instructions = methodImplementation.instructions
     val finishIndex = indexOfFirstMethodCall(
         GboardVersionBindings.pointerFinish.ownerDescriptor,
@@ -157,7 +155,7 @@ private fun MutableMethod.requireExact1803PointerOwnerStockShape() {
                 instruction.methodReference()?.let(GboardVersionBindings.pointerPreReset::matches) == true
             } == 1
     ) {
-        "18.0.3 pointer-owner semantic shape drift in $definingClass->$name: " +
+        "pointer-owner semantic shape drift in $definingClass->$name: " +
             "finish=$finishIndex preReset=$preResetIndex registers=${methodImplementation.registerCount}"
     }
 }
@@ -165,10 +163,7 @@ private fun MutableMethod.requireExact1803PointerOwnerStockShape() {
 private fun GboardPointerOwnerTransformationContext.requireExactSelectedLifecycleStock(
     selected: Set<GboardPointerOwnerFeature>,
 ) {
-    if (
-        GboardPointerOwnerFeature.TOP_ROW_SWIPE in selected ||
-        GboardPointerOwnerFeature.LONG_PRESS_QUICK_ACTIONS in selected
-    ) {
+    if (GboardPointerOwnerFeature.LONG_PRESS_QUICK_ACTIONS in selected) {
         pointerFinishMethod.requireSupportedPointerLifecycleStock(PointerLifecycleRole.FINISH)
     }
     if (selected.hasPointerCleanupFeature()) {
@@ -189,29 +184,45 @@ private fun MutableMethod.requireSupportedPointerLifecycleStock(
     check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported Gboard ${role.label} stock contract for ${GboardVersionBindings.targetVersion}"
     }
-    requireExact1803PointerLifecycleShape(role)
+    requireExactPointerLifecycleShape(role)
 }
 
-private fun MutableMethod.requireExact1803PointerLifecycleShape(role: PointerLifecycleRole) {
+private fun MutableMethod.requireExactPointerLifecycleShape(role: PointerLifecycleRole) {
     val instructions = implementation?.instructions
-        ?: error("No instructions in formal 18.0.3 ${role.label} target")
+        ?: error("No instructions in formal ${role.label} target")
     check(accessFlags == (AccessFlags.PUBLIC.value or AccessFlags.FINAL.value)) {
-        "18.0.3 ${role.label} access drift in $definingClass->$name"
+        "${role.label} access drift in $definingClass->$name"
     }
     when (role) {
         PointerLifecycleRole.FINISH -> {
             val dispatches = instructions.mapNotNull { it.methodReference() }.count { reference ->
-                reference.definingClass == "Lpvj;" && reference.name == "f" &&
+                reference.definingClass == "Lqmg;" && reference.name == "f" &&
                     reference.parameterTypes == GboardVersionBindings.gestureDispatch.parameterTypes &&
                     reference.returnType == GboardVersionBindings.gestureDispatch.returnType
             }
             check(parameterTypes == listOf("J", "I") && dispatches == 1) {
-                "18.0.3 pointer finish dispatch shape drift in $definingClass->$name"
+                "pointer finish dispatch shape drift in $definingClass->$name"
             }
         }
-        PointerLifecycleRole.CANCEL -> check(
-            parameterTypes == listOf("J") && returnInstructionIndices().isNotEmpty()
-        ) { "18.0.3 pointer cancel shape drift in $definingClass->$name" }
+        PointerLifecycleRole.CANCEL -> {
+            check(parameterTypes == listOf("J") && returnInstructionIndices().isNotEmpty()) {
+                "Pointer cancel shape drift in $definingClass->$name"
+            }
+            val first = instructions.firstOrNull() as? TwoRegisterInstruction
+            check(implementation!!.registerCount == 4 && instructions.size == 8 &&
+                instructions[0].opcode == Opcode.IGET_OBJECT &&
+                first?.registerA == 0 && first.registerB == 1 &&
+                instructions[0].isFieldReference("Lqmf;->r:Lqwg;") &&
+                instructions[1].opcode == Opcode.IF_EQZ &&
+                instructions[2].isMethodReference("Lqwg;->a(J)V") &&
+                instructions[3].isMethodReference("Lqmf;->Z()V") &&
+                instructions[4].isLiteralWrite(2, 0) &&
+                instructions[5].isFieldReference("Lqmf;->P:Z") &&
+                instructions[6].isFieldReference("Lqmf;->R:Z") &&
+                instructions[7].opcode == Opcode.RETURN_VOID) {
+                "cancel timestamp/reset sequence drift"
+            }
+        }
         PointerLifecycleRole.RESET -> {
             val cancelIndex = instructions.indexOfFirst { instruction ->
                 instruction.methodReference()?.let(GboardVersionBindings.pointerCancel::matches) == true
@@ -223,7 +234,7 @@ private fun MutableMethod.requireExact1803PointerLifecycleShape(role: PointerLif
                 parameterTypes.isEmpty() && cancelIndex >= 0 &&
                     preResetIndex == cancelIndex + 1 &&
                     instructions.lastOrNull()?.opcode == Opcode.RETURN_VOID
-            ) { "18.0.3 pointer reset shape drift in $definingClass->$name" }
+            ) { "pointer reset shape drift in $definingClass->$name" }
         }
     }
 }
@@ -232,7 +243,6 @@ private fun Set<GboardPointerOwnerFeature>.hasPointerCleanupFeature(): Boolean =
     any { feature ->
         feature == GboardPointerOwnerFeature.ENGLISH_QWERTY ||
             feature == GboardPointerOwnerFeature.LONG_PRESS_QUICK_ACTIONS ||
-            feature == GboardPointerOwnerFeature.TOP_ROW_SWIPE ||
             feature == GboardPointerOwnerFeature.ZHUYIN_SLIDE
     }
 
@@ -344,29 +354,6 @@ private val POINTER_RUNTIME_CALLS_BY_FEATURE = mapOf(
         ),
         pointerRuntimeAbi(
             RuntimeCallId.LONG_PRESS_QUICK_ACTIONS_RUNTIME_ON_GLOBE_POINTER_CANCEL,
-            listOf("Ljava/lang/Object;"),
-            "V",
-        ),
-    ),
-    GboardPointerOwnerFeature.TOP_ROW_SWIPE to listOf(
-        pointerRuntimeAbi(
-            RuntimeCallId.TOP_ROW_SWIPE_RUNTIME_MAYBE_ARM_AND_RESOLVE_TOP_ROW_OWNER,
-            listOf(
-                "Ljava/lang/Object;",
-                "Ljava/lang/Object;",
-                "Ljava/lang/Object;",
-                "F",
-                "F",
-            ),
-            "Ljava/lang/Object;",
-        ),
-        pointerRuntimeAbi(
-            RuntimeCallId.TOP_ROW_SWIPE_RUNTIME_FINISH_SWIPE_SESSION,
-            listOf("Ljava/lang/Object;"),
-            "V",
-        ),
-        pointerRuntimeAbi(
-            RuntimeCallId.TOP_ROW_SWIPE_RUNTIME_CLEAR_SWIPE_SESSION,
             listOf("Ljava/lang/Object;"),
             "V",
         ),
@@ -573,7 +560,6 @@ private fun GboardPointerOwnerTransformationContext.verifyPointerOwnerCalls(
         LONG_PRESS_OWNER_CALL to if (GboardPointerOwnerFeature.LONG_PRESS_QUICK_ACTIONS in selected) {
             1 + if (GboardPointerOwnerFeature.ENGLISH_QWERTY in selected) 1 else 0
         } else 0,
-        TOP_ROW_OWNER_CALL to if (GboardPointerOwnerFeature.TOP_ROW_SWIPE in selected) 1 else 0,
         ZHUYIN_OWNER_CALL to if (GboardPointerOwnerFeature.ZHUYIN_SLIDE in selected) 1 else 0,
     )
     expectedCallCounts.forEach { (descriptor, count) ->
@@ -603,8 +589,6 @@ private fun GboardPointerOwnerTransformationContext.verifyPointerOwnerCalls(
     check(englishIndex == null || englishIndex < rIndex)
     check(zhuyinIndex == null || zhuyinIndex < rIndex)
     check(englishIndex == null || zhuyinIndex == null || englishIndex < zhuyinIndex)
-    val topRowIndex = ownerCalls.singleIndexOrNull(TOP_ROW_OWNER_CALL)
-    check(topRowIndex == null || topRowIndex == acIndex + 1)
     ownerCalls.filter { (_, descriptor) -> descriptor == LONG_PRESS_OWNER_CALL }
         .forEach { (index, _) ->
             check(pointerOwnerMethod.implementation!!.instructions[index] is RegisterRangeInstruction)
@@ -615,12 +599,9 @@ private fun GboardPointerOwnerTransformationContext.verifyPointerOwnerCalls(
             check(invoke.registerCount == 2)
             check(pointerOwnerMethod.implementation!!.instructions[index + 1].opcode == Opcode.RETURN_VOID)
         }
-    listOfNotNull(englishIndex, zhuyinIndex, topRowIndex).forEach { index ->
+    listOfNotNull(englishIndex, zhuyinIndex).forEach { index ->
         val invoke = pointerOwnerMethod.implementation!!.instructions[index] as FiveRegisterInstruction
-        val expected = when (index) {
-            topRowIndex -> listOf(14, 15, 3, 0, 1)
-            else -> listOf(14, 15, 0, 1)
-        }
+        val expected = listOf(14, 15, 0, 1)
         val expectedOpcode = if (index == englishIndex) {
             Opcode.INVOKE_DIRECT
         } else {
@@ -638,14 +619,8 @@ private fun GboardPointerOwnerTransformationContext.verifyCleanupCalls(
 ) {
     val hasEnglish = GboardPointerOwnerFeature.ENGLISH_QWERTY in selected
     val hasLongPress = GboardPointerOwnerFeature.LONG_PRESS_QUICK_ACTIONS in selected
-    val hasTopRow = GboardPointerOwnerFeature.TOP_ROW_SWIPE in selected
     val hasZhuyin = GboardPointerOwnerFeature.ZHUYIN_SLIDE in selected
     val allMethods = ownerClass.methods
-    check(allMethods.sumOf { method -> method.countCalls(TOP_ROW_FINISH_CALL) } ==
-        if (hasTopRow) pointerFinishMethod.returnInstructionIndices().size else 0)
-    if (hasTopRow) {
-        pointerFinishMethod.verifyCallImmediatelyBeforeReturns(TOP_ROW_FINISH_CALL)
-    }
     check(allMethods.sumOf { method -> method.countCalls(LONG_PRESS_FINISH_CALL) } ==
         if (hasLongPress) pointerFinishMethod.returnInstructionIndices().size else 0)
     check(allMethods.sumOf { method -> method.countCalls(LONG_PRESS_CANCEL_CALL) } ==
@@ -656,21 +631,13 @@ private fun GboardPointerOwnerTransformationContext.verifyCleanupCalls(
     ).forEach { (descriptor, enabled) ->
         check(allMethods.sumOf { method -> method.countCalls(descriptor) } == if (enabled) 2 else 0)
     }
-    check(allMethods.sumOf { method -> method.countCalls(TOP_ROW_CLEAR_CALL) } == if (hasTopRow) {
-        pointerCancelMethod.returnInstructionIndices().size + 1
-    } else 0)
-    if (!hasEnglish && !hasLongPress && !hasTopRow && !hasZhuyin) return
+    if (!hasEnglish && !hasLongPress && !hasZhuyin) return
 
-    if (hasTopRow) {
-        pointerCancelMethod.verifyCallImmediatelyBeforeReturns(TOP_ROW_CLEAR_CALL)
-    }
     val expectedCancelEntry = selected.expectedPointerCancelEntryCalls()
-    val expectedCancelOrder = expectedCancelEntry +
-        listOfNotNull(TOP_ROW_CLEAR_CALL.takeIf { hasTopRow })
+    val expectedCancelOrder = expectedCancelEntry
     val expectedResetOrder = selected.expectedPointerResetEntryCalls()
     val expectedFinishOrder = listOfNotNull(
         LONG_PRESS_FINISH_CALL.takeIf { hasLongPress },
-        TOP_ROW_FINISH_CALL.takeIf { hasTopRow },
     )
     pointerFinishMethod.verifyCallsImmediatelyBeforeReturns(expectedFinishOrder)
     pointerCancelMethod.verifyEntryCalls(expectedCancelEntry)
@@ -699,9 +666,6 @@ private fun Set<GboardPointerOwnerFeature>.expectedPointerResetEntryCalls(): Lis
         if (GboardPointerOwnerFeature.ZHUYIN_SLIDE in this@expectedPointerResetEntryCalls) {
             add(ZHUYIN_CLEAR_CALL)
         }
-        if (GboardPointerOwnerFeature.TOP_ROW_SWIPE in this@expectedPointerResetEntryCalls) {
-            add(TOP_ROW_CLEAR_CALL)
-        }
         if (GboardPointerOwnerFeature.LONG_PRESS_QUICK_ACTIONS in
             this@expectedPointerResetEntryCalls
         ) {
@@ -719,10 +683,6 @@ private fun GboardPointerOwnerTransformationContext.verifyExactNormalizedLifecyc
 
     val normalizedOwner = MutableClass(ownerClass)
     val normalized = GboardPointerOwnerTransformationContext.from(normalizedOwner)
-    if (GboardPointerOwnerFeature.TOP_ROW_SWIPE in selected) {
-        normalized.pointerFinishMethod.removeCallsImmediatelyBeforeReturns(TOP_ROW_FINISH_CALL)
-        normalized.pointerCancelMethod.removeCallsImmediatelyBeforeReturns(TOP_ROW_CLEAR_CALL)
-    }
     if (GboardPointerOwnerFeature.LONG_PRESS_QUICK_ACTIONS in selected) {
         normalized.pointerFinishMethod.removeCallsImmediatelyBeforeReturns(
             LONG_PRESS_FINISH_CALL,
@@ -735,10 +695,7 @@ private fun GboardPointerOwnerTransformationContext.verifyExactNormalizedLifecyc
         selected.expectedPointerResetEntryCalls(),
     )
     val normalizedLifecycle = buildList {
-        if (
-            GboardPointerOwnerFeature.TOP_ROW_SWIPE in selected ||
-            GboardPointerOwnerFeature.LONG_PRESS_QUICK_ACTIONS in selected
-        ) {
+        if (GboardPointerOwnerFeature.LONG_PRESS_QUICK_ACTIONS in selected) {
             add(normalized.pointerFinishMethod)
         }
         add(normalized.pointerCancelMethod)
@@ -748,17 +705,6 @@ private fun GboardPointerOwnerTransformationContext.verifyExactNormalizedLifecyc
         "Extraneous Pointer-family call after lifecycle normalization"
     }
     normalized.requireExactSelectedLifecycleStock(selected)
-}
-
-private fun MutableMethod.verifyCallImmediatelyBeforeReturns(descriptor: MethodCall) {
-    val instructions = implementation!!.instructions
-    val receiver = receiverRegister()
-    check(returnInstructionIndices().all { returnIndex ->
-        instructions.getOrNull(returnIndex - 1)
-            .isExactPointerManagedInvoke(descriptor, receiver)
-    }) {
-        "Cleanup ${descriptor.render()} must immediately precede every return in $definingClass->$name"
-    }
 }
 
 private fun MutableMethod.verifyCallsImmediatelyBeforeReturns(expected: List<MethodCall>) {
@@ -860,14 +806,14 @@ private val ENGLISH_HELPER_METHODS by lazy { setOf(
         listOf(SOFT_KEY_VIEW_TYPE, "F", "F"),
         "Z",
         AccessFlags.PRIVATE.value or AccessFlags.FINAL.value,
-        "376f69ad84e0010204d729ce09f4092848775e875721797b3f6528723cc8b770",
+        "4e0d9081584387a20252d5c3d74171ef3589fc4ba133eabb29549735f6e778b6",
     ),
     HelperDescriptor(
         "jasondevClearEnglishAnchor",
         emptyList(),
         "V",
         AccessFlags.PRIVATE.value or AccessFlags.FINAL.value,
-        "4e12d6280912adf42d09797a759925f47bba89c612b5b3ae4d15b6b2895afd8d",
+        "9b3493d9c26d5d59d10a1e19e2cf3c4eab998c2bae77720dfd09255a9f5f3621",
     ),
 ) }
 private val ENGLISH_HELPER_METHOD_NAMES by lazy {
@@ -901,8 +847,6 @@ private val ENGLISH_OWNER_CALL by lazy { MethodCall(
 )}
 private val LONG_PRESS_OWNER_CALL =
     RuntimeCallId.LONG_PRESS_QUICK_ACTIONS_RUNTIME_MAYBE_ENSURE_LONG_PRESS_SCHEDULED.methodCall()
-private val TOP_ROW_OWNER_CALL =
-    RuntimeCallId.TOP_ROW_SWIPE_RUNTIME_MAYBE_ARM_AND_RESOLVE_TOP_ROW_OWNER.methodCall()
 private val ZHUYIN_OWNER_CALL =
     RuntimeCallId.ZHUYIN_SLIDE_RUNTIME_MAYBE_CAPTURE_AND_SHOULD_SUPPRESS_RETARGET.methodCall()
 private val ENGLISH_CLEAR_CALL by lazy { MethodCall(
@@ -911,8 +855,6 @@ private val ENGLISH_CLEAR_CALL by lazy { MethodCall(
     emptyList(),
     "V",
 )}
-private val TOP_ROW_CLEAR_CALL = RuntimeCallId.TOP_ROW_SWIPE_RUNTIME_CLEAR_SWIPE_SESSION.methodCall()
-private val TOP_ROW_FINISH_CALL = RuntimeCallId.TOP_ROW_SWIPE_RUNTIME_FINISH_SWIPE_SESSION.methodCall()
 private val LONG_PRESS_CANCEL_CALL =
     RuntimeCallId.LONG_PRESS_QUICK_ACTIONS_RUNTIME_ON_GLOBE_POINTER_CANCEL.methodCall()
 private val LONG_PRESS_FINISH_CALL =
@@ -921,11 +863,8 @@ private val ZHUYIN_CLEAR_CALL = RuntimeCallId.ZHUYIN_SLIDE_RUNTIME_CLEAR_POINTER
 private val ALL_TRANSFORMATION_CALLS by lazy { listOf(
     ENGLISH_OWNER_CALL,
     LONG_PRESS_OWNER_CALL,
-    TOP_ROW_OWNER_CALL,
     ZHUYIN_OWNER_CALL,
     ENGLISH_CLEAR_CALL,
-    TOP_ROW_CLEAR_CALL,
-    TOP_ROW_FINISH_CALL,
     LONG_PRESS_CANCEL_CALL,
     LONG_PRESS_FINISH_CALL,
     ZHUYIN_CLEAR_CALL,

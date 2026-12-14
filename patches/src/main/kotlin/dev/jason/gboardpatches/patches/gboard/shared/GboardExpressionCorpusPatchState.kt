@@ -37,19 +37,19 @@ internal fun MutableMethod.requireGboardExpressionCorpusPatchState():
     }
 }
 
-private const val EXPRESSION_CORPUS_MANAGER_CLASS = "Lgri;"
+private const val EXPRESSION_CORPUS_MANAGER_CLASS = "Lgzo;"
 private const val EXPRESSION_CORPUS_MANAGER_METHOD = "a"
-private const val EXPRESSION_CORPUS_MANAGER_RETURN_TYPE = "Lvvw;"
+private const val EXPRESSION_CORPUS_MANAGER_RETURN_TYPE = "Lwyx;"
 private val EXPRESSION_CORPUS_MANAGER_PARAMETERS =
     listOf("Landroid/view/inputmethod/EditorInfo;", "Z")
 private const val EXPRESSION_CORPUS_MANAGER_DESCRIPTOR =
-    "Lgri;->a(Landroid/view/inputmethod/EditorInfo;Z)Lvvw;"
+    "Lgzo;->a(Landroid/view/inputmethod/EditorInfo;Z)Lwyx;"
 private val EXPECTED_ACCESS_FLAGS = AccessFlags.PUBLIC.value or AccessFlags.FINAL.value
 private const val STOCK_FINGERPRINT =
-    "16e28c427db28420cefee20eb9540514abeb052611f217d573d162b51bd448bd"
+    "ec1c805ab4a8613109f130319f42e16ce56369c191dc6865918cca5baed06003"
 private const val CUSTOM_ONLY_FINGERPRINT =
-    "eb76629f175f17385fbdea910d71428d3146b51c21b8d4a206c2763458374069"
+    "e11b1c1032729290f94d41d4e5bd5b4da8951e0460583272d391293d6f97b40c"
 private const val TAB_ONLY_FINGERPRINT =
-    "84e94bd83ed9d56aa5efac05b5044d50ba14d6a8ec2b8f4df0409de4a93b50ab"
+    "7cda0bf812864a2370f5480d8496974f9566658eb6dc1c7505a7317bfb327663"
 private const val COMPOSED_FINGERPRINT =
-    "ca4083859038f75ddadd281d4a389dff842c6a7399764d9f5dfcaeb17b292c61"
+    "035f04de4042e63dc80cc21f9492f041c7d35f52998f350e4da52000b9925574"
