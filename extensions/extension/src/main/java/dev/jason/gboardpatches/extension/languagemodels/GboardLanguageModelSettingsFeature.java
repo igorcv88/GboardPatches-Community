@@ -86,7 +86,6 @@ public final class GboardLanguageModelSettingsFeature implements GboardPatchesSe
         private SharedPreferences.OnSharedPreferenceChangeListener listener;
         @Override public String getEntryTitle() { return text(R.string.language_models_details); }
         @Override public String getEntrySummary() { return text(R.string.language_models_details_help); }
-        @Override public boolean updatesDuringKeyboardPreview() { return true; }
         @Override public void onVisible(GboardPatchesSettingsContract.FeatureHost host) {
             if (listener != null) return;
             listener = (preferences, key) -> {

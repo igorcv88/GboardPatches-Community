@@ -81,9 +81,16 @@ final class GboardQuickJsFeature {
     static final class QuickJsSlotKey {
         final GboardTopRowSwipeRuntime.TopRowLayoutKind layoutKind;
         final int rowIndex;
+        final String snippetToken;
         Object snippetSession;
 
         QuickJsSlotKey(GboardTopRowSwipeRuntime.TopRowLayoutKind layoutKind, int rowIndex) {
+            this(layoutKind, rowIndex, null);
+        }
+
+        QuickJsSlotKey(GboardTopRowSwipeRuntime.TopRowLayoutKind layoutKind, int rowIndex,
+                String snippetToken) {
+            this.snippetToken = snippetToken;
             this.layoutKind = layoutKind;
             this.rowIndex = rowIndex;
         }
@@ -96,12 +103,13 @@ final class GboardQuickJsFeature {
             if (!(other instanceof QuickJsSlotKey otherKey)) {
                 return false;
             }
-            return rowIndex == otherKey.rowIndex && layoutKind == otherKey.layoutKind;
+            return rowIndex == otherKey.rowIndex && layoutKind == otherKey.layoutKind
+                    && Objects.equals(snippetToken, otherKey.snippetToken);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(layoutKind, Integer.valueOf(rowIndex));
+            return Objects.hash(layoutKind, Integer.valueOf(rowIndex), snippetToken);
         }
     }
 
@@ -392,7 +400,7 @@ final class GboardQuickJsFeature {
         var limits = GboardTopRowSwipeSettings.readJavaScriptRuntimeLimits(ime);
         if (slot.timeoutMs <= 0 || slot.timeoutMs > limits.timeoutMaxMs || slot.scriptText.isBlank()) return false;
         var kind = GboardTopRowSwipeRuntime.TopRowLayoutKind.NONE;
-        QuickJsSlotKey key = new QuickJsSlotKey(kind,token.hashCode());
+        QuickJsSlotKey key = new QuickJsSlotKey(kind, -1, token);
         key.snippetSession = GboardEditingAccessPointsRuntime.sessionIdentity();
         if (key.snippetSession == null || !tryBeginSlotRun(key)) return false;
         try {

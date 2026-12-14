@@ -77,8 +77,7 @@ public final class Snippets implements Feature {
         return labels;
     }
 
-    private static void save(FeatureHost host,Map<String,Item> items) {
-        try {
+    static String encode(Map<String,Item> items) throws JSONException {
             JSONArray list = new JSONArray();
             for (Item item : items.values()) {
                 SlotText s = item.slot;
@@ -86,7 +85,77 @@ public final class Snippets implements Feature {
                         .put("label",s.displayText).put("text",s.commitText).put("source",s.scriptText)
                         .put("ms",s.timeoutMs).put("js",s.isJavaScript));
             }
-            String raw = list.toString();
+            return list.toString();
+    }
+
+    static Map<String,Item> mergeImport(Map<String,Item> existing, String raw) throws JSONException {
+        if (raw.length() > 525312) throw new JSONException("Oversized");
+        JSONObject file = new JSONObject(raw);
+        if (!"community-snippets-v1".equals(file.getString("format"))) throw new JSONException("Format");
+        JSONArray rows = file.getJSONArray("items");
+        Map<String,Item> incoming = decode(rows.toString());
+        if (incoming.isEmpty() || incoming.size() != rows.length()) throw new JSONException("Invalid items");
+        Map<String,Item> result = new LinkedHashMap<>(existing);
+        for (Item item : incoming.values()) {
+            if (item.slot.isJavaScript && (item.slot.scriptText.isBlank() || item.slot.timeoutMs <= 0))
+                throw new JSONException("Invalid script");
+            item.pinned = false;
+            result.putIfAbsent(PREFIX + item.id, item);
+        }
+        if (result.size() > LIMIT || encode(result).length() > 524288) throw new JSONException("Capacity");
+        return result;
+    }
+
+    static void move(Map<String,Item> items, String key, int step) {
+        List<String> keys = new ArrayList<>(items.keySet());
+        int from = keys.indexOf(key);
+        if (from < 0 || Math.abs(step) != 1) return;
+        for (int i = from + step; i >= 0 && i < keys.size(); i += step) {
+            if (!items.get(key).group.equals(items.get(keys.get(i)).group)) continue;
+            Collections.swap(keys, from, i);
+            for (String k : keys) items.put(k, items.remove(k));
+            return;
+        }
+    }
+
+    private static void exportLibrary(FeatureHost host) {
+        try {
+            String json = new JSONObject().put("format", "community-snippets-v1")
+                    .put("items", new JSONArray(encode(read(host.getContext())))).toString();
+            GboardPatchesSettingsContract.createTextDocument(host, "snippets.json", "application/json",
+                    json, () -> GboardPatchesSettingsContract.showMessage(host, "Snippets exported"));
+        } catch (JSONException unavailable) {
+            GboardPatchesSettingsContract.showMessage(host, "Could not export snippets");
+        }
+    }
+
+    private static void importLibrary(FeatureHost host) {
+        Context context = host.getContext();
+        GboardPatchesSettingsContract.openBinaryDocument(host, new String[]{"application/json"},
+                2097152, document -> {
+                    try {
+                        String raw = new String(document.getData(), java.nio.charset.StandardCharsets.UTF_8);
+                        var current = read(context);
+                        var merged = mergeImport(current, raw);
+                        int count = merged.size() - current.size();
+                        new AlertDialog.Builder(context).setTitle("Import " + count + " new actions?")
+                                .setMessage("Existing actions are preserved. Review scripts before pinning them.")
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .setPositiveButton("Import", (dialog, which) -> {
+                                    try { save(host, mergeImport(read(context), raw)); }
+                                    catch (JSONException error) {
+                                        GboardPatchesSettingsContract.showMessage(host, "Library capacity exceeded");
+                                    }
+                                }).show();
+                    } catch (JSONException | RuntimeException error) {
+                        GboardPatchesSettingsContract.showMessage(host, "Invalid or oversized snippet library");
+                    }
+                });
+    }
+
+    private static void save(FeatureHost host,Map<String,Item> items) {
+        try {
+            String raw = encode(items);
             if (decode(raw).size()!=items.size() || !store(host.getContext()).edit().putString(KEY,raw).commit())
                 throw new IllegalStateException();
         } catch (Exception failure) {
@@ -104,12 +173,15 @@ public final class Snippets implements Feature {
                 "Restart Gboard after pinning or removing shortcuts",items.size()<LIMIT,() -> {
             String id = UUID.randomUUID().toString().replace("-","");
             edit(host,items,new Item(id,"",new SlotText("",""),false));
-        }))));
+        }), new NavigationRow("Import JSON", "Add new actions without pinning them", true,
+                () -> importLibrary(host)),
+                new NavigationRow("Export JSON", "Plain text including all scripts. Store privately.",
+                        !items.isEmpty(), () -> exportLibrary(host)))));
         items.forEach((key,item) -> {
             List<Row> rows = groups.computeIfAbsent(item.group,g -> new ArrayList<>());
             rows.add(new NavigationRow(item.slot.displayText,item.slot.isJavaScript ? "QuickJS" : "Text",true,
                     () -> new AlertDialog.Builder(c).setTitle(item.slot.displayText)
-                    .setItems(new String[]{"Edit","Move to group",item.pinned?"Unpin":"Pin to toolbar catalog","Delete"},(d,i) -> {
+                    .setItems(new String[]{"Edit","Move to group",item.pinned?"Unpin":"Pin to toolbar catalog","Delete","Move up","Move down"},(d,i) -> {
                         if (i==0) edit(host,items,item);
                         if (i==1) {
                             EditText group = new EditText(c);
@@ -122,6 +194,10 @@ public final class Snippets implements Feature {
                                     }).show();
                         }
                         if (i==2) { item.pinned=!item.pinned; save(host,items); }
+                        if (i==4 || i==5) {
+                            move(items,key,i==4 ? -1 : 1);
+                            save(host,items);
+                        }
                         if (i==3) new AlertDialog.Builder(c).setTitle("Delete this action?")
                                 .setPositiveButton("Delete",(dialog,n) -> { items.remove(key); save(host,items); })
                                 .setNegativeButton(android.R.string.cancel,null).show();
