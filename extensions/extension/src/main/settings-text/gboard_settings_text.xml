@@ -3958,4 +3958,72 @@
         <translation locale="en">Version unavailable</translation>
         <translation locale="zh-Hant">版號未提供</translation>
     </string>
+    <string name="gboard_patches_spacebar_image_failed">
+        <translation locale="en">Could not import this image. Choose a PNG, WebP or JPEG up to 8 MB. Your previous image is unchanged.</translation>
+        <translation locale="zh-Hant">無法匯入這張圖片，請選擇 8 MB 以內的 PNG、WebP 或 JPEG。原有圖片保持不變。</translation>
+    </string>
+    <string name="gboard_patches_spacebar_image_import">
+        <translation locale="en">Import image</translation>
+        <translation locale="zh-Hant">匯入圖片</translation>
+    </string>
+    <string name="gboard_patches_spacebar_image_import_summary">
+        <translation locale="en">PNG, WebP or JPEG, up to 8 MB. Larger images are scaled down to fit 1024 × 256 pixels.</translation>
+        <translation locale="zh-Hant">支援 8 MB 以內的 PNG、WebP 或 JPEG。較大的圖片會按比例縮小到 1024 × 256 像素以內。</translation>
+    </string>
+    <string name="gboard_patches_spacebar_image_imported">
+        <translation locale="en">Image imported. Original colors are preserved.</translation>
+        <translation locale="zh-Hant">圖片已匯入，保留原始顏色。</translation>
+    </string>
+    <string name="gboard_patches_spacebar_image_original">
+        <translation locale="en">Original colors</translation>
+        <translation locale="zh-Hant">原始顏色</translation>
+    </string>
+    <string name="gboard_patches_spacebar_image_original_summary">
+        <translation locale="en">This image keeps its original colors.</translation>
+        <translation locale="zh-Hant">此圖片保留原始顏色。</translation>
+    </string>
+    <string name="gboard_patches_spacebar_image_remove">
+        <translation locale="en">Remove imported image</translation>
+        <translation locale="zh-Hant">移除匯入的圖片</translation>
+    </string>
+    <string name="gboard_patches_spacebar_image_replace">
+        <translation locale="en">Replace image</translation>
+        <translation locale="zh-Hant">更換圖片</translation>
+    </string>
+    <string name="gboard_patches_spacebar_image_tint">
+        <translation locale="en">Apply a single color</translation>
+        <translation locale="zh-Hant">套用單色</translation>
+    </string>
+    <string name="gboard_patches_spacebar_image_tint_summary">
+        <translation locale="en">Off keeps the original colors. On colors the visible pixels; transparent icons work best.</translation>
+        <translation locale="zh-Hant">關閉時保留原色；開啟時將可見像素套用指定顏色，適合透明背景圖示。</translation>
+    </string>
+    <string name="gboard_patches_spacebar_logo_icon_google_color">
+        <translation locale="en">Google G (color)</translation>
+        <translation locale="zh-Hant">Google G (全彩)</translation>
+    </string>
+    <string name="gboard_patches_spacebar_logo_icon_image">
+        <translation locale="en">Custom image</translation>
+        <translation locale="zh-Hant">自訂圖片</translation>
+    </string>
+    <string name="gboard_patches_spacebar_logo_size_default">
+        <translation locale="en">60% (default)</translation>
+        <translation locale="zh-Hant">60% (預設)</translation>
+    </string>
+    <string name="gboard_patches_spacebar_logo_size_hint">
+        <translation locale="en">10–100% (default: 60)</translation>
+        <translation locale="zh-Hant">10–100% (預設 60)</translation>
+    </string>
+    <string name="gboard_patches_spacebar_logo_size_invalid">
+        <translation locale="en">Enter a size between 10 and 100%.</translation>
+        <translation locale="zh-Hant">請輸入 10 至 100% 的尺寸。</translation>
+    </string>
+    <string name="gboard_patches_spacebar_logo_size_max">
+        <translation locale="en">100% (largest)</translation>
+        <translation locale="zh-Hant">100% (最大)</translation>
+    </string>
+    <string name="gboard_patches_spacebar_logo_size_summary">
+        <translation locale="en">Resize all spacebar icons as a share of the space key.</translation>
+        <translation locale="zh-Hant">以空白鍵大小的百分比調整所有空白鍵圖示。</translation>
+    </string>
 </settings-text>

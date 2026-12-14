@@ -85,7 +85,6 @@ public final class GboardSpacebarLogo1803Runtime {
         try {
             forgetIncomingSpaceAction(receiver);
         } catch (Throwable ignored) {
-            // Runtime ABI entries must never propagate failures into the host bind path.
         }
     }
 
@@ -96,7 +95,6 @@ public final class GboardSpacebarLogo1803Runtime {
                             false, false, 0, GboardSpacebarLogoContract.DEFAULT_ICON),
                     VIEW_BINDINGS);
         } catch (Throwable ignored) {
-            // Best-effort stock restore; the host bind must continue even if cleanup fails.
         }
     }
 
@@ -104,7 +102,6 @@ public final class GboardSpacebarLogo1803Runtime {
         try {
             Log.w(TAG, message, throwable);
         } catch (Throwable ignored) {
-            // Logging is diagnostic only and must not escape a runtime ABI boundary.
         }
     }
 
@@ -116,8 +113,10 @@ public final class GboardSpacebarLogo1803Runtime {
             }
         }
         if (incoming != null) return incoming.booleanValue();
-        if (metadata == null) return false;
-        return decoder(metadata.getClass().getClassLoader()).isSpaceAction(metadata);
+        if (receiver == null) return false;
+        Decoder binding = decoder(receiver.getClass().getClassLoader());
+        Object bound = binding.boundMetadataField.get(receiver);
+        return bound != null && binding.isSpaceAction(bound);
     }
 
     private static Decoder decoder(ClassLoader classLoader) throws Throwable {
@@ -131,6 +130,7 @@ public final class GboardSpacebarLogo1803Runtime {
     }
 
     private static final class Decoder {
+        private final Field boundMetadataField;
         private final Method pressActionMethod;
         private final Method primaryEntryMethod;
         private final Field keycodeField;
@@ -144,6 +144,10 @@ public final class GboardSpacebarLogo1803Runtime {
             Class<?> actionTypeClass = Class.forName(ACTION_TYPE_CLASS, false, classLoader);
             Class<?> actionDefClass = Class.forName(ACTION_DEF_CLASS, false, classLoader);
             Class<?> actionEntryClass = Class.forName(ACTION_ENTRY_CLASS, false, classLoader);
+            boundMetadataField = Class.forName(
+                    "com.google.android.libraries.inputmethod.widgets.SoftKeyView", false, classLoader)
+                    .getDeclaredField("e");
+            boundMetadataField.setAccessible(true);
             pressActionMethod = metadataClass.getDeclaredMethod("a", actionTypeClass);
             primaryEntryMethod = actionDefClass.getDeclaredMethod("b");
             keycodeField = actionEntryClass.getDeclaredField("c");

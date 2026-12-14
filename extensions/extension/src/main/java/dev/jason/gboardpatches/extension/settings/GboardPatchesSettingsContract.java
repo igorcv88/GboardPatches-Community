@@ -793,23 +793,6 @@ public final class GboardPatchesSettingsContract {
         }
     }
 
-    public interface CustomViewFactory {
-        View create(FeatureHost host);
-    }
-
-    public static final class CustomViewRow extends Row {
-        private final CustomViewFactory viewFactory;
-
-        public CustomViewRow(CustomViewFactory viewFactory) {
-            super("", "", true);
-            this.viewFactory = viewFactory;
-        }
-
-        public CustomViewFactory getViewFactory() {
-            return viewFactory;
-        }
-    }
-
     public static class NavigationRow extends Row {
         private final Runnable action;
         private final String trailingText;
