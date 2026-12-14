@@ -325,7 +325,7 @@ private fun Set<GboardGestureFamilyFeature>.selectedGestureStages():
         .sortedBy(GboardGestureFamilyStage::order)
 
 private fun MutableMethod.requireSupportedGestureStock() {
-    check(GboardVersionBindings.targetVersion == "18.0.3") {
+    check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported Gboard gesture stock contract for ${GboardVersionBindings.targetVersion}"
     }
     requireExact1803GestureStockShape()

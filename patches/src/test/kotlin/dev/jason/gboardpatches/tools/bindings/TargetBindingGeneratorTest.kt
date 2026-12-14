@@ -12,7 +12,7 @@ import org.junit.Test
 class TargetBindingGeneratorTest {
     @Test
     fun `external inputs cannot implicitly disable version checks`() {
-        assertEquals("18.0.3", TargetBindingGenerator.requestedVersion(null))
+        assertEquals("18.8.3", TargetBindingGenerator.requestedVersion(null))
         assertEquals("18.5.4", TargetBindingGenerator.requestedVersion("18.5.4"))
         for (value in listOf("-", "", " ")) {
             assertThrows(IllegalArgumentException::class.java) {

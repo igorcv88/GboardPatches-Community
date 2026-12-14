@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/igorcv88/GboardPatches-Community/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/igorcv88/GboardPatches-Community?label=release&amp;color=7c8cff" /></a>
   <a href="https://github.com/igorcv88/GboardPatches-Community/actions/workflows/validate-patch-bundle.yml"><img alt="Patch validation" src="https://img.shields.io/github/actions/workflow/status/igorcv88/GboardPatches-Community/validate-patch-bundle.yml?branch=main&amp;label=validation" /></a>
-  <img alt="Gboard 18.0.3" src="https://img.shields.io/badge/Gboard-18.0.3-4285F4?logo=google&amp;logoColor=white" />
+  <img alt="Gboard 18.8.3" src="https://img.shields.io/badge/Gboard-18.8.3-4285F4?logo=google&amp;logoColor=white" />
   <img alt="Morphe patch bundle" src="https://img.shields.io/badge/patcher-Morphe-9d8cff" />
   <a href="https://github.com/igorcv88/GboardPatches-Community/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/igorcv88/GboardPatches-Community/total?label=downloads" /></a>
   <a href="https://github.com/igorcv88/GboardPatches-Community/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/igorcv88/GboardPatches-Community?label=stars&amp;logo=github" /></a>
@@ -38,10 +38,10 @@ The focus of this fork is a smoother everyday typing workflow, with dedicated im
 | **↶ Undo & ↷ Redo in the toolbar** | Custom editing actions alongside Select All, Copy, Cut, and Paste. The Community Undo path also handles **text pasted into the editor**, rather than only ordinary character entry. |
 | **🧩 Context-aware quick toolbar** | Editing controls integrated into Gboard's access-point toolbar, including compact, customizable actions and support for the active editor context. |
 | **📋 Clipboard-oriented Termux workflow** | A contextual Paste suggestion in Termux, designed to avoid cluttering its keyboard toolbar with unrelated editing controls. |
-| **🛠️ Community compatibility work** | Gboard 18.0.3-specific runtime bindings, touch handling, regression tests, and patch-bundle validation for the Community editing and search features. |
+| **🛠️ Community compatibility work** | Gboard 18.8.3-specific runtime bindings, touch handling, regression tests, and patch-bundle validation for the Community editing and search features. |
 | **🌍 Streamlined patch catalog** | The four standalone Zhuyin-specific patches from the upstream catalog are excluded from this fork's published source. General Gboard language support is preserved. |
 
-**On-device validation:** the Community clipboard-search interaction and custom Undo were exercised on a Galaxy S25 Ultra running Android 17 with Gboard `18.0.3.954559732`. That validation does not guarantee identical behavior on every editor, phone, or other Gboard build.
+**Migration build.** The last device validation covered 18.0.3.954559732. Testing on 18.8.3 is pending.
 
 ## Features
 
@@ -87,10 +87,10 @@ These patches expose existing Gboard behaviors, settings or rollout gates. Some 
 
 | Group | Patches |
 | --- | --- |
-| **Writing & suggestions** | AI Writing Tools, Grammar Checker, Inline Suggestions / Smart Compose, Inline Autofill Suggestions, Close Proactive Suggestions, Quick Insert. |
+| **Writing & suggestions** | AI Writing Tools, Grammar Checker, Inline Suggestions / Smart Compose, Inline Autofill Suggestions, Close Proactive Suggestions. |
 | **Voice & recognition** | Advanced Voice Typing with automatic punctuation, Bluetooth Microphone support, OCR / Scan Text. |
 | **Typing & accessibility** | Cursor Trackpad and lock mode, Split Keyboard, Accessibility Layout, Hyperspeed Typing Animation. |
-| **Appearance & controls** | Emoji Size, Key Shape Selection, Access Points Menu Style, Settings Homepage Override. |
+| **Appearance & controls** | Key Shape Selection, Settings Homepage Override. |
 | **Advanced options** | Developer Options and Flag Editor, Package Rename with custom display name, Gboard Signature Bypass. |
 
 The Bluetooth microphone switch is under **Voice typing → Use Bluetooth microphone**. **OCR / Scan Text** exposes text recognition; available models and backends depend on the Gboard build and Google Play services.
@@ -127,7 +127,7 @@ You can also browse the [latest release](https://github.com/igorcv88/GboardPatch
 
 ## Compatibility
 
-- **Verified Gboard target:** `18.0.3.954559732`, including Community clipboard-search and editing testing on a Samsung Galaxy S25 Ultra / Android 17.
+- **Migration target** `18.8.3.1022711984-release-arm64-v8a`.
 - **Other Gboard versions:** do not assume support. Morphe checks the compatibility declared by the current patch bundle; use the exact targets advertised by the source.
 - **Android version:** availability of individual features varies. Frosted Glass requires Android 12+ **and** system support for cross-window blur.
 - **Editor behavior:** Undo/Redo and selection commands depend partly on the text editor's supported history and input APIs. Test critical workflows in the apps you use.

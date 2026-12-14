@@ -9,7 +9,7 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 
 object TargetBindingGenerator {
     fun requestedVersion(value: String?): String {
-        if (value == null) return "18.0.3"
+        if (value == null) return "18.8.3"
         require(value.isNotBlank() && value != "-") { "Expected an explicit Gboard target version" }
         return value
     }

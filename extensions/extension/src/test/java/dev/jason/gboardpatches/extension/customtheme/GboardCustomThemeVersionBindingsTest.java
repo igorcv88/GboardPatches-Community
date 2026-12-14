@@ -10,7 +10,7 @@ import java.nio.file.Path;
 public final class GboardCustomThemeVersionBindingsTest {
     @Test
     public void generatedRuntimeBindingsMatchReviewed1803Contract() {
-        Assert.assertEquals("18.0.3", GboardCustomThemeVersionBindings.TARGET_VERSION);
+        Assert.assertEquals("18.8.3", GboardCustomThemeVersionBindings.TARGET_VERSION);
         Assert.assertEquals("jxr", GboardCustomThemeVersionBindings.PLUS_CLASS);
         Assert.assertEquals("f", GboardCustomThemeVersionBindings.PLUS_METHOD);
         Assert.assertEquals("jxu", GboardCustomThemeVersionBindings.ADAPTER_CLASS);

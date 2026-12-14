@@ -8,19 +8,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
-        ]
-      },
-      "options": []
-    },
-    {
-      "name": "Access Points menu style",
-      "description": "切換新版或舊版 Access Points 選單樣式\nSwitch between the new and legacy Access Points menu styles.",
-      "use": true,
-      "dependencies": [],
-      "compatiblePackages": {
-        "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -32,7 +20,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -44,7 +32,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -56,19 +44,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
-        ]
-      },
-      "options": []
-    },
-    {
-      "name": "Change emoji size",
-      "description": "變更表情符號大小\nChange emoji size.",
-      "use": true,
-      "dependencies": [],
-      "compatiblePackages": {
-        "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -80,7 +56,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -92,7 +68,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -104,7 +80,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -116,7 +92,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -128,7 +104,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -140,7 +116,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -152,7 +128,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -164,7 +140,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -176,7 +152,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -188,7 +164,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -200,7 +176,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -212,7 +188,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -224,7 +200,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -236,7 +212,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -248,7 +224,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -260,7 +236,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -272,7 +248,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -284,7 +260,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -296,7 +272,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -308,7 +284,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -320,7 +296,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -332,7 +308,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -344,7 +320,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -356,7 +332,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": [
@@ -378,25 +354,13 @@
       ]
     },
     {
-      "name": "Quick Insert",
-      "description": "啟用快速插入面板與工具列入口\nEnable the Quick Insert panel and toolbar access point.",
-      "use": true,
-      "dependencies": [],
-      "compatiblePackages": {
-        "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
-        ]
-      },
-      "options": []
-    },
-    {
       "name": "Rounded Keyboard Panel",
       "description": "自訂鍵盤面板哪些角落呈現圓角，並分別設定上方與下方半徑。\nCustomize which corners of the keyboard panel are rounded, and set the top and bottom radii separately.",
       "use": true,
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -408,7 +372,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -420,7 +384,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -432,7 +396,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -444,7 +408,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -456,7 +420,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -468,7 +432,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
@@ -480,7 +444,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.google.android.inputmethod.latin": [
-          "18.0.3.954559732-release-arm64-v8a"
+          "18.8.3.1022711984-release-arm64-v8a"
         ]
       },
       "options": []
