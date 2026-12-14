@@ -20,7 +20,7 @@ internal val gboardClipboardPinned1803Patch = bytecodePatch(
     execute {
         val bind = findMutableMethodOrThrow("Lfsc;", "p", "V", listOf("Lku;", "I"))
         val bindCall = RuntimeCallId.CLIPBOARD_PINNED_BIND
-        check(bind.implementation!!.registerCount == 19) { "Expected expanded clipboard bind" }
+        check(bind.implementation!!.registerCount == 4 && bind.implementation!!.tryBlocks.size == 1) { "Expected guarded clipboard bind" }
         if (bind.implementation!!.instructions.none { it.isMethodReference(bindCall.encodedAbi) }) {
             bind.addInstructions(0, """
                 ${RuntimeCallEmitter.invoke(bindCall, "p0 .. p2")}
@@ -37,7 +37,7 @@ internal val gboardClipboardPinned1803Patch = bytecodePatch(
         }
         // All five holders are created/bound by fsc.p. ku.b() itself stays entirely stock.
         val holderMethods = listOf(
-            Triple("Lfsc;", "p", listOf("Lku;", "I")),
+            Triple("Lfsc;", CLIPBOARD_STOCK_BIND, listOf("Lku;", "I")),
             Triple("Lfqt;", "onClick", listOf("Landroid/view/View;")),
             Triple("Lfrv;", "onLongClick", listOf("Landroid/view/View;")),
             Triple("Lfrx;", "m", listOf("Lku;")),

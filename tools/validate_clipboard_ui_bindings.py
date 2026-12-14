@@ -54,6 +54,8 @@ def main(path):
             method = found[owner, *key]
             if count is not None:
                 assert method.get_code().get_registers_size() == count, (owner, key, count)
+    bind = found['Lfsc;', 'p', '(Lku;I)V']
+    assert sum(i.get_name() == 'return-void' for i in bind.get_instructions()) == 2
     for owner, name, signature, count in [
             ('Lfsc;', 'p', '(Lku;I)V', 1),
             ('Lfqt;', 'onClick', '(Landroid/view/View;)V', 2),

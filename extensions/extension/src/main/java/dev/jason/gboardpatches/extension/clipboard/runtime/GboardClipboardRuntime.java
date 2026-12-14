@@ -109,6 +109,11 @@ public final class GboardClipboardRuntime {
         UI_HOOK_ADAPTER.beforeItemBind(receiver, holderObject, position);
     }
 
+    public static void abortItemBind() {
+        try { CARD_PREVIEW_FEATURE.afterItemBind(); }
+        catch (Throwable ignored) { /* Preserve the original bind failure. */ }
+    }
+
     public static void afterItemBind(Object receiver, Object holderObject, int position) {
         UI_HOOK_ADAPTER.afterItemBind(receiver, holderObject, position);
     }
