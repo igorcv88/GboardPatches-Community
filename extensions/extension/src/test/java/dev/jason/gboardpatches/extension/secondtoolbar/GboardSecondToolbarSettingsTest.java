@@ -60,6 +60,7 @@ public final class GboardSecondToolbarSettingsTest {
                 state.selectedTokens);
         assertFalse(GboardSecondToolbarSettings.readRuntime(prefs, null, false).autoCloseAfterTap);
         assertTrue(GboardSecondToolbarSettings.readRuntime(prefs, false).selectedTokens.isEmpty());
+        assertTrue(GboardSecondToolbarSettings.readRuntime(prefs, false).autoCloseAfterTap);
     }
 
     @Test public void codecBoundsDeduplicatesAndPreservesOrder() {

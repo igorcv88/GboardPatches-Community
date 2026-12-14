@@ -43,6 +43,15 @@ public final class GboardEditingAccessPointsRuntime {
         } catch (Throwable ignored) { return false; }
     }
 
+    public static InputMethodService snippetService() {
+        if (Looper.myLooper()!=Looper.getMainLooper() || editor==null || !editor.allowSnapshots()
+                || dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoRuntime.applyIncognitoPredicate(false))
+            return null;
+        return service.get();
+    }
+
+    public static Object sessionIdentity() { return editor; }
+
     public static void start(Object receiver) {
         end();
         try {

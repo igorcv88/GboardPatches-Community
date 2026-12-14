@@ -111,6 +111,8 @@ public final class GboardSecondToolbarLifecycleRuntime {
                 if (controller == null || binding == null || service == null) {
                     return false;
                 }
+                if (token.startsWith(dev.jason.gboardpatches.extension.toprowswipe.Snippets.PREFIX))
+                    return dev.jason.gboardpatches.extension.toprowswipe.Snippets.invoke(token);
                 for (dev.jason.gboardpatches.extension.editingaccesspoints.EditorAction action :
                         dev.jason.gboardpatches.extension.editingaccesspoints.EditorAction.values()) {
                     if (action.token.equals(token)) {

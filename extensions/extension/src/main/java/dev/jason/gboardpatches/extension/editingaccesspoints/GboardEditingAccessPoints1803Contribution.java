@@ -1,6 +1,7 @@
 package dev.jason.gboardpatches.extension.editingaccesspoints;
 
 import android.content.Context;
+import dev.jason.gboardpatches.extension.toprowswipe.Snippets;
 import dev.jason.gboardpatches.extension.secondtoolbar.*;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -27,6 +28,9 @@ public final class GboardEditingAccessPoints1803Contribution {
             if (GboardSecondToolbarLifecycleRuntime.isToolbarToggleEnabled(context)
                     && !result.contains(GboardSecondToolbarConfig.TOOLBAR_TOGGLE_TOKEN)) {
                 result.add(GboardSecondToolbarConfig.TOOLBAR_TOGGLE_TOKEN);
+            }
+            for (String key : Snippets.shortcuts(context).keySet()) {
+                if (!result.contains(key)) result.add(key);
             }
             Class<?> catalog = Class.forName("vxe", false, original.getClass().getClassLoader());
             Method copy = catalog.getDeclaredMethod("n", Collection.class);
@@ -61,6 +65,10 @@ public final class GboardEditingAccessPoints1803Contribution {
         if (GboardSecondToolbarLifecycleRuntime.isToolbarToggleEnabled(context)) {
             binding.register(controller, GboardSecondToolbarConfig.TOOLBAR_TOGGLE_TOKEN,
                     android.R.drawable.ic_menu_sort_by_size, "Second toolbar", GboardSecondToolbarRuntime::toggleLive);
+        }
+        for (var item : Snippets.shortcuts(context).entrySet()) {
+            String key = item.getKey();
+            binding.register(controller,key,android.R.drawable.ic_menu_edit,item.getValue(),() -> Snippets.invoke(key));
         }
         for (EditorAction action : EditorAction.values()) {
             if (GboardEditingAccessPointsRuntime.enabled(context, action)) {
