@@ -217,9 +217,11 @@ class GboardPortProductCatalogContractTest {
         }
         assertEquals(14, runtimeCalls.distinct().size)
         assertFalse("FEATURE_FLAGS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE" in runtimeCalls)
-        flagContributions.forEach { (_, contribution) ->
+        flagContributions.forEach { (featureId, contribution) ->
+            val required = setOf("flag_bool_getter", "flag_name_field") +
+                if (featureId == "ai_writing_tools") setOf("writing_official_preference") else emptySet()
             assertEquals(
-                setOf("flag_bool_getter", "flag_name_field"),
+                required,
                 contribution.getAsJsonArray("required_bindings").map { it.asString }.toSet(),
             )
         }
