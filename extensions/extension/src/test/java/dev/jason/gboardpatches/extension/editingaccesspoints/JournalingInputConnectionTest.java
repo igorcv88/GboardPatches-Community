@@ -240,6 +240,26 @@ public class JournalingInputConnectionTest {
         assertEquals(0, host.hostUndo);
     }
 
+    @Test public void oneCharacterScriptIsIndependentFromAdjacentTyping() {
+        EditorActionSession session = new EditorActionSession();
+        FakeEditor editor = setUp(session);
+        InputConnection keyboard = JournalingInputConnection.wrap(editor.connection);
+        keyboard.commitText("a", 1);
+        JournalingInputConnection.scriptBoundary(keyboard);
+        keyboard.commitText("b", 1);
+        JournalingInputConnection.scriptBoundary(keyboard);
+        keyboard.commitText("c", 1);
+        for (String expected : new String[]{"ab", "a", ""}) {
+            assertTrue(session.execute(EditorAction.UNDO));
+            assertEquals(expected, editor.text.toString());
+        }
+        for (String expected : new String[]{"a", "ab", "abc"}) {
+            assertTrue(session.execute(EditorAction.REDO));
+            assertEquals(expected, editor.text.toString());
+        }
+        assertEquals(0, editor.hostUndo);
+    }
+
     @Test public void wrapperIsStableTransparentAndUnwraps() {
         FakeEditor editor = new FakeEditor();
         InputConnection wrapped = JournalingInputConnection.wrap(editor.connection);

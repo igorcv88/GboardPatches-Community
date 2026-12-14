@@ -96,6 +96,12 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
 
     synchronized ImeEditJournal.State state() { return read(); }
 
+    /** Delimit script output even when it is a single character. Never wrap an
+     * uninstrumented editor or create a second history for a script. */
+    public static void scriptBoundary(InputConnection connection) {
+        if (connection instanceof JournalingInputConnection wrapper) wrapper.breakGroup();
+    }
+
     synchronized void breakGroup() { journal.breakGroup(); }
 
     /** Records an independently verified native/toolbar replacement without losing typing. */

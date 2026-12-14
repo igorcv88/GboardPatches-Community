@@ -12,6 +12,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputConnection;
+import dev.jason.gboardpatches.extension.editingaccesspoints.JournalingInputConnection;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -586,6 +587,7 @@ final class GboardQuickJsFeature {
                     }
                 } else {
                     try {
+                        JournalingInputConnection.scriptBoundary(inputConnection);
                         boolean committed = inputConnection.commitText(
                                 safeResult.committedText,
                                 1);
@@ -604,6 +606,8 @@ final class GboardQuickJsFeature {
                                     "Failed to commit QuickJS top-row slot result",
                                     throwable);
                         }
+                    } finally {
+                        JournalingInputConnection.scriptBoundary(inputConnection);
                     }
                 }
             }
