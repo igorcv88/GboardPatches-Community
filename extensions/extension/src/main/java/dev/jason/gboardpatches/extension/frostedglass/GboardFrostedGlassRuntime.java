@@ -288,18 +288,18 @@ public final class GboardFrostedGlassRuntime {
                 Log.w(TAG, "local blur root not found");
                 return false;
             }
+            if (state.localBlurDrawable != null && (state.localBlurView != keyboardRoot
+                    || keyboardRoot.getBackground() != state.installedLayers)) {
+                restoreLocalBackground(state);
+            }
             applyThemeOpacity(decor, customOpacity, state);
             if (state.localBlurView == keyboardRoot && state.localBlurDrawable != null) {
                 Method setRadius = state.localBlurDrawable.getClass().getDeclaredMethod(
                         "setBlurRadius", int.class);
                 setRadius.setAccessible(true);
                 setRadius.invoke(state.localBlurDrawable, radiusPx);
-                applyThemeOpacity(decor, customOpacity, state);
                 keyboardRoot.invalidate();
                 return true;
-            }
-            if (state.localBlurDrawable != null && state.localBlurView != keyboardRoot) {
-                restoreLocalBackground(state);
             }
             Drawable original = keyboardRoot.getBackground();
             Object blurDrawable = null;
@@ -314,6 +314,7 @@ public final class GboardFrostedGlassRuntime {
                 // Give the newly attached blur a draw after the first frame, without relayout.
                 keyboardRoot.postInvalidateOnAnimation();
                 state.localBlurView = keyboardRoot;
+                state.installedLayers = combined;
                 state.localBlurDrawable = blurDrawable;
                 state.localOriginalBackground = original;
                 state.localOriginalAlpha = state.originalSurfaceAlphas.getOrDefault(
@@ -525,7 +526,8 @@ public final class GboardFrostedGlassRuntime {
             Drawable background = view.getBackground();
             if (view != state.localBlurView && background != null
                     && background != state.localBlurDrawable
-                    && !state.originalSurfaceAlphas.containsKey(view)) {
+                    && state.surfaceBackgrounds.get(view) != background) {
+                state.surfaceBackgrounds.put(view, background);
                 state.originalSurfaceAlphas.put(view, background.getAlpha());
             }
             if (view != state.localBlurView && background != null
@@ -571,13 +573,14 @@ public final class GboardFrostedGlassRuntime {
     private static void restoreLocalBackground(State state) {
         for (Map.Entry<View, Integer> entry : state.originalSurfaceAlphas.entrySet()) {
             Drawable background = entry.getKey().getBackground();
-            if (background != null && background != state.localBlurDrawable) {
+            if (background != null && background == state.surfaceBackgrounds.get(entry.getKey())) {
                 background.setAlpha(entry.getValue());
                 entry.getKey().invalidate();
             }
         }
         if (state.localBlurView != null && state.localBlurDrawable != null) {
-            state.localBlurView.setBackground(state.localOriginalBackground);
+            if (state.localBlurView.getBackground() == state.installedLayers)
+                state.localBlurView.setBackground(state.localOriginalBackground);
             if (state.localOriginalBackground != null) {
                 state.localOriginalBackground.setAlpha(state.localOriginalAlpha);
             }
@@ -585,9 +588,11 @@ public final class GboardFrostedGlassRuntime {
         }
         state.localBlurView = null;
         state.localBlurDrawable = null;
-            state.localOriginalBackground = null;
+        state.installedLayers = null;
+        state.localOriginalBackground = null;
         state.localOriginalAlpha = 255;
         state.originalSurfaceAlphas.clear();
+        state.surfaceBackgrounds.clear();
     }
 
     private static Drawable transparentRoundedBackground(Context context) {
@@ -680,9 +685,11 @@ public final class GboardFrostedGlassRuntime {
         }
         restoreLocalBackground(state);
         if (state.windowBackgroundChanged) {
-            window.setBackgroundDrawable(state.originalWindowBackground);
             View decor = window.getDecorView();
-            if (decor != null) decor.setBackground(state.originalWindowBackground);
+            if (decor != null && decor.getBackground() == state.blurBackground) {
+                window.setBackgroundDrawable(state.originalWindowBackground);
+                decor.setBackground(state.originalWindowBackground);
+            }
             state.windowBackgroundChanged = false;
         }
         state.applied = false;
@@ -701,6 +708,8 @@ public final class GboardFrostedGlassRuntime {
         View localBlurView;
         Object localRenderNode;
         Object localBlurDrawable;
+        Drawable installedLayers;
+        final Map<View, Drawable> surfaceBackgrounds = new IdentityHashMap<>();
         Drawable localOriginalBackground;
         int localOriginalAlpha = 255;
         final Map<View, Integer> originalSurfaceAlphas = new IdentityHashMap<>();

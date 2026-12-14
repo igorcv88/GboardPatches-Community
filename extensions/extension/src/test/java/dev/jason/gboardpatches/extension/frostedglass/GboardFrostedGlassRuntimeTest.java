@@ -77,6 +77,20 @@ public class GboardFrostedGlassRuntimeTest {
         GboardFrostedGlassRuntime.afterConfigureWindow(window,true,false);
         assertEquals(1,shadow.clearWrites);
     }
+    @Test public void disablingDoesNotOverwriteAReplacementTheme() {
+        Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
+        GboardPatchesSettings.preferences(activity).edit().putBoolean(GboardFrostedGlassSettings.PREF_KEY_ENABLED,true).apply();
+        Window window=activity.getWindow();
+        window.getDecorView().layout(0,0,320,160);
+        GboardFrostedGlassRuntime.afterConfigureWindow(window,false,false);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(32));
+        BlurWindow shadow=org.robolectric.shadow.api.Shadow.extract(window);
+        assertTrue(shadow.blurWrites > 0);
+        Drawable replacement=new android.graphics.drawable.ColorDrawable(0xff432101);
+        window.getDecorView().setBackground(replacement);
+        GboardFrostedGlassRuntime.afterConfigureWindow(window,true,false);
+        assertSame(replacement,window.getDecorView().getBackground());
+    }
     @Test public void disablingCancelsPendingWorkAndRestoresWindowBackground() {
         Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
         GboardPatchesSettings.preferences(activity).edit().putBoolean(GboardFrostedGlassSettings.PREF_KEY_ENABLED,true).apply();
