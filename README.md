@@ -41,7 +41,7 @@ The focus of this fork is a smoother everyday typing workflow, with dedicated im
 | **🛠️ Community compatibility work** | Gboard 18.8.3-specific runtime bindings, touch handling, regression tests, and patch-bundle validation for the Community editing and search features. |
 | **🌍 Streamlined patch catalog** | The four standalone Zhuyin-specific patches from the upstream catalog are excluded from this fork's published source. General Gboard language support is preserved. |
 
-**Migration build.** The last device validation covered 18.0.3.954559732. Testing on 18.8.3 is pending.
+**Device-validated target:** Gboard 18.8.3.1022711984-release-arm64-v8a (Galaxy S25 Ultra, Android 17 / One UI 9). Web Clipboard was not exercised in this device validation.
 
 ## Features
 
@@ -127,7 +127,7 @@ You can also browse the [latest release](https://github.com/igorcv88/GboardPatch
 
 ## Compatibility
 
-- **Migration target** `18.8.3.1022711984-release-arm64-v8a`.
+- **Supported target:** `18.8.3.1022711984-release-arm64-v8a`.
 - **Other Gboard versions:** do not assume support. Morphe checks the compatibility declared by the current patch bundle; use the exact targets advertised by the source.
 - **Android version:** availability of individual features varies. Frosted Glass requires Android 12+ **and** system support for cross-window blur.
 - **Editor behavior:** Undo/Redo and selection commands depend partly on the text editor's supported history and input APIs. Test critical workflows in the apps you use.
