@@ -18,7 +18,8 @@ class GboardCalculatorPatchContractTest {
         val lifecycle = source("GboardCalculatorLifecyclePatch.kt")
 
         assertTrue(target.contains("classType = \"Lpki;\""))
-        assertTrue(target.contains("name = \"j\""))
+        assertTrue(target.contains("name = \"k\""))
+        assertFalse(target.contains("name = \"j\""))
         assertTrue(target.contains("name = \"onStartInputView\""))
         assertTrue(target.contains("name = \"onUpdateSelection\""))
         assertTrue(target.contains("name = \"onWindowHidden\""))
