@@ -15,6 +15,10 @@ class GboardClipboardTargetSourceContractTest {
     fun `old token wrong member signature and missing target mutations fail`() {
         val stock = loadSources()
         listOf(
+            stock.mutate("ITEM_BIND_RETURN_COUNT = 2", "ITEM_BIND_RETURN_COUNT = 1"),
+            stock.mutate("ITEM_BIND_STOCK_REGISTER_COUNT = 16", "ITEM_BIND_STOCK_REGISTER_COUNT = 17"),
+            stock.mutate("CLIPBOARD_RUNTIME_ABORT_ITEM_BIND", "CLIPBOARD_RUNTIME_AFTER_ITEM_BIND"),
+            stock.mutate("code.newLabelForIndex(2), code.newLabelForIndex(4)", "code.newLabelForIndex(1), code.newLabelForIndex(4)"),
             stock.mutate("Lfrc;", "Leun;"),
             stock.mutate("Lfsl;", "Levu;"),
             stock.mutate("Lfsc;", "Levn;"),
@@ -48,9 +52,16 @@ class GboardClipboardTargetSourceContractTest {
         requireAll(sources.adapterPatch,
             "CLIPBOARD_ADAPTER_CLASS", "\"F\"", "\"p\"",
             "listOf(RECYCLER_VIEW_HOLDER_CLASS, \"I\")",
-            "ITEM_BIND_ENTRY", "ITEM_BIND_BEFORE_METHOD_DESCRIPTOR",
-            "ITEM_BIND_EXPANDED_REGISTER_COUNT",
-            "expandClipboardItemBindRegisters()", "validateExpandedClipboardItemBind()")
+            "ITEM_BIND_STOCK_REGISTER_COUNT = 16", "ITEM_BIND_RETURN_COUNT = 2",
+            "target.implementation?.registerCount == ITEM_BIND_STOCK_REGISTER_COUNT",
+            "target.returnInstructionIndices().size == ITEM_BIND_RETURN_COUNT",
+            "CLIPBOARD_STOCK_BIND", "owner.methods.none { it.name == helper }",
+            "target.implementation).toMutable()", "owner.methods.remove(target)",
+            "ITEM_BIND_BEFORE_RUNTIME_CALL, \"p0 .. p2\"",
+            "invoke-direct {p0, p1, p2}", "ITEM_BIND_RUNTIME_CALL, \"p0 .. p2\"",
+            "CLIPBOARD_RUNTIME_ABORT_ITEM_BIND", "move-exception v0", "throw v0",
+            "code.addCatch(\"Ljava/lang/Throwable;\", code.newLabelForIndex(1)",
+            "code.newLabelForIndex(2), code.newLabelForIndex(4)")
         requireAll(sources.columnPatch, "it.name == \"l\"", "it.parameterTypes.isEmpty()")
         requireAll(sources.runtimeSupport,
             "CLIPBOARD_LOADER_CALLABLE_CLASS = \"frc\"",
