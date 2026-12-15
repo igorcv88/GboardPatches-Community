@@ -15,7 +15,8 @@ SHA256 = 'd328f3d6a73651af9db543ae278123da9f35ff481d7dafb83cdd82b4ac092f3b'
 KEYBOARD = 'Lcom/google/android/apps/inputmethod/libs/clipboard/ClipboardKeyboard;'
 METHODS = {
     'Leyj;': {('b', '(Ljava/util/List;Lozm;Z)V'): 13},
-    'Lpki;': {('onStartInputView', '(Landroid/view/inputmethod/EditorInfo;Z)V'): 24},
+    'Lpki;': {('onStartInputView', '(Landroid/view/inputmethod/EditorInfo;Z)V'): 24,
+              ('onComputeInsets', '(Landroid/inputmethodservice/InputMethodService$Insets;)V'): None},
     'Lcom/google/android/libraries/inputmethod/inputview/InputView;': {
         ('dispatchTouchEvent', '(Landroid/view/MotionEvent;)Z'): 7},
     'Lmyl;': {('m', '(Lojj;)Z'): 19},
@@ -54,6 +55,8 @@ def main(path):
             method = found[owner, *key]
             if count is not None:
                 assert method.get_code().get_registers_size() == count, (owner, key, count)
+    insets = found['Lpki;', 'onComputeInsets', '(Landroid/inputmethodservice/InputMethodService$Insets;)V']
+    assert sum(i.get_name() == 'return-void' for i in insets.get_instructions()) == 1, 'Insets exit drift'
     bind = found['Lfsc;', 'p', '(Lku;I)V']
     assert sum(i.get_name() == 'return-void' for i in bind.get_instructions()) == 2
     for owner, name, signature, count in [
