@@ -6,7 +6,7 @@ import dev.jason.gboardpatches.patches.gboard.shared.GboardMethodTarget
 internal object GboardCalculator1803Targets {
     val inputView = GboardFieldTarget(
         classType = "Lpki;",
-        name = "j",
+        name = "k",
         type = "Lcom/google/android/libraries/inputmethod/inputview/InputView;",
     )
     val onStartInputView = GboardMethodTarget(
