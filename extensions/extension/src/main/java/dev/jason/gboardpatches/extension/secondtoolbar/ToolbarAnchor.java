@@ -1,5 +1,6 @@
 package dev.jason.gboardpatches.extension.secondtoolbar;
 
+import dev.jason.gboardpatches.extension.quicktoolbar.QuickToolbar1803Runtime;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
@@ -20,11 +21,17 @@ final class ToolbarAnchor {
 
     static View find(View root) {
         if (root == null || root.getVisibility() != View.VISIBLE) return null;
+        View key = QuickToolbar1803Runtime.headerMenuKey(root);
+        return key != null ? key : findTaggedIcon(root);
+    }
+
+    private static View findTaggedIcon(View root) {
+        if (root == null || root.getVisibility() != View.VISIBLE) return null;
         if (root.getTag() instanceof String tag && (tag.equals(".access-point-menu-icon")
                 || tag.startsWith(".access-point-menu-icon."))) return root;
         if (root instanceof ViewGroup group) {
             for (int i = 0; i < group.getChildCount(); i++) {
-                View match = find(group.getChildAt(i));
+                View match = findTaggedIcon(group.getChildAt(i));
                 if (match != null) return match;
             }
         }
@@ -90,7 +97,7 @@ final class ToolbarAnchor {
         accessible.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         icon.getLocationInWindow(location);
         layer.getLocationInWindow(origin);
-        int width = Math.max(icon.getWidth(), header.getHeight());
+        int width = icon.getWidth() >= header.getHeight() / 2 ? icon.getWidth() : header.getHeight();
         int height = header.getHeight();
         ViewGroup.LayoutParams lp = arrow.getLayoutParams();
         if (lp.width != width || lp.height != height) {

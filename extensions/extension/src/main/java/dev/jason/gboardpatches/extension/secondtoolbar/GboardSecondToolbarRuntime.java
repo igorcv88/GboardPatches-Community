@@ -1157,6 +1157,12 @@ public final class GboardSecondToolbarRuntime {
             barLp.height = metrics.barHeightPx;
             toolbarView.setLayoutParams(barLp);
         }
+        ImageView fixed = toolbarView.findViewWithTag(ToolbarAnchor.FIXED);
+        if (fixed != null && fixed.getDrawable().getIntrinsicWidth() != metrics.iconSizePx) {
+            ToolbarGlyph glyph = new ToolbarGlyph(false, activeState == null || !activeState.positionAbove);
+            glyph.size = metrics.iconSizePx;
+            fixed.setImageDrawable(glyph);
+        }
         View container = toolbarView.findViewWithTag(BUTTONS_CONTAINER_TAG);
         if (!(container instanceof ViewGroup buttonsRow)) {
             return;
@@ -2208,7 +2214,7 @@ public final class GboardSecondToolbarRuntime {
                 ToolbarState state = currentActiveState();
                 if (triggered && state != null && state.closesAfterTap()) {
                     // Collapse after the button's own click handling has run.
-                    postCollapseAfterTap(service, host);
+                    collapseAfterTap(service, host);
                 }
             } catch (Throwable ignored) {
             }
@@ -2283,13 +2289,6 @@ public final class GboardSecondToolbarRuntime {
         if (host != null) {
             host.setAutoCloseAfterTap(service, next.autoCloseAfterTap);
         }
-    }
-
-    private static void postCollapseAfterTap(InputMethodService service, ToolbarHost host) {
-        long generation = sessionGeneration;
-        postToMain(() -> {
-            if (generation == sessionGeneration) collapseAfterTap(service, host);
-        }, 0L);
     }
 
     static void collapseAfterTap(InputMethodService service, ToolbarHost host) {

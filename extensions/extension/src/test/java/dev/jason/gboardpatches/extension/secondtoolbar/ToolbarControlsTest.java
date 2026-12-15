@@ -95,6 +95,55 @@ public final class ToolbarControlsTest {
         assertEquals(.75f, replacement.getAlpha(), .001f);
     }
 
+    static final class HeaderKey extends FrameLayout {
+        int c = -40005;
+        HeaderKey(Context context) {
+            super(context);
+            setId(0x7f0b04f8);
+        }
+        public Object h() { return this; }
+    }
+
+    @Test public void contextualForegroundStaysHiddenWithInvisibleContent() {
+        HeaderKey key = new HeaderKey(context);
+        header.addView(key);
+        key.layout(0, 0, 96, 84);
+        View content = new View(context);
+        key.addView(content);
+        content.setVisibility(View.INVISIBLE);
+        assertSame(key, ToolbarAnchor.find(header));
+        setCollapsed(true);
+        key.c = -40006;
+        ColorDrawable foreground = new ColorDrawable(Color.WHITE);
+        key.setForeground(foreground);
+        syncControls();
+        assertEquals(0f, key.getAlpha(), .001f);
+        setCollapsed(false);
+        assertSame(foreground, key.getForeground());
+        assertEquals(1f, key.getAlpha(), .001f);
+        key.c = 42;
+        assertNull(ToolbarAnchor.find(header));
+    }
+
+    @Test public void successfulActionRespectsPinAndNeverWritesGlobalSwitch() throws Exception {
+        menu();
+        var service = new android.inputmethodservice.InputMethodService();
+        bind("activeService", new WeakReference<>(service));
+        ToolbarHost host = new ToolbarHost() {
+            public ToolbarState loadState(Context c) { return state; }
+            public boolean triggerButton(android.inputmethodservice.InputMethodService ime, String token) {
+                return true;
+            }
+            public void setEnabled(Context c, boolean enabled) { fail("Global switch changed"); }
+        };
+        bind("activeState", state.withAutoCloseAfterTap(false));
+        collapseAfterTap(service, host);
+        assertEquals(View.VISIBLE, row.getVisibility());
+        bind("activeState", state.withAutoCloseAfterTap(true));
+        collapseAfterTap(service, host);
+        assertEquals(View.GONE, row.getVisibility());
+    }
+
     @Test public void fixedControlNeverConsumesAToken() {
         assertEquals(List.of(PIN_TOKEN), parseTokensJson("[\"second_toolbar_toggle\",\"second_toolbar_pin\"]"));
         assertTrue(parseCatalogJson("[{\"token\":\"second_toolbar_toggle\"}]").isEmpty());
