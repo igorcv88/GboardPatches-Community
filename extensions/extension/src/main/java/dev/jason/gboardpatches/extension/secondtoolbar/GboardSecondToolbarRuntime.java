@@ -61,7 +61,7 @@ public final class GboardSecondToolbarRuntime {
     public static void panelChanged(boolean showing) {
         panel = showing;
         View row = mounted.get();
-        if (row != null) row.setVisibility(showing ? View.GONE : View.VISIBLE);
+        if (row != null) syncControls();
     }
 
     static final String TOOLBAR_TAG = "gboard-second-toolbar-row";
@@ -152,7 +152,7 @@ public final class GboardSecondToolbarRuntime {
         public final List<ToolbarButton> buttons;
         /** Stored auto-close preference; drives the pin button icon. */
         public final boolean autoCloseAfterTap;
-        /** Auto-close needs the toolbar toggle button, the only way to bring the row back. */
+        /** Legacy preference retained for snapshot compatibility only. */
         public final boolean toolbarToggleEnabled;
 
         public ToolbarState(
@@ -281,9 +281,9 @@ public final class GboardSecondToolbarRuntime {
                     toolbarToggleEnabled);
         }
 
-        /** Auto-close applies only while the toolbar toggle button can reopen the row. */
+        /** The fixed control is always available independently of the legacy shortcut preference. */
         boolean closesAfterTap() {
-            return autoCloseAfterTap && toolbarToggleEnabled;
+            return autoCloseAfterTap;
         }
     }
 
@@ -329,6 +329,7 @@ public final class GboardSecondToolbarRuntime {
 
     public static void onSessionEnded() {
         panel = false;
+        collapsed = false;
         mounted.clear();
         runSafely(() -> {
             long generation;
@@ -343,57 +344,79 @@ public final class GboardSecondToolbarRuntime {
         });
     }
 
-    /**
-     * Instantly toggles the Second Toolbar Row on the currently visible keyboard without
-     * requiring the user to close or reopen Gboard.
-     */
-    public static boolean toggleLive() {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            return toggleLiveOnMain();
-        }
-        postToMain(GboardSecondToolbarRuntime::toggleLiveOnMain, 0L);
-        return true;
+    private static final ToolbarAnchor anchor = new ToolbarAnchor();
+    private static boolean collapsed;
+    private static android.view.ViewTreeObserver tree;
+    private static android.view.ViewTreeObserver.OnGlobalLayoutListener layout;
+    private static android.content.SharedPreferences preferences;
+    private static android.content.SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
+
+    static void setCollapsed(boolean value) {
+        if (collapsed == value) return;
+        collapsed = value;
+        syncControls();
     }
 
-    private static boolean toggleLiveOnMain() {
-        try {
-            InputMethodService service;
-            EditorInfo editor;
-            long generation;
-            synchronized (LOCK) {
-                service = activeService.get();
-                editor = activeEditor.get();
-                sessionGeneration++;
-                generation = sessionGeneration;
+    static void syncControls() {
+        View bar = activeBar.get();
+        View header = activeHeaderHolder.get();
+        ToolbarState state = activeState;
+        if (bar == null || header == null || state == null) return;
+        View icon = ToolbarAnchor.find(header);
+        ImageView fixed = bar.findViewWithTag(ToolbarAnchor.FIXED);
+        if (fixed == null) return;
+        Float x = centerXRelativeTo(icon, header);
+        if (x != null && x > 0 && x < header.getWidth() / 2f) {
+            int width = Math.round(2 * x);
+            if (fixed.getLayoutParams().width != width) {
+                fixed.getLayoutParams().width = width;
+                fixed.requestLayout();
+                syncHeaderAlignment(bar, header, fixed.getDrawable().getIntrinsicWidth(), state.alignment, state.visibleCount);
             }
-            cancelPendingCallbacks();
-            if (service == null || editor == null
-                    || service.getCurrentInputEditorInfo() != editor) {
-                return false;
-            }
-            ToolbarHost host = toolbarHost;
-            if (host == null) {
-                return false;
-            }
-            if (isAttached()) {
-                host.setEnabled(service, false);
-                detachNow();
-                return true;
-            }
-            ToolbarState currentState = host.loadState(service);
-            if (currentState != null && currentState.enabled && currentState.buttons.isEmpty()
-                    && currentState.catalogReady) {
-                // Already enabled with an empty button list: allow turning OFF instead of getting stuck.
-                host.setEnabled(service, false);
-                detachNow();
-                return true;
-            }
-            host.setEnabled(service, true);
-            attachIfReady(service, editor, generation, 0);
-            return isAttached();
-        } catch (Throwable ignored) {
-            return false;
         }
+        if (!collapsed || panel) {
+            anchor.restore();
+        } else {
+            int tint = cachedIconTintColor != null ? cachedIconTintColor : Palette.from(bar.getContext()).iconTint;
+            if (!anchor.replace(icon, header, fixed.getDrawable().getIntrinsicWidth(), tint,
+                    state.positionAbove, () -> setCollapsed(false))) {
+                // Never strand a user when the native menu is absent at first collapse.
+                if (bar.getVisibility() == View.VISIBLE) collapsed = false;
+            }
+        }
+        bar.setVisibility(panel || collapsed ? View.GONE : View.VISIBLE);
+    }
+
+    private static void observeControls(View bar, View header, InputMethodService service,
+            EditorInfo editor, long generation) {
+        tree = header.getViewTreeObserver();
+        layout = () -> runSafely(() -> {
+            if (bar != activeBar.get() || !isSessionStillValid(service, editor, generation)) return;
+            if (!header.isAttachedToWindow() || bar.getParent() != header.getParent()
+                    || header.getVisibility() != View.VISIBLE) {
+                HeaderMountTarget target = resolveHeaderMountTarget(service);
+                if (target != null && (target.headerHolder != header || bar.getParent() == null)) {
+                    attachIfReady(service, editor, generation, 0);
+                    return;
+                }
+            }
+            syncControls();
+        });
+        tree.addOnGlobalLayoutListener(layout);
+        preferences = GboardSecondToolbarSettings.preferencesOrNull(service);
+        if (preferences != null) {
+            preferenceListener = (prefs, key) -> {
+                if (key == null || GboardSecondToolbarConfig.PREF_KEY_ENABLED.equals(key)
+                        || GboardSecondToolbarConfig.PREF_KEY_AUTO_CLOSE_AFTER_TAP.equals(key)) {
+                    postToMain(() -> {
+                        if (activeBar.get() == bar && isSessionStillValid(service, editor, generation))
+                            refreshMountedToolbarIfChanged(service, editor, generation);
+                    }, 0L);
+                }
+            };
+            preferences.registerOnSharedPreferenceChangeListener(preferenceListener);
+        }
+        syncControls();
     }
 
     static boolean isAttached() {
@@ -420,6 +443,7 @@ public final class GboardSecondToolbarRuntime {
             }
             ToolbarState state = host.loadState(service);
             if (state == null || !state.enabled) {
+                collapsed = false;
                 detachNow();
                 // Still allow throttled catalog sync once per process so the editor has a catalog.
                 host.maybeSyncCatalog(service);
@@ -477,6 +501,7 @@ public final class GboardSecondToolbarRuntime {
                 activeButtonSignature = signature;
             }
             syncHeaderAppearance(bar, target.headerHolder, state);
+            observeControls(bar, target.headerHolder, service, editor, expectedGeneration);
             installHeaderLayoutObserver(bar, target.headerHolder, service, editor, expectedGeneration, state);
             postToMain(() -> {
                 if (isSessionStillValid(service, editor, expectedGeneration)
@@ -506,6 +531,7 @@ public final class GboardSecondToolbarRuntime {
 
     static boolean needsButtonRefresh(ToolbarState state) {
         if (state == null || !state.enabled) {
+                collapsed = false;
             return false;
         }
         if (!state.catalogReady || state.buttons.size() < state.expectedButtonCount) {
@@ -607,6 +633,7 @@ public final class GboardSecondToolbarRuntime {
             return previousState;
         }
         if (nextState == null || !nextState.enabled) {
+            collapsed = false;
             detachNow();
             return null;
         }
@@ -780,6 +807,15 @@ public final class GboardSecondToolbarRuntime {
     }
 
     private static void detachNow() {
+        if (tree != null && tree.isAlive() && layout != null) tree.removeOnGlobalLayoutListener(layout);
+        tree = null;
+        layout = null;
+        if (preferences != null && preferenceListener != null)
+            preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener);
+        preferences = null;
+        preferenceListener = null;
+        anchor.restore();
+        mounted.clear();
         cancelPendingCallbacks();
         detachHeaderLayoutObserver();
         View current;
@@ -1217,7 +1253,9 @@ public final class GboardSecondToolbarRuntime {
         }
         String mode = GboardSecondToolbarConfig.sanitizeAlignment(alignmentMode);
         int safeVisibleCount = GboardSecondToolbarConfig.sanitizeVisibleCount(visibleCount);
-        int headerWidth = headerHolder.getWidth();
+        View fixed = toolbarView.findViewWithTag(ToolbarAnchor.FIXED);
+        int reserve = fixed == null ? 0 : fixed.getLayoutParams().width;
+        int headerWidth = headerHolder.getWidth() - reserve;
         if (safeVisibleCount != GboardSecondToolbarConfig.VISIBLE_COUNT_MATCH_PRIMARY) {
             if (headerWidth <= 0) {
                 return false;
@@ -1238,11 +1276,16 @@ public final class GboardSecondToolbarRuntime {
             cachedHeaderAlignment = live;
         } else {
             HeaderAlignment cached = cachedHeaderAlignment;
-            if (cached != null && headerWidth > 0 && cached.headerWidthPx == headerWidth) {
+            if (cached != null && headerWidth > 0 && cached.headerWidthPx == headerWidth + reserve) {
                 effective = cached;
             }
         }
         if (effective != null) {
+            if (reserve > 0) {
+                float first = effective.firstCenterX - reserve;
+                if (first < effective.stepPx / 4f) first += effective.stepPx;
+                effective = new HeaderAlignment(headerWidth, first, effective.stepPx);
+            }
             applyHeaderAlignment(toolbarView, effective, iconSizePx, mode, safeVisibleCount);
         } else if (!GboardSecondToolbarConfig.ALIGNMENT_LEFT.equals(mode)) {
             int fallbackStep = Math.max(
@@ -1851,6 +1894,8 @@ public final class GboardSecondToolbarRuntime {
     }
 
     private static void applyToolbarIconTint(View toolbarView, int tintColor) {
+        ImageView fixed = toolbarView.findViewWithTag(ToolbarAnchor.FIXED);
+        if (fixed != null) fixed.setColorFilter(tintColor);
         View container = toolbarView.findViewWithTag(BUTTONS_CONTAINER_TAG);
         if (!(container instanceof ViewGroup buttonsRow)) {
             return;
@@ -1975,8 +2020,18 @@ public final class GboardSecondToolbarRuntime {
         LinearLayout outer = new LinearLayout(context);
         outer.setTag(TOOLBAR_TAG);
         mounted = new java.lang.ref.WeakReference<>(outer);
-        if (panel) outer.setVisibility(View.GONE);
-        outer.setOrientation(LinearLayout.VERTICAL);
+        if (panel || collapsed) outer.setVisibility(View.GONE);
+        outer.setOrientation(LinearLayout.HORIZONTAL);
+        outer.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        ImageView fixed = ToolbarAnchor.control(outer, !state.positionAbove, metrics.iconSizePx,
+                Palette.from(context).iconTint);
+        fixed.setTag(ToolbarAnchor.FIXED);
+        ToolbarAnchor.describe(fixed, "Collapse second toolbar");
+        fixed.setOnClickListener(v -> {
+            if (activeBar.get() == outer && isSessionStillValid(service, expectedEditor, expectedGeneration))
+                setCollapsed(true);
+        });
+        outer.addView(fixed, new LinearLayout.LayoutParams(dp(context, 44), -1));
         outer.setBackgroundColor(Color.TRANSPARENT);
 
         HorizontalScrollView scrollView = new HorizontalScrollView(context);
@@ -2005,9 +2060,7 @@ public final class GboardSecondToolbarRuntime {
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.MATCH_PARENT));
 
-        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT);
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         outer.addView(scrollView, scrollParams);
 
         return outer;
@@ -2086,10 +2139,9 @@ public final class GboardSecondToolbarRuntime {
             container.setTooltipText(button.label);
         }
         boolean pinButton = isPinButton(button);
-        // Without the toolbar toggle button nothing could reopen a closed row, so the pin is
-        // inert and shows the effective behavior: the row stays open.
-        boolean inert = button.disabled || (pinButton && !toolbarToggleEnabled);
-        boolean effectiveAutoClose = autoCloseAfterTap && toolbarToggleEnabled;
+        boolean inert = button.disabled;
+        boolean effectiveAutoClose = autoCloseAfterTap;
+        if (pinButton) describePin(container, autoCloseAfterTap);
         container.setClickable(!inert);
         container.setEnabled(!inert);
         container.setFocusable(false);
@@ -2164,7 +2216,7 @@ public final class GboardSecondToolbarRuntime {
 
         container.setOnLongClickListener(view -> {
             try {
-                Toast.makeText(context, button.label, Toast.LENGTH_SHORT).show();
+                Toast.makeText(context, view.getContentDescription(), Toast.LENGTH_SHORT).show();
             } catch (Throwable ignored) {
             }
             return true;
@@ -2196,25 +2248,26 @@ public final class GboardSecondToolbarRuntime {
 
     /** Filled pin: the row stays open. Outlined pin: the row closes after a tap. */
     static Drawable createPinIcon(Context context, Palette palette, boolean autoClose) {
-        try {
-            return context.getDrawable(autoClose ? android.R.drawable.btn_star_big_off
-                    : android.R.drawable.btn_star_big_on);
-        } catch (Throwable ignored) {
-            return null;
-        }
+        return new ToolbarGlyph(true, !autoClose);
+    }
+
+    private static void describePin(View view, boolean autoClose) {
+        ToolbarAnchor.describe(view, autoClose ? "Unpinned · Keep toolbar open" : "Pinned · Close after action");
+        view.setActivated(!autoClose);
     }
 
     private static void togglePin(View pinView, InputMethodService service, ToolbarHost host) {
         ToolbarState next;
         synchronized (LOCK) {
             ToolbarState current = activeState;
-            if (current == null || !current.toolbarToggleEnabled) {
+            if (current == null) {
                 return;
             }
             next = current.withAutoCloseAfterTap(!current.autoCloseAfterTap);
             activeState = next;
             activeButtonSignature = buttonStateSignature(next);
         }
+        describePin(pinView, next.autoCloseAfterTap);
         View iconView = pinView.findViewWithTag(PIN_ICON_TAG);
         if (iconView instanceof ImageView imageView) {
             Context context = pinView.getContext();
@@ -2222,7 +2275,7 @@ public final class GboardSecondToolbarRuntime {
             Drawable icon = createPinIcon(context, palette, next.autoCloseAfterTap);
             if (icon != null) {
                 Drawable tinted = icon.mutate();
-                tinted.setColorFilter(palette.iconTint, PorterDuff.Mode.SRC_IN);
+                tinted.setColorFilter(cachedIconTintColor != null ? cachedIconTintColor : palette.iconTint, PorterDuff.Mode.SRC_IN);
                 imageView.setImageDrawable(tinted);
             }
             imageView.setActivated(!next.autoCloseAfterTap);
@@ -2232,27 +2285,16 @@ public final class GboardSecondToolbarRuntime {
         }
     }
 
-    /**
-     * Posted without the session callback token: a button that restarts the input view would
-     * otherwise cancel the collapse, and the row would come back on the next input view.
-     */
     private static void postCollapseAfterTap(InputMethodService service, ToolbarHost host) {
-        Handler handler = mainHandler();
-        if (handler == null) {
-            return;
-        }
-        handler.post(() -> runSafely(() -> collapseAfterTap(service, host)));
+        long generation = sessionGeneration;
+        postToMain(() -> {
+            if (generation == sessionGeneration) collapseAfterTap(service, host);
+        }, 0L);
     }
 
     static void collapseAfterTap(InputMethodService service, ToolbarHost host) {
-        if (host == null) {
-            return;
-        }
-        host.setEnabled(service, false);
-        synchronized (LOCK) {
-            sessionGeneration++;
-        }
-        detachNow();
+        if (host != null && service == activeService.get() && activeState != null
+                && activeState.closesAfterTap()) setCollapsed(true);
     }
 
     private static boolean isSessionStillValid(
@@ -2282,6 +2324,7 @@ public final class GboardSecondToolbarRuntime {
     }
 
     static void resetForTests() {
+        collapsed = false;
         detachNow();
         synchronized (LOCK) {
             sessionGeneration = 0L;

@@ -23,12 +23,10 @@ public final class SecondToolbarFeature implements Feature {
         Snapshot s = read(preferencesOrNull(c));
         List<Row> rows = new ArrayList<>();
         rows.add(new ToggleRow("Show second toolbar", "", true, s.enabled, v -> writeEnabled(c,v)));
-        rows.add(new ToggleRow("Toolbar shortcut", "Restart Gboard after changing this option",
-                true, s.toolbarToggleEnabled, v -> writeToolbarToggleEnabled(c,v)));
         rows.add(new ToggleRow("Close after successful action", "Pin to keep open",
                 true, s.autoCloseAfterTap, v -> writeAutoCloseAfterTap(c,v)));
-        rows.add(new NavigationRow("Edit buttons", "Tap to move or remove. Open Gboard once to load its catalog.",
-                true, () -> edit(host, s, new ArrayList<>(s.selectedTokens))));
+        rows.add(new NavigationRow("Edit buttons", "Drag the handles to reorder. Open Gboard once to load its catalog.",
+                true, () -> new SecondToolbarEditor(c).show(() -> refresh(host))));
         String[] positions = {POSITION_ABOVE, POSITION_BELOW};
         String[] alignments = {ALIGNMENT_LEFT, ALIGNMENT_CENTER, ALIGNMENT_EVEN};
         rows.add(choice(host,"Position",s.position,positions,i -> writePosition(c,positions[i])));
@@ -51,33 +49,5 @@ public final class SecondToolbarFeature implements Feature {
     private Row choice(FeatureHost host,String title,String summary,String[] labels,IntConsumer save) {
         return new NavigationRow(title,summary,true,() -> new AlertDialog.Builder(host.getContext())
                 .setTitle(title).setItems(labels,(d,i) -> { save.accept(i); refresh(host); }).show());
-    }
-
-    private void edit(FeatureHost host,Snapshot state,List<String> order) {
-        Context c = host.getContext();
-        Map<String,String> names = new LinkedHashMap<>();
-        names.put(PIN_TOKEN,"Pin toolbar");
-        for (CatalogEntry item : state.catalog) names.put(item.token,item.label);
-        List<String> labels = new ArrayList<>();
-        for (String key : order) labels.add(names.getOrDefault(key,key));
-        List<String> available = new ArrayList<>(names.keySet());
-        available.removeAll(order);
-        if (order.size() < MAX_SELECTED_TOKENS)
-            for (String key : available) labels.add("+ " + names.get(key));
-        new AlertDialog.Builder(c).setTitle("Second toolbar").setItems(labels.toArray(new String[0]),(d,i) -> {
-            if (i >= order.size()) {
-                order.add(available.get(i-order.size()));
-                edit(host,state,order);
-                return;
-            }
-            new AlertDialog.Builder(c).setTitle(labels.get(i))
-                    .setItems(new String[]{"Move up","Move down","Remove"},(dialog,action) -> {
-                        if (action == 2) order.remove(i);
-                        else Collections.swap(order,i,Math.max(0,Math.min(order.size()-1,i+action*2-1)));
-                        edit(host,state,order);
-                    }).setOnCancelListener(dialog -> edit(host,state,order)).show();
-        }).setPositiveButton("Save",(d,i) -> { writeSelectedTokens(c,order); refresh(host); })
-          .setNeutralButton("Reset",(d,i) -> edit(host,state,new ArrayList<>(defaultTokens())))
-          .setNegativeButton(android.R.string.cancel,null).show();
     }
 }
