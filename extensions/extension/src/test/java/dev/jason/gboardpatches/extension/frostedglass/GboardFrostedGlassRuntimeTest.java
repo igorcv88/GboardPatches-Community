@@ -43,6 +43,8 @@ public class GboardFrostedGlassRuntimeTest {
 
     @Test public void expressionFooterOpacityExcludesTabAccents() {
         assertTrue(GboardFrostedGlassRuntime.isThemeSurfaceTag(".navbar.for-expression-footer"));
+        // Second Toolbar: the collapse control must receive panel opacity like its sibling surface.
+        assertTrue(GboardFrostedGlassRuntime.isThemeSurfaceTag("community.fixed.collapse.keyboard-header-area"));
         assertTrue(GboardFrostedGlassRuntime.isThemeSurfaceTag(".navbar.for-expression-footer.dark"));
         assertFalse(GboardFrostedGlassRuntime.isThemeSurfaceTag(".navbar.for-expression-footer-extra"));
         assertFalse(GboardFrostedGlassRuntime.isThemeSurfaceTag(".scrollable-expression-tab.selected"));
