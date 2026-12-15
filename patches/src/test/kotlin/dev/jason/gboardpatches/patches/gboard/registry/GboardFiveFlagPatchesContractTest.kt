@@ -4,6 +4,7 @@ import dev.jason.gboardpatches.patches.gboard.features.accessibilitylayout.gboar
 import dev.jason.gboardpatches.patches.gboard.features.accessibilitylayout.gboardAccessibilityLayoutFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.cursortrackpad.gboardCursorTrackpadFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.cursortrackpad.gboardCursorTrackpadFlagValuePatch
+import dev.jason.gboardpatches.patches.gboard.features.cursortrackpad.gboardCursorTrackpadPreferencePatch
 import dev.jason.gboardpatches.patches.gboard.features.splitkeyboard.gboardSplitKeyboardFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.splitkeyboard.gboardSplitKeyboardAccessPointPatch
 import dev.jason.gboardpatches.patches.gboard.features.splitkeyboard.gboardSplitKeyboardModePatch
@@ -16,12 +17,13 @@ import org.junit.Test
 
 class GboardFiveFlagPatchesContractTest {
     @Test
-    fun fivePublicPatchesRemainIndependentAndExact1803Only() {
+    fun threePublicPatchesRemainIndependentAndExact1883Only() {
         val expectedDependencies = mapOf(
             gboardCursorTrackpadPatch to listOf(
                 gboardPatchesSettingsPatch,
                 gboardCursorTrackpadFeatureMarkerPatch,
                 gboardCursorTrackpadFlagValuePatch,
+                gboardCursorTrackpadPreferencePatch,
             ),
             gboardSplitKeyboardPatch to listOf(
                 gboardPatchesSettingsPatch,
