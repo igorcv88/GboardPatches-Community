@@ -1,5 +1,13 @@
 package dev.jason.gboardpatches.patches.gboard.registry
 
+import dev.jason.gboardpatches.patches.gboard.features.emojikitchenbrowse.gboardEmojiKitchenBrowseFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.emojikitchenbrowse.gboardEmojiKitchenBrowseFlagValuePatch
+import dev.jason.gboardpatches.patches.gboard.features.hidelongpressaccents.gboardHideLongPressAccentsFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.hidelongpressaccents.gboardHideLongPressAccentsSoftKeyPatch
+import dev.jason.gboardpatches.patches.gboard.features.swipedismiss.gboardSwipeDismissBytecodePatch
+import dev.jason.gboardpatches.patches.gboard.features.swipedismiss.gboardSwipeDismissFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.shiftdelete.gboardShiftDeleteBytecodePatch
+import dev.jason.gboardpatches.patches.gboard.features.shiftdelete.gboardShiftDeleteFeatureMarkerPatch
 import app.morphe.patcher.patch.Patch
 import dev.jason.gboardpatches.patches.gboard.features.editingaccesspoints.gboardEditingAccessPointsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.editingaccesspoints.gboardEditingAccessPointsLifecyclePatch
@@ -14,8 +22,6 @@ import dev.jason.gboardpatches.patches.gboard.features.accessibilitylayout.gboar
 import dev.jason.gboardpatches.patches.gboard.features.accessibilitylayout.gboardAccessibilityLayoutFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.accesspointcount.gboardAccessPointCountFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.accesspointcount.gboardAccessPointCountFlagValuePatch
-import dev.jason.gboardpatches.patches.gboard.features.accesspointsmenu.gboardAccessPointsMenuFeatureMarkerPatch
-import dev.jason.gboardpatches.patches.gboard.features.accesspointsmenu.gboardAccessPointsMenuFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.advancedvoice.gboardAdvancedVoiceFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.bluetoothmicrophone.gboardBluetoothMicrophoneFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.bluetoothmicrophone.gboardBluetoothMicrophoneFlagValuePatch
@@ -45,8 +51,6 @@ import dev.jason.gboardpatches.patches.gboard.features.customtheme.gboardCustomT
 import dev.jason.gboardpatches.patches.gboard.features.customtheme.gboardCustomThemeFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.customtheme.gboardCustomThemeManifestPatch
 import dev.jason.gboardpatches.patches.gboard.features.customtheme.gboardCustomThemeOfficialImportPatch
-import dev.jason.gboardpatches.patches.gboard.features.emojisize.gboardEmojiSizeFeatureMarkerPatch
-import dev.jason.gboardpatches.patches.gboard.features.emojisize.gboardEmojiSizeFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.webclipboard.gboardWebClipboardAssetsPatch
 import dev.jason.gboardpatches.patches.gboard.features.webclipboard.gboardWebClipboardCapturePatch
 import dev.jason.gboardpatches.patches.gboard.features.webclipboard.gboardWebClipboardFeatureMarkerPatch
@@ -75,8 +79,6 @@ import dev.jason.gboardpatches.patches.gboard.features.ocr.gboardOcrFeatureMarke
 import dev.jason.gboardpatches.patches.gboard.features.packagerename.applyGboardApplicationDisplayName
 import dev.jason.gboardpatches.patches.gboard.features.packagerename.gboardPackageRenameResourcePatch
 import dev.jason.gboardpatches.patches.gboard.features.packagerename.isValidGboardAppDisplayName
-import dev.jason.gboardpatches.patches.gboard.features.quickinsert.gboardQuickInsertFeatureMarkerPatch
-import dev.jason.gboardpatches.patches.gboard.features.quickinsert.gboardQuickInsertFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.roundedkeyboard.gboardRoundedKeyboardFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.frostedglass.gboardFrostedGlassFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.frostedglass.gboardFrostedGlassLifecyclePatch
@@ -91,11 +93,6 @@ import dev.jason.gboardpatches.patches.gboard.features.symbolfooter.gboardSymbol
 import dev.jason.gboardpatches.patches.gboard.features.symbolfooter.gboardSymbolFooterOrderFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.toprowswipe.gboardTopRowSwipeFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsFeatureMarkerPatch
-import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803AutoFixAcceptancePatch
-import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803AutoFixRoutePatch
-import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803GenAiInitPatch
-import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803GenAiRefreshPatch
-import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803SmartEditInitPatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.shared.gboardPatchesExtensionCarrierPatch
 import dev.jason.gboardpatches.patches.gboard.shared.gboardPatchesSettingsPatch
@@ -298,22 +295,6 @@ val gboardBluetoothMicrophonePatch = gboardPublicResourcePatch(
 }
 
 @Suppress("unused")
-val gboardEmojiSizePatch = gboardPublicResourcePatch(
-    featureId = "change_emoji_size",
-    name = "Change emoji size",
-    description = "變更表情符號大小\nChange emoji size.",
-    default = true,
-) {
-    compatibleWith(COMPATIBILITY_GBOARD)
-
-    dependsOn(
-        gboardPatchesSettingsPatch,
-        gboardEmojiSizeFeatureMarkerPatch,
-        gboardEmojiSizeFlagValuePatch,
-    )
-}
-
-@Suppress("unused")
 val gboardCursorTrackpadPatch = gboardPublicResourcePatch(
     featureId = "enable_cursor_trackpad_mode",
     name = "Enable cursor trackpad mode",
@@ -327,23 +308,6 @@ val gboardCursorTrackpadPatch = gboardPublicResourcePatch(
         gboardPatchesSettingsPatch,
         gboardCursorTrackpadFeatureMarkerPatch,
         gboardCursorTrackpadFlagValuePatch,
-    )
-}
-
-@Suppress("unused")
-val gboardAccessPointsMenuStylePatch = gboardPublicResourcePatch(
-    featureId = "access_points_menu_style",
-    name = "Access Points menu style",
-    description = "切換新版或舊版 Access Points 選單樣式\n" +
-        "Switch between the new and legacy Access Points menu styles.",
-    default = true,
-) {
-    compatibleWith(COMPATIBILITY_GBOARD)
-
-    dependsOn(
-        gboardPatchesSettingsPatch,
-        gboardAccessPointsMenuFeatureMarkerPatch,
-        gboardAccessPointsMenuFlagValuePatch,
     )
 }
 
@@ -478,23 +442,6 @@ val gboardCustomThemePatch = gboardPublicResourcePatch(
         gboardCustomThemeAssetsPatch,
         gboardCustomThemeManifestPatch,
         gboardCustomThemeOfficialImportPatch,
-    )
-}
-
-@Suppress("unused")
-val gboardQuickInsertPatch = gboardPublicResourcePatch(
-    featureId = "quick_insert",
-    name = "Quick Insert",
-    description = "啟用快速插入面板與工具列入口\n" +
-        "Enable the Quick Insert panel and toolbar access point.",
-    default = true,
-) {
-    compatibleWith(COMPATIBILITY_GBOARD)
-
-    dependsOn(
-        gboardPatchesSettingsPatch,
-        gboardQuickInsertFeatureMarkerPatch,
-        gboardQuickInsertFlagValuePatch,
     )
 }
 
@@ -740,11 +687,6 @@ val gboardAiWritingToolsPatch = gboardPublicResourcePatch(
         gboardPatchesSettingsPatch,
         gboardAiWritingToolsFeatureMarkerPatch,
         gboardAiWritingToolsFlagValuePatch,
-        gboardAiWritingTools1803AutoFixRoutePatch,
-        gboardAiWritingTools1803AutoFixAcceptancePatch,
-        gboardAiWritingTools1803GenAiInitPatch,
-        gboardAiWritingTools1803GenAiRefreshPatch,
-        gboardAiWritingTools1803SmartEditInitPatch,
     )
 }
 
@@ -877,12 +819,16 @@ object GboardPublishedPatchCatalog {
         gboardManualIncognitoModePatch,
         gboardFloatingWebSearchPatch,
         gboardEditingAccessPointsPatch,
+        gboardShiftDeletePatch,
+        gboardSwipeDismissPatch,
+        gboardHideLongPressAccentsPatch,
+        gboardKeypressHapticsPatch,
+        gboardEmojiKitchenBrowsePatch,
+        gboardLanguageModelVersionsPatch,
         gboardSimpleCalculatorPatch,
         gboardAdvancedVoiceTypingPatch,
         gboardBluetoothMicrophonePatch,
-        gboardEmojiSizePatch,
         gboardCursorTrackpadPatch,
-        gboardAccessPointsMenuStylePatch,
         gboardSplitKeyboardPatch,
         gboardAccessibilityLayoutPatch,
         gboardRoundedKeyboardPanelPatch,
@@ -891,7 +837,6 @@ object GboardPublishedPatchCatalog {
         gboardCloseProactiveSuggestionsPatch,
         gboardFlowModeAnimationPatch,
         gboardCustomThemePatch,
-        gboardQuickInsertPatch,
         gboardZhuyinQuickTraditionalSimplifiedTogglePatch,
         gboardCustomSymbolsPatch,
         gboardCustomTopRowSwipePatch,
@@ -970,4 +915,96 @@ object GboardPublishedPatchCatalog {
             val values: Map<String, Any?>?,
         )
     }
+}
+
+@Suppress("unused")
+val gboardShiftDeletePatch = gboardPublicResourcePatch(
+    featureId = "shift_backspace_forward_delete",
+    name = "Shift + Backspace Forward Delete",
+    description = "按住 Shift 再按退格鍵，會刪除游標右邊的字，作用等同電腦鍵盤的 Delete 鍵。\n" +
+        "Hold Shift and press Backspace to delete the character after the cursor, like the Delete key on a computer keyboard.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+
+    dependsOn(
+        gboardPatchesSettingsPatch,
+        gboardShiftDeleteFeatureMarkerPatch,
+        gboardShiftDeleteBytecodePatch,
+    )
+}
+
+@Suppress("unused")
+val gboardSwipeDismissPatch = gboardPublicResourcePatch(
+    featureId = "swipe_down_to_dismiss_keyboard",
+    name = "Swipe Down to Dismiss Keyboard",
+    description = "從建議列或工具列向下滑動以關閉鍵盤。\n" +
+        "Swipe down from the suggestions or toolbar to close the keyboard.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+
+    dependsOn(
+        gboardPatchesSettingsPatch,
+        gboardSwipeDismissFeatureMarkerPatch,
+        gboardSwipeDismissBytecodePatch,
+    )
+}
+
+@Suppress("unused")
+val gboardHideLongPressAccentsPatch = gboardPublicResourcePatch(
+    featureId = "hide_long_press_accents",
+    name = "Hide Long-Press Accents",
+    description = "在拉丁字母長按彈窗中隱藏重音字母，保留符號與長按編輯快捷鍵\n" +
+        "Hide accented Latin letter variants in long-press popups while keeping symbols and editing shortcuts.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+
+    dependsOn(
+        gboardPatchesSettingsPatch,
+        gboardHideLongPressAccentsFeatureMarkerPatch,
+        gboardHideLongPressAccentsSoftKeyPatch,
+    )
+}
+
+@Suppress("unused")
+val gboardKeypressHapticsPatch = gboardPublicResourcePatch(
+    featureId = "keypress_haptics",
+    name = "Keypress Vibration Intensity Control",
+    description = "將按鍵震動由持續時間改為力度控制。\nControl keypress vibration intensity instead of duration.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+    dependsOn(gboardPatchesSettingsPatch,
+        dev.jason.gboardpatches.patches.gboard.features.keypresshaptics.gboardKeypressHapticsFeatureMarkerPatch,
+        dev.jason.gboardpatches.patches.gboard.features.keypresshaptics.gboardKeypressHapticsFlagValuePatch)
+}
+
+@Suppress("unused")
+val gboardEmojiKitchenBrowsePatch = gboardPublicResourcePatch(
+    featureId = "emoji_kitchen_browse",
+    name = "Emoji Kitchen Browse",
+    description = "啟用表情符號廚房右側展開瀏覽按鈕\nEnable the Emoji Kitchen expand browse button.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+    dependsOn(
+        gboardPatchesExtensionCarrierPatch,
+        gboardEmojiKitchenBrowseFeatureMarkerPatch,
+        gboardEmojiKitchenBrowseFlagValuePatch,
+    )
+}
+
+@Suppress("unused")
+val gboardLanguageModelVersionsPatch = gboardPublicResourcePatch(
+    featureId = "language_model_versions",
+    name = "Dictionaries & Predictions",
+    description = "可選擇字典、預測及輸入修正的資源版本\nChoose resource versions for dictionaries, predictions, and input correction.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+    dependsOn(gboardPatchesSettingsPatch,
+        dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelFeatureMarkerPatch,
+        dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelResourcesPatch)
 }

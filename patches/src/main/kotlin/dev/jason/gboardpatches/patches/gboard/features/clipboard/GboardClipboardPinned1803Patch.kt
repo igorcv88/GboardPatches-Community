@@ -18,16 +18,16 @@ internal val gboardClipboardPinned1803Patch = bytecodePatch(
 ) {
     dependsOn(gboardClipboardItemBindPatch)
     execute {
-        val bind = findMutableMethodOrThrow("Lfjk;", "p", "V", listOf("Lkr;", "I"))
+        val bind = findMutableMethodOrThrow("Lfsc;", "p", "V", listOf("Lku;", "I"))
         val bindCall = RuntimeCallId.CLIPBOARD_PINNED_BIND
-        check(bind.implementation!!.registerCount == 19) { "Expected expanded clipboard bind" }
+        check(bind.implementation!!.registerCount == 4 && bind.implementation!!.tryBlocks.size == 1) { "Expected guarded clipboard bind" }
         if (bind.implementation!!.instructions.none { it.isMethodReference(bindCall.encodedAbi) }) {
             bind.addInstructions(0, """
                 ${RuntimeCallEmitter.invoke(bindCall, "p0 .. p2")}
                 move-result p2
             """.trimIndent())
         }
-        val type = findMutableMethodOrThrow("Lfjk;", "gT", "I", listOf("I"))
+        val type = findMutableMethodOrThrow("Lfsc;", "b", "I", listOf("I"))
         val position = RuntimeCallId.CLIPBOARD_PINNED_POSITION
         if (type.implementation!!.instructions.none { it.isMethodReference(position.encodedAbi) }) {
             type.addInstructions(0, """
@@ -35,29 +35,29 @@ internal val gboardClipboardPinned1803Patch = bytecodePatch(
                 move-result p1
             """.trimIndent())
         }
-        // All five holders are created/bound by fjk.p. kr.b() itself stays entirely stock.
+        // All five holders are created/bound by fsc.p. ku.b() itself stays entirely stock.
         val holderMethods = listOf(
-            Triple("Lfjk;", "p", listOf("Lkr;", "I")),
-            Triple("Lfhz;", "onClick", listOf("Landroid/view/View;")),
-            Triple("Lfjd;", "onLongClick", listOf("Landroid/view/View;")),
-            Triple("Lfjf;", "m", listOf("Lkr;")),
+            Triple("Lfsc;", CLIPBOARD_STOCK_BIND, listOf("Lku;", "I")),
+            Triple("Lfqt;", "onClick", listOf("Landroid/view/View;")),
+            Triple("Lfrv;", "onLongClick", listOf("Landroid/view/View;")),
+            Triple("Lfrx;", "m", listOf("Lku;")),
         )
         holderMethods.forEach { (owner, name, parameters) ->
             val method = findMutableMethodOrThrow(owner, name, if (name == "onLongClick") "Z" else "V", parameters)
             val positions = method.implementation!!.instructions.mapIndexedNotNull { index, instruction ->
-                index.takeIf { instruction.isMethodReference("Lkr;->b()I") }
+                index.takeIf { instruction.isMethodReference("Lku;->b()I") }
             }
             val call = RuntimeCallId.CLIPBOARD_PINNED_HOLDER
-            check(positions.size == (if (owner == "Lfhz;") 2 else 1) ||
+            check(positions.size == (if (owner == "Lfqt;") 2 else 1) ||
                 method.implementation!!.instructions.count { it.isMethodReference(call.encodedAbi) } ==
-                (if (owner == "Lfhz;" || owner == "Lfjf;") 2 else 1)) { "Unreviewed clipboard holder positions: $owner" }
+                (if (owner == "Lfqt;" || owner == "Lfrx;") 2 else 1)) { "Unreviewed clipboard holder positions: $owner" }
             positions.forEach { index ->
                 val invoke = method.implementation!!.instructions[index] as FiveRegisterInstruction
                 method.replaceInstruction(index, RuntimeCallEmitter.invoke(call, "v${invoke.registerC}"))
             }
         }
         // A swipe callback queued before a native refresh must not index a removed model.
-        val swipe = findMutableMethodOrThrow("Lfjf;", "m", "V", listOf("Lkr;"))
+        val swipe = findMutableMethodOrThrow("Lfrx;", "m", "V", listOf("Lku;"))
         val holderCall = RuntimeCallId.CLIPBOARD_PINNED_HOLDER
         if (!swipe.implementation!!.instructions.first().isMethodReference(holderCall.encodedAbi)) {
             swipe.addInstructions(0, """
@@ -70,14 +70,14 @@ internal val gboardClipboardPinned1803Patch = bytecodePatch(
             """.trimIndent())
         }
         // Replace native canonical granular notifications, including the single-clip undo paths.
-        // Shared synthetic class fdo has other branches: the runtime delegates non-fjk receivers.
-        val notifications = setOf("gA(I)V", "gC(I)V", "n(I)V", "gD(II)V", "gE(II)V")
-        listOf("Lfjk;", CLIPBOARD_KEYBOARD_CLASS, "Lfdo;").forEach { owner ->
+        // Shared synthetic class fnf has other branches: the runtime delegates non-fsc receivers.
+        val notifications = setOf("gP(I)V", "gR(I)V", "n(I)V", "gS(II)V", "gT(II)V")
+        listOf("Lfsc;", CLIPBOARD_KEYBOARD_CLASS, "Lfnf;").forEach { owner ->
             mutableClass(owner).methods.forEach { method ->
                 val instructions = method.implementation?.instructions ?: return@forEach
                 instructions.toList().forEachIndexed { index, instruction ->
                     val entry = notifications.firstOrNull {
-                        instruction.isMethodReference("Ljt;->$it")
+                        instruction.isMethodReference("Ljx;->$it")
                     } ?: return@forEachIndexed
                     val invoke = instruction as FiveRegisterInstruction
                     val registers = listOf(invoke.registerC, invoke.registerD, invoke.registerE).take(invoke.registerCount)
@@ -87,7 +87,7 @@ internal val gboardClipboardPinned1803Patch = bytecodePatch(
             }
         }
         // Auto-scroll targets are canonical as well. Map only at the layout boundary.
-        listOf("ao" to listOf("Landroid/util/SparseArray;", "Z")).forEach { (name, args) ->
+        listOf("as" to listOf("Landroid/util/SparseArray;", "Z")).forEach { (name, args) ->
             val method = findMutableMethodOrThrow(CLIPBOARD_KEYBOARD_CLASS, name, "V", args)
             val call = RuntimeCallId.CLIPBOARD_PINNED_VISUAL
             if (method.implementation!!.instructions.none { it.isMethodReference(call.encodedAbi) }) {
@@ -104,7 +104,7 @@ internal val gboardClipboardPinned1803Patch = bytecodePatch(
                 """.trimIndent())
             }
         }
-        listOf("J", "K").forEach { name ->
+        listOf("K", "L").forEach { name ->
             val method = findMutableMethodOrThrow(CLIPBOARD_KEYBOARD_CLASS, name, "V", listOf("I"))
             val call = RuntimeCallId.CLIPBOARD_PINNED_KEYBOARD_VISUAL
             if (method.implementation!!.instructions.none { it.isMethodReference(call.encodedAbi) }) {
@@ -114,7 +114,7 @@ internal val gboardClipboardPinned1803Patch = bytecodePatch(
                 """.trimIndent())
             }
         }
-        val restore = findMutableMethodOrThrow("Lfdo;", "onClick", "V", listOf("Landroid/view/View;"))
+        val restore = findMutableMethodOrThrow("Lfnf;", "onClick", "V", listOf("Landroid/view/View;"))
         val restoreInstructions = restore.implementation!!.instructions
         restoreInstructions.toList().forEachIndexed { index, instruction ->
             if (instruction.isMethodReference("Landroid/support/v7/widget/RecyclerView;->ak(I)V")) {
@@ -123,11 +123,11 @@ internal val gboardClipboardPinned1803Patch = bytecodePatch(
                     "v${invoke.registerC}, v${invoke.registerD}"))
             }
         }
-        val insertion = findMutableMethodOrThrow("Lfjk;", "I", "V", listOf("Lfih;"))
+        val insertion = findMutableMethodOrThrow("Lfsc;", "I", "V", listOf("Lfqz;"))
         val visual = RuntimeCallId.CLIPBOARD_PINNED_VISUAL
         if (insertion.implementation!!.instructions.none { it.isMethodReference(visual.encodedAbi) }) {
             val index = insertion.implementation!!.instructions.indexOfFirst {
-                (it as? ReferenceInstruction)?.reference?.toString() == "Lkn;->b:I"
+                (it as? ReferenceInstruction)?.reference?.toString() == "Lkq;->b:I"
             }
             check(index >= 0) { "Missing native smooth scroll target" }
             val put = insertion.implementation!!.instructions[index] as TwoRegisterInstruction
@@ -140,7 +140,7 @@ internal val gboardClipboardPinned1803Patch = bytecodePatch(
         // Sticky headers must use the displayed section rather than compare visual positions
         // against canonical boundaries. Data counts and expiry trimming remain native.
         listOf("N" to emptyList(), "L" to listOf("Landroid/support/v7/widget/RecyclerView;")).forEach { (name, args) ->
-            val method = findMutableMethodOrThrow("Lfjk;", name, "V", args)
+            val method = findMutableMethodOrThrow("Lfsc;", name, "V", args)
             val call = RuntimeCallId.CLIPBOARD_PINNED_STICKY
             if (method.implementation!!.instructions.none { it.isMethodReference(call.encodedAbi) }) {
                 method.addInstructions(0, """
@@ -157,10 +157,10 @@ internal val gboardClipboardPinned1803Patch = bytecodePatch(
 }
 
 private fun clipboardNotification(native: String, registers: String): String = when (native) {
-    "gA(I)V" -> RuntimeCallEmitter.invoke(RuntimeCallId.CLIPBOARD_PINNED_NOTIFY_CHANGED, registers)
-    "gC(I)V" -> RuntimeCallEmitter.invoke(RuntimeCallId.CLIPBOARD_PINNED_NOTIFY_INSERTED, registers)
+    "gP(I)V" -> RuntimeCallEmitter.invoke(RuntimeCallId.CLIPBOARD_PINNED_NOTIFY_CHANGED, registers)
+    "gR(I)V" -> RuntimeCallEmitter.invoke(RuntimeCallId.CLIPBOARD_PINNED_NOTIFY_INSERTED, registers)
     "n(I)V" -> RuntimeCallEmitter.invoke(RuntimeCallId.CLIPBOARD_PINNED_NOTIFY_REMOVED, registers)
-    "gD(II)V" -> RuntimeCallEmitter.invoke(RuntimeCallId.CLIPBOARD_PINNED_NOTIFY_MOVED, registers)
-    "gE(II)V" -> RuntimeCallEmitter.invoke(RuntimeCallId.CLIPBOARD_PINNED_NOTIFY_RANGE, registers)
+    "gS(II)V" -> RuntimeCallEmitter.invoke(RuntimeCallId.CLIPBOARD_PINNED_NOTIFY_MOVED, registers)
+    "gT(II)V" -> RuntimeCallEmitter.invoke(RuntimeCallId.CLIPBOARD_PINNED_NOTIFY_RANGE, registers)
     else -> error("Unreviewed clipboard notification")
 }

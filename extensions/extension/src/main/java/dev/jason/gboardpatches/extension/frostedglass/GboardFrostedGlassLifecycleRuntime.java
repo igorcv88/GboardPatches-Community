@@ -31,4 +31,20 @@ public final class GboardFrostedGlassLifecycleRuntime {
             // Leave the stock IME lifecycle in effect.
         }
     }
+    /** Entry of the nav-bar styling method; returns the model to apply. */
+    public static Object onApplyNavBarEntry(Window window, Object owner, Object params) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return params;
+        try {
+            return GboardSeamlessNavBarRuntime.onApplyNavBarEntry(window, owner, params);
+        } catch (Throwable ignored) {
+            return params;
+        }
+    }
+    /** Before each return of the nav-bar styling method. */
+    public static void onApplyNavBarExit(Object params) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return;
+        try {
+            GboardSeamlessNavBarRuntime.onApplyNavBarExit(params);
+        } catch (Throwable ignored) { /* Stock navigation styling stays in effect. */ }
+    }
 }

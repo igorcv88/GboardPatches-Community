@@ -52,7 +52,7 @@ public final class GboardFlagRuntimeContext {
         }
     }
 
-    private static Context resolveContext() {
+    public static Context resolveContext() {
         Context cached = applicationContext;
         if (cached != null) {
             return cached;

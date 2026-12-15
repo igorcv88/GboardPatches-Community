@@ -21,6 +21,11 @@ import android.util.Log;
 import android.util.DisplayMetrics;
 
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.DrawableWrapper;
 import java.util.WeakHashMap;
 import java.util.IdentityHashMap;
 import java.lang.reflect.Field;
@@ -34,7 +39,6 @@ import dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext;
 /** Android public-API runtime for a bounded IME background blur. */
 public final class GboardFrostedGlassRuntime {
     private static final String TAG = "GboardPatchesBlur";
-    private static final float WINDOW_CORNER_RADIUS_DP = 32.0f;
     private static final String KEYBOARD_ROOT_TAG = ".keyboard-base-area.keyboard-outline";
     // Floating mode uses the same semantic root without the docked outline suffix.
     private static final String FLOATING_KEYBOARD_ROOT_TAG = ".keyboard-base-area";
@@ -210,11 +214,11 @@ public final class GboardFrostedGlassRuntime {
                 return;
             }
             int radiusPx = GboardFrostedGlassSettingsRuntime.blurRadiusPx();
-            int customOpacity = GboardFrostedGlassSettingsRuntime.customOpacityPercent();
+            int customOpacity = GboardFrostedGlassSettingsRuntime.customSurfaceAlpha();
             if (!isBoundedSurface(window)) {
                 if (applyMiuiLocalBlur(window, window.getDecorView(), radiusPx,
                         customOpacity, state)) {
-                    Log.i(TAG, "applied local radius=" + radiusPx);
+                    reconcileNavigation(window);
                     return;
                 }
                 clearBlurEffects(window, state);
@@ -226,22 +230,33 @@ public final class GboardFrostedGlassRuntime {
             }
             View decor = window.getDecorView();
             if (state.localBlurView != null || state.localRenderNode != null) clearBlurEffects(window, state);
-            boolean backgroundChanged = !state.windowBackgroundChanged
+            updateTheme(decor, customOpacity, state);
+            // The blur surface takes its corners from the keyboard panel it sits behind.
+            float[] corners = publicSurfaceRadiiPx(decor);
+            boolean foreignBackground = !state.windowBackgroundChanged
                     || decor.getBackground() != state.blurBackground;
-            if (!backgroundChanged && state.windowBlurApplied && state.appliedRadius == radiusPx) {
+            boolean geometryChanged = state.blurBackground != null
+                    && !Arrays.equals(corners, state.appliedCorners);
+            if (!foreignBackground && !geometryChanged && state.windowBlurApplied
+                    && state.appliedRadius == radiusPx) {
                 ImePerformanceMetrics.count(ImePerformanceMetrics.Event.UNCHANGED_BLUR);
                 return;
             }
-            if (backgroundChanged) {
-                state.originalWindowBackground = decor.getBackground();
-                if (state.blurBackground == null) state.blurBackground = transparentRoundedBackground(context);
+            // Only a background this runtime did not install is the one to restore later.
+            if (foreignBackground) state.originalWindowBackground = decor.getBackground();
+            if (foreignBackground || geometryChanged) {
+                if (state.blurBackground == null || geometryChanged) {
+                    state.blurBackground = transparentBackground(corners);
+                }
                 window.setBackgroundDrawable(state.blurBackground);
                 state.windowBackgroundChanged = true;
             }
+            state.appliedCorners = corners;
             if (!state.windowBlurApplied || state.appliedRadius != radiusPx) window.setBackgroundBlurRadius(radiusPx);
             state.windowBlurApplied = true;
             state.applied = true;
             state.appliedRadius = radiusPx;
+            reconcileNavigation(window);
         } catch (Throwable ignored) {
             disable(window);
         }
@@ -281,6 +296,7 @@ public final class GboardFrostedGlassRuntime {
             int customOpacity, State state) {
         try {
             View keyboardRoot = findUsableViewWithTag(decor, KEYBOARD_ROOT_TAG);
+            boolean docked = keyboardRoot != null;
             if (keyboardRoot == null) {
                 keyboardRoot = findUsableViewWithTag(decor, FLOATING_KEYBOARD_ROOT_TAG);
             }
@@ -288,23 +304,34 @@ public final class GboardFrostedGlassRuntime {
                 Log.w(TAG, "local blur root not found");
                 return false;
             }
+            float density = keyboardRoot.getResources().getDisplayMetrics().density;
             if (state.localBlurDrawable != null && (state.localBlurView != keyboardRoot
                     || keyboardRoot.getBackground() != state.installedLayers)) {
                 restoreLocalBackground(state);
             }
-            applyThemeOpacity(decor, customOpacity, state);
+            updateTheme(decor, customOpacity, state);
             if (state.localBlurView == keyboardRoot && state.localBlurDrawable != null) {
                 Method setRadius = state.localBlurDrawable.getClass().getDeclaredMethod(
                         "setBlurRadius", int.class);
                 setRadius.setAccessible(true);
                 setRadius.invoke(state.localBlurDrawable, radiusPx);
+                // The Rounded Keyboard Panel setting can change while the blur stays attached.
+                float[] current = GboardFrostedGlassGeometry.surfaceRadiiPx(
+                        docked, state.localNativeRadii, density);
+                if (!Arrays.equals(current, state.appliedCorners)) {
+                    applyBlurCorners(state.localBlurDrawable, current);
+                    state.appliedCorners = current;
+                }
                 keyboardRoot.invalidate();
                 return true;
             }
             Drawable original = keyboardRoot.getBackground();
+            // Read the host's own shape before this runtime layers anything over it.
+            float[] nativeRadii = GboardFrostedGlassGeometry.nativeRadiiPx(keyboardRoot, original);
+            float[] corners = GboardFrostedGlassGeometry.surfaceRadiiPx(docked, nativeRadii, density);
             Object blurDrawable = null;
             try {
-                blurDrawable = createBackgroundBlurDrawable(keyboardRoot, radiusPx);
+                blurDrawable = createBackgroundBlurDrawable(keyboardRoot, radiusPx, corners);
             } catch (ReflectiveOperationException | RuntimeException unavailable) {
                 Log.i(TAG, "background blur drawable unavailable; trying RenderNode blur");
             }
@@ -316,6 +343,8 @@ public final class GboardFrostedGlassRuntime {
                 state.localBlurView = keyboardRoot;
                 state.installedLayers = combined;
                 state.localBlurDrawable = blurDrawable;
+                state.localNativeRadii = nativeRadii;
+                state.appliedCorners = corners;
                 state.localOriginalBackground = original;
                 state.localOriginalAlpha = state.originalSurfaceAlphas.getOrDefault(
                         keyboardRoot, original == null ? 255 : original.getAlpha());
@@ -355,11 +384,10 @@ public final class GboardFrostedGlassRuntime {
             float top = keyboardLocation[1] - decorLocation[1];
             float right = left + keyboardRoot.getWidth();
             float bottom = top + keyboardRoot.getHeight();
-            float cornerRadius = WINDOW_CORNER_RADIUS_DP
-                    * keyboardRoot.getResources().getDisplayMetrics().density;
             Path blurPath = new Path();
             blurPath.addRoundRect(new RectF(left, top, right, bottom),
-                    cornerRadius, cornerRadius, Path.Direction.CW);
+                    GboardFrostedGlassGeometry.perCorner(corners), Path.Direction.CW);
+            state.appliedCorners = corners;
             boolean modeApplied = Boolean.TRUE.equals(setMode.invoke(renderNode, 1));
             boolean radiusApplied = Boolean.TRUE.equals(setRadius.invoke(renderNode, radiusPx));
             setScale.invoke(renderNode, 0.5f);
@@ -400,8 +428,8 @@ public final class GboardFrostedGlassRuntime {
         }
     }
 
-    private static Object createBackgroundBlurDrawable(View target, int radiusPx)
-            throws ReflectiveOperationException {
+    private static Object createBackgroundBlurDrawable(View target, int radiusPx,
+            float[] corners) throws ReflectiveOperationException {
         Method getViewRoot = View.class.getDeclaredMethod("getViewRootImpl");
         getViewRoot.setAccessible(true);
         Object viewRoot = getViewRoot.invoke(target);
@@ -417,16 +445,37 @@ public final class GboardFrostedGlassRuntime {
         Method setRadius = drawable.getClass().getDeclaredMethod("setBlurRadius", int.class);
         Method setVisible = drawable.getClass().getDeclaredMethod(
                 "setVisible", boolean.class, boolean.class);
-        Method setCorner = drawable.getClass().getDeclaredMethod("setCornerRadius", float.class);
         setRadius.setAccessible(true);
         setVisible.setAccessible(true);
-        setCorner.setAccessible(true);
         setRadius.invoke(drawable, radiusPx);
-        float corner = WINDOW_CORNER_RADIUS_DP
-                * target.getResources().getDisplayMetrics().density;
-        setCorner.invoke(drawable, corner);
+        applyBlurCorners(drawable, corners);
         setVisible.invoke(drawable, true, false);
         return drawable;
+    }
+
+    /**
+     * Gives the platform blur drawable the same corners as the panel. A uniform radius works on
+     * every build; per-corner radii need the four-value overload (top-left, top-right,
+     * bottom-left, bottom-right in AOSP order).
+     */
+    private static void applyBlurCorners(Object drawable, float[] corners)
+            throws ReflectiveOperationException {
+        Class<?> type = drawable.getClass();
+        if (!GboardFrostedGlassGeometry.isUniform(corners)) {
+            try {
+                Method four = type.getDeclaredMethod("setCornerRadius",
+                        float.class, float.class, float.class, float.class);
+                four.setAccessible(true);
+                four.invoke(drawable, corners[0], corners[1], corners[3], corners[2]);
+                return;
+            } catch (NoSuchMethodException singleRadiusOnly) {
+                // Fall through: the panel's own outline clips any rounded corner this leaves square.
+            }
+        }
+        float single = Math.min(Math.min(corners[0], corners[1]), Math.min(corners[2], corners[3]));
+        Method one = type.getDeclaredMethod("setCornerRadius", float.class);
+        one.setAccessible(true);
+        one.invoke(drawable, single);
     }
 
     private static View findUsableViewWithTag(View view, String expectedTag) {
@@ -520,7 +569,36 @@ public final class GboardFrostedGlassRuntime {
                 && view.isShown();
     }
 
+    private static void reconcileNavigation(Window window) {
+        if (GboardFrostedGlassSettingsRuntime.isSeamlessNavBarEnabled()) {
+            GboardSeamlessNavBarRuntime.onFrostedSurfaceApplied(window);
+        } else {
+            GboardSeamlessNavBarRuntime.restore(window);
+        }
+    }
+
+    private static void updateTheme(View decor, int opacity, State state) {
+        int keys = GboardFrostedGlassSettingsRuntime.customKeyOpacity();
+        if (keys < 0 && state.customKeyOpacity >= 0) restoreKeyOpacity(state);
+        state.customKeyOpacity = keys;
+        applyThemeOpacity(decor, opacity, state);
+    }
+
     private static void applyThemeOpacityNow(View view, int customOpacity, State state) {
+        if (state.customKeyOpacity >= 0 && view.getTag() instanceof String selector) {
+            int kinds = targetKinds(selector);
+            try {
+                if ((kinds & TARGET_IDLE_FILL) != 0) {
+                    applyIdleFillOpacity(view, view.getBackground(), state);
+                } else if ((kinds & (TARGET_KEY | TARGET_ACTION_KEY)) != 0) {
+                    applyKeyOpacity(view, view.getBackground(), state);
+                    if ((kinds & TARGET_ACTION_KEY) != 0 && view instanceof android.widget.ImageView image)
+                        applyKeyOpacity(view, image.getDrawable(), state);
+                }
+            } catch (RuntimeException unsupportedDrawable) {
+                // A theme may own a non-mutable wrapper. Keep the remaining keys independent.
+            }
+        }
         Object tag = view.getTag();
         if (tag instanceof String tagString && isThemeSurfaceTag(tagString)) {
             Drawable background = view.getBackground();
@@ -560,6 +638,182 @@ public final class GboardFrostedGlassRuntime {
         };
     }
 
+    private static final int TARGET_SURFACE = 1;
+    private static final int TARGET_KEY = 2;
+    private static final int TARGET_ACTION_KEY = 4;
+    private static final int TARGET_IDLE_FILL = 16;
+
+    static int targetKinds(String tag) {
+        if (tag == null) return 0;
+        // Candidate fills belong to the theme, including their transparent released state.
+        // Tracking a pressed fill here can make that released state visible again.
+        if (hasSelectorToken(tag, ".for-candidate-key")) return 0;
+        // Clipboard cards and contextual suggestion chips are theme-owned. The host binds and
+        // recycles them outside the decor layout pass that applies key opacity, and their
+        // fills are often faint translucent overlays: replacing that alpha with the key alpha
+        // turns them into near-opaque fills under unchanged light text, and leaves recycled
+        // siblings with the stock fill.
+        if (hasSelectorToken(tag, ".keyboard-clipboard-item")
+                || hasSelectorToken(tag, ".bg-chip-item-suggestion")
+                || hasSelectorToken(tag, ".bg-chip-item-suggestion-widget")) return 0;
+        int kinds = 0;
+        if (tag.equals(".keytop") || tag.startsWith(".keytop.")
+                || tag.equals(".space_bar") || tag.startsWith(".space_bar.")
+                || tag.equals(".background-icon.for-mic")
+                || tag.startsWith(".background-icon.for-mic.")
+                || tag.equals(".access-point-menu-icon")
+                || tag.startsWith(".access-point-menu-icon.")
+                || hasSelectorToken(tag, ".access-point-item-background")
+                // One-handed mode's side buttons (full width, switch side, resize) are keycaps too.
+                || hasSelectorToken(tag, ".side-frame-button")
+                // Expression pages: the search pill and the circular back button.
+                || tag.equals(".expression-search-box")
+                || tag.startsWith(".expression-search-box.")
+                || tag.equals(".nav_back_key") || tag.startsWith(".nav_back_key.")) {
+            kinds |= TARGET_KEY;
+        }
+        // Expression footer tabs: the theme draws the selected tab with an accent fill.
+        if (tag.equals(".scrollable-expression-tab")
+                || tag.startsWith(".scrollable-expression-tab.")) {
+            kinds |= TARGET_KEY | TARGET_IDLE_FILL;
+        }
+        if (tag.equals(".background-icon.for-action-key")
+                || tag.startsWith(".background-icon.for-action-key.")) {
+            kinds |= TARGET_ACTION_KEY;
+        }
+        if (isThemeSurfaceTag(tag)) kinds |= TARGET_SURFACE;
+        return kinds;
+    }
+
+    private static boolean hasSelectorToken(String tag, String token) {
+        return tag.endsWith(token) || tag.contains(token + ".");
+    }
+
+    private static void applyKeyOpacity(View view, Drawable source, State state) {
+        Drawable target = opacityTarget(source);
+        if (target == null) return;
+        SurfaceAlpha saved = state.originalKeyAlphas.get(target);
+        int current = target.getAlpha();
+        if (saved == null) {
+            // Transparent placeholders are not visible keycaps; do not create a fill.
+            if (current == 0) return;
+            target.mutate();
+            saved = new SurfaceAlpha(current);
+            state.originalKeyAlphas.put(target, saved);
+        } else if (current == 0 && saved.observed != 0) {
+            // Theme state transition returned to a transparent idle/released fill.
+            state.originalKeyAlphas.remove(target);
+            return;
+        }
+        int alpha = state.customKeyOpacity;
+        if (saved.requested != alpha || saved.observed != current) {
+            if (current != alpha) setSurfaceAlpha(target, alpha);
+            saved.requested = alpha;
+            saved.observed = target.getAlpha();
+            if (saved.observed != current) view.invalidate();
+        }
+    }
+
+    /**
+     * Fades every state fill except the selected one. Child alphas are set directly: the
+     * container's own alpha is never set, so a state change does not copy it onto the
+     * selected fill. Without a state list, the whole fill follows the key opacity.
+     */
+    private static void applyIdleFillOpacity(View view, Drawable source, State state) {
+        Drawable target = opacityTarget(source);
+        List<Drawable> fills = idleFills(target);
+        if (fills.isEmpty()) {
+            if (!(target instanceof android.graphics.drawable.StateListDrawable)) {
+                applyKeyOpacity(view, source, state);
+            }
+            return;
+        }
+        for (int i = 0; i < fills.size(); i++) applyKeyOpacity(view, fills.get(i), state);
+    }
+
+    /** State fills of a state list that are not drawn for the selected state. */
+    private static List<Drawable> idleFills(Drawable drawable) {
+        List<Drawable> fills = new ArrayList<>();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                || !(drawable instanceof android.graphics.drawable.StateListDrawable states)) {
+            return fills;
+        }
+        int count = states.getStateCount();
+        List<Drawable> selected = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            if (hasState(states.getStateSet(i), android.R.attr.state_selected)) {
+                selected.add(states.getStateDrawable(i));
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            if (hasState(states.getStateSet(i), android.R.attr.state_selected)) continue;
+            Drawable fill = states.getStateDrawable(i);
+            // A fill shared with the selected state keeps the theme color too.
+            if (fill != null && !fills.contains(fill) && !selected.contains(fill)) fills.add(fill);
+        }
+        return fills;
+    }
+
+    private static boolean hasState(int[] stateSet, int state) {
+        if (stateSet == null) return false;
+        for (int value : stateSet) if (value == state) return true;
+        return false;
+    }
+
+    private static void restoreKeyOpacity(State state) {
+        restoreAlphas(state.originalKeyAlphas);
+    }
+
+    private static void restoreAlphas(Map<Drawable, SurfaceAlpha> alphas) {
+        if (alphas.isEmpty()) return;
+        for (Map.Entry<Drawable, SurfaceAlpha> entry : alphas.entrySet()) {
+            try { setSurfaceAlpha(entry.getKey(), entry.getValue().original); }
+            catch (Throwable ignored) { /* A bad theme drawable must not strand the other surfaces. */ }
+        }
+        alphas.clear();
+    }
+
+    private static Drawable opacityTarget(Drawable drawable) {
+        // Some stock wrappers intentionally reject setAlpha; their public child still
+        // supports it. Keep the wrapper installed so its outline/state/shape remain stock.
+        // For RippleDrawable (e.g. header access-point pills), fade only the background
+        // fill layer so the ripple mask and press highlight remain untouched.
+        for (int depth = 0; depth < 16; depth++) {
+            if (drawable instanceof DrawableWrapper wrapper) {
+                drawable = wrapper.getDrawable();
+            } else if (drawable instanceof android.graphics.drawable.RippleDrawable ripple) {
+                Drawable background = ripple.findDrawableByLayerId(android.R.id.background);
+                if (background == null || background == drawable) return null;
+                drawable = background;
+            } else {
+                break;
+            }
+        }
+        return drawable;
+    }
+
+    private static void setSurfaceAlpha(Drawable drawable, int alpha) {
+        if (drawable instanceof ColorDrawable color) {
+            // ColorDrawable.setAlpha multiplies its base color alpha and can read back
+            // 76 for an opaque color requested at 77. Override only the alpha channel;
+            // this also makes restoring a translucent original exact, without RGB drift.
+            color.setColor((color.getColor() & 0x00ffffff) | (alpha << 24));
+        } else {
+            drawable.setAlpha(alpha);
+        }
+    }
+
+    private static final class SurfaceAlpha {
+        final int original;
+        int requested = -1;
+        int observed;
+
+        SurfaceAlpha(int original) {
+            this.original = original;
+            observed = original;
+        }
+    }
+
     static boolean isThemeSurfaceTag(String tag) {
         return tag.equals(".navbar.for-expression-footer")
                 || tag.startsWith(".navbar.for-expression-footer.")
@@ -571,6 +825,7 @@ public final class GboardFrostedGlassRuntime {
     }
 
     private static void restoreLocalBackground(State state) {
+        restoreKeyOpacity(state);
         for (Map.Entry<View, Integer> entry : state.originalSurfaceAlphas.entrySet()) {
             Drawable background = entry.getKey().getBackground();
             if (background != null && background == state.surfaceBackgrounds.get(entry.getKey())) {
@@ -591,15 +846,32 @@ public final class GboardFrostedGlassRuntime {
         state.installedLayers = null;
         state.localOriginalBackground = null;
         state.localOriginalAlpha = 255;
+        state.localNativeRadii = null;
+        state.appliedCorners = null;
         state.originalSurfaceAlphas.clear();
         state.surfaceBackgrounds.clear();
     }
 
-    private static Drawable transparentRoundedBackground(Context context) {
+    /** Corners of the window blur surface, from the keyboard panel it sits behind. */
+    private static float[] publicSurfaceRadiiPx(View decor) {
+        View root = findVisibleViewWithTag(decor, KEYBOARD_ROOT_TAG);
+        boolean docked = root != null;
+        if (root == null) root = findVisibleViewWithTag(decor, FLOATING_KEYBOARD_ROOT_TAG);
+        float density = decor.getResources().getDisplayMetrics().density;
+        float[] nativeRadii = root == null ? null
+                : GboardFrostedGlassGeometry.nativeRadiiPx(root, root.getBackground());
+        // With no recognised panel there is nothing to match: keep the surface square.
+        return GboardFrostedGlassGeometry.surfaceRadiiPx(root == null || docked, nativeRadii, density);
+    }
+
+    private static Drawable transparentBackground(float[] corners) {
         GradientDrawable background = new GradientDrawable();
         background.setColor(Color.TRANSPARENT);
-        float density = context.getResources().getDisplayMetrics().density;
-        background.setCornerRadius(WINDOW_CORNER_RADIUS_DP * density);
+        if (GboardFrostedGlassGeometry.isUniform(corners)) {
+            background.setCornerRadius(corners[0]);
+        } else {
+            background.setCornerRadii(GboardFrostedGlassGeometry.perCorner(corners));
+        }
         return background;
     }
 
@@ -658,6 +930,7 @@ public final class GboardFrostedGlassRuntime {
     }
 
     private static void clearBlurEffectsNow(Window window, State state) {
+        GboardSeamlessNavBarRuntime.restore(window);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && state.windowBlurApplied) {
             try {
                 window.setBackgroundBlurRadius(0);
@@ -696,6 +969,8 @@ public final class GboardFrostedGlassRuntime {
     }
 
     private static final class State {
+        final Map<Drawable, SurfaceAlpha> originalKeyAlphas = new WeakHashMap<>();
+        int customKeyOpacity = -1;
         final Drawable originalBackground;
         final int originalWidth;
         final int originalHeight;
@@ -708,6 +983,10 @@ public final class GboardFrostedGlassRuntime {
         View localBlurView;
         Object localRenderNode;
         Object localBlurDrawable;
+        /** Corners last given to the blur surface, so a change in the panel's shape is noticed. */
+        float[] appliedCorners;
+        /** The host's own panel shape, read before any layer was installed over it. */
+        float[] localNativeRadii;
         Drawable installedLayers;
         final Map<View, Drawable> surfaceBackgrounds = new IdentityHashMap<>();
         Drawable localOriginalBackground;

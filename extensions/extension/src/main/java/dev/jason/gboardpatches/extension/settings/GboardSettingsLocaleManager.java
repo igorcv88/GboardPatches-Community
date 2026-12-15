@@ -12,6 +12,14 @@ public final class GboardSettingsLocaleManager {
     public static final String LANGUAGE_ENGLISH = "en";
     public static final String LANGUAGE_TRADITIONAL_CHINESE = "zh-Hant";
 
+    static final java.util.List<String> TRANSLATIONS = java.util.List.of(
+            "pt-BR", "zh-Hans", "de", "es", "fr", "id", "ja", "ko", "ru", "tr", "vi");
+
+    static String nativeLabel(String tag) {
+        Locale locale = Locale.forLanguageTag(tag);
+        return locale.getDisplayName(locale);
+    }
+
     private GboardSettingsLocaleManager() {
     }
 
@@ -39,7 +47,7 @@ public final class GboardSettingsLocaleManager {
 
     public static String resolveEffectiveLanguageTag(String preferenceValue, Locale deviceLocale) {
         String normalizedPreference = normalizePreferenceValue(preferenceValue);
-        if (LANGUAGE_ENGLISH.equals(normalizedPreference)
+        if (TRANSLATIONS.contains(normalizedPreference) || LANGUAGE_ENGLISH.equals(normalizedPreference)
                 || LANGUAGE_TRADITIONAL_CHINESE.equals(normalizedPreference)) {
             return normalizedPreference;
         }
@@ -47,8 +55,12 @@ public final class GboardSettingsLocaleManager {
         if (locale != null && isTraditionalChinese(locale)) {
             return LANGUAGE_TRADITIONAL_CHINESE;
         }
-        if (locale != null && "en".equalsIgnoreCase(locale.getLanguage())) {
-            return LANGUAGE_ENGLISH;
+        if (locale != null) {
+            String language = locale.getLanguage();
+            if ("pt".equals(language)) return "pt-BR";
+            if ("zh".equals(language)) return "zh-Hans";
+            if ("in".equals(language)) return "id";
+            if (TRANSLATIONS.contains(language)) return language;
         }
         return LANGUAGE_ENGLISH;
     }
@@ -94,7 +106,7 @@ public final class GboardSettingsLocaleManager {
         if (LANGUAGE_TRADITIONAL_CHINESE.equals(languageTag)) {
             return Locale.forLanguageTag(LANGUAGE_TRADITIONAL_CHINESE);
         }
-        return Locale.ENGLISH;
+        return TRANSLATIONS.contains(languageTag) ? Locale.forLanguageTag(languageTag) : Locale.ENGLISH;
     }
 
     private static boolean isTraditionalChinese(Locale locale) {
@@ -112,6 +124,7 @@ public final class GboardSettingsLocaleManager {
     }
 
     private static String normalizePreferenceValue(String value) {
+        if (value != null && TRANSLATIONS.contains(value)) return value;
         if (LANGUAGE_ENGLISH.equals(value)) {
             return LANGUAGE_ENGLISH;
         }

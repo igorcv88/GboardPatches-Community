@@ -12,7 +12,6 @@ import dev.jason.gboardpatches.extension.cursortrackpad.GboardCursorTrackpadSett
 import dev.jason.gboardpatches.extension.longpressquickactions.GboardLongPressQuickActionsSettingsFeature;
 import dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoSettingsFeature;
 import dev.jason.gboardpatches.extension.ocr.GboardOcrSettingsFeature;
-import dev.jason.gboardpatches.extension.quickinsert.GboardQuickInsertSettingsFeature;
 import dev.jason.gboardpatches.extension.settings.GboardFeatureGroup;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract;
 import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
@@ -41,10 +40,16 @@ public final class GboardKeyboardToolsSettingsGroupFeature
                         new GboardManualIncognitoSettingsFeature(context),
                         new GboardLongPressQuickActionsSettingsFeature(context),
                         new GboardEditingAccessPointsSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.secondtoolbar.SecondToolbarFeature(),
+                        new dev.jason.gboardpatches.extension.toprowswipe.Snippets(),
                         new GboardCursorTrackpadSettingsFeature(context),
                         new GboardOcrSettingsFeature(context),
-                        new GboardQuickInsertSettingsFeature(context),
                         new GboardFloatingWebSearchSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.shiftdelete.GboardShiftDeleteSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.swipedismiss.GboardSwipeDismissSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.hidelongpressaccents.GboardHideLongPressAccentsSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.languagemodels.GboardLanguageModelSettingsFeature(context),
                         new GboardCalculatorSettingsFeature(context)));
     }
 

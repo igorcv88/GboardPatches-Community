@@ -9,22 +9,22 @@ import java.nio.file.Path;
 
 public final class GboardZhuyinBottomRowWeightRuntimeSourceTest {
     @Test
-    public void runtimeSupportUsesExact1803MetadataContractWithoutBaselineFallback()
+    public void runtimeSupportUsesExact1853MetadataContractWithoutBaselineFallback()
             throws Exception {
         String source = readRuntimeSupportSource();
 
         Assert.assertTrue(source.contains(
-                "private static final String ACTION_TYPE_CLASS = \"pmy\";"));
+                "private static final String ACTION_TYPE_CLASS = \"qdz\";"));
         Assert.assertTrue(source.contains(
                 "\"com.google.android.libraries.inputmethod.metadata.SoftKeyDef\""));
         Assert.assertTrue(source.contains(
                 "\"com.google.android.libraries.inputmethod.metadata.ActionDef\""));
         Assert.assertTrue(source.contains(
-                "private static final String ACTION_DATA_CLASS = \"pnu\";"));
+                "private static final String ACTION_DATA_CLASS = \"qey\";"));
         Assert.assertTrue(source.contains("softKeyViewClass.getDeclaredField(\"e\")"));
         Assert.assertTrue(source.contains("actionSetClass.getDeclaredField(\"g\")"));
         Assert.assertTrue(source.contains(
-                "actionSetClass.getDeclaredMethod(\"h\", actionTypeClass)"));
+                "actionSetClass.getDeclaredMethod(\"a\", actionTypeClass)"));
         Assert.assertTrue(source.contains("actionDefClass.getDeclaredField(\"d\")"));
         Assert.assertTrue(source.contains("actionDataClass.getDeclaredField(\"e\")"));
         Assert.assertFalse(source.contains("\"nxi\""));
@@ -32,7 +32,7 @@ public final class GboardZhuyinBottomRowWeightRuntimeSourceTest {
         Assert.assertFalse(source.contains("\"nxl\""));
         Assert.assertFalse(source.contains("\"nyf\""));
         Assert.assertFalse(source.contains("getDeclaredField(\"n\")"));
-        Assert.assertFalse(source.contains("getDeclaredMethod(\"a\", actionTypeClass)"));
+        // 18.8.3 reuses the old exact-lookup name "a" on SoftKeyDef, so it is no longer a stale token.
         Assert.assertFalse(source.contains("= \"owd\""));
         Assert.assertFalse(source.contains("= \"oth\""));
     }

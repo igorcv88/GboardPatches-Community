@@ -12,7 +12,7 @@ internal val gboardEditingAccessPointsFeatureMarkerPatch = resourcePatch(
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
     execute {
-        listOf("undo", "redo").forEach { action ->
+        listOf("undo", "redo", "select_all", "copy", "cut", "paste").forEach { action ->
             val name = "gboard_patches_$action.xml"
             val bytes = object {}.javaClass.classLoader
                 .getResourceAsStream("editing-access-points-res/drawable/$name")

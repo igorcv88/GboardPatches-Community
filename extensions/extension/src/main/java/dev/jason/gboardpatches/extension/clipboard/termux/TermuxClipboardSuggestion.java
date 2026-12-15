@@ -17,7 +17,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
 
-/** Exact 18.0.3 adapter. Uses native source, chip layout and proactive-suggestion holder. */
+/** Exact 18.8.3 adapter. Uses native source, chip layout and proactive-suggestion holder. */
 public final class TermuxClipboardSuggestion {
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final TermuxClipboardTicket TICKET = new TermuxClipboardTicket();
@@ -161,9 +161,9 @@ public final class TermuxClipboardSuggestion {
             status("private-editor"); return null;
         }
         ClassLoader loader = owner.getClass().getClassLoader();
-        boolean disabled = (Boolean) invokeStatic(loader, "npc", "u",
+        boolean disabled = (Boolean) invokeStatic(loader, "odi", "x",
                 new Class<?>[]{String.class, String.class, EditorInfo.class}, null, "disableAutoPaste", info);
-        boolean unlocked = (Boolean) invokeStatic(loader, "qqw", "e", new Class<?>[0]);
+        boolean unlocked = (Boolean) invokeStatic(loader, "rjb", "d", new Class<?>[0]);
         if (disabled || !unlocked) { status(disabled ? "disabled-by-editor" : "device-not-unlocked"); return null; }
         Object clips = field(owner, "k");
         if (!(clips instanceof List<?> list) || list.isEmpty()) { status("source-empty"); return null; }
@@ -190,9 +190,9 @@ public final class TermuxClipboardSuggestion {
             }
             clearSurface();
             ClassLoader loader = source.owner.getClass().getClassLoader();
-            Class<?> surface = loader.loadClass("ppe");
+            Class<?> surface = loader.loadClass("qgi");
             primarySurface = staticField(surface, "a");
-            Class<?> nativeClip = loader.loadClass("fih");
+            Class<?> nativeClip = loader.loadClass("fqz");
             // Reviewed private native text-chip builder; replace its listener BEFORE publication.
             android.content.Context themedContext = source.ime;
             try {
@@ -201,18 +201,18 @@ public final class TermuxClipboardSuggestion {
                     themedContext = context;
                 }
             } catch (ReflectiveOperationException ignored) { /* Service context remains a valid fallback. */ }
-            View view = (View) call(source.owner, "y", new Class<?>[]{android.content.Context.class,
-                    nativeClip, boolean.class, int.class, boolean.class, surface},
-                    themedContext, source.clip, false, 2, true, primarySurface);
+            View view = (View) call(source.owner, "z", new Class<?>[]{android.content.Context.class,
+                    nativeClip, boolean.class, int.class, boolean.class, surface, boolean.class},
+                    themedContext, source.clip, false, 2, true, primarySurface, false);
             if (view == null) { clear(); return; }
             view.setVisibility(View.VISIBLE);
             view.addOnLayoutChangeListener(CHIP_LAYOUT);
             view.setOnLongClickListener(null);
             view.setOnClickListener(v -> clicked(ticket));
-            java.lang.reflect.Constructor<?> constructor = loader.loadClass("qju").getDeclaredConstructor();
+            java.lang.reflect.Constructor<?> constructor = loader.loadClass("rbj").getDeclaredConstructor();
             constructor.setAccessible(true);
             Object builder = constructor.newInstance();
-            Class<?> categoryType = loader.loadClass("qjw");
+            Class<?> categoryType = loader.loadClass("rbl");
             Object clipboardCategory = staticField(categoryType, "c");
             call(builder, "b", new Class<?>[]{categoryType}, clipboardCategory);
             call(builder, "d", new Class<?>[]{String.class}, "clipboard");
@@ -234,10 +234,10 @@ public final class TermuxClipboardSuggestion {
         publishAttempts++;
         watchHeader();
         ClassLoader loader = source.owner.getClass().getClassLoader();
-        Class<?> priority = loader.loadClass("pfz");
+        Class<?> priority = loader.loadClass("pvy");
         // The stock clipboard uses the per-surface overload. The single-suggestion overload
         // performs holder selection and may defer to a different/unavailable surface.
-        invokeStatic(loader, "qjr", "c", new Class<?>[]{Map.class, priority},
+        invokeStatic(loader, "rbg", "c", new Class<?>[]{Map.class, priority},
                 Map.of(primarySurface, suggestion), staticField(priority, "c"));
         status(actuallyVisible() ? "visible" : "requested-header");
         if (actuallyVisible()) stopHeaderListener();
@@ -295,7 +295,7 @@ public final class TermuxClipboardSuggestion {
         displayedSource = null;
         Object oldCategory = category; category = null;
         if (oldCategory != null) {
-            try { invokeStatic(oldCategory.getClass().getClassLoader(), "qjq", "c",
+            try { invokeStatic(oldCategory.getClass().getClassLoader(), "rbf", "c",
                     new Class<?>[]{oldCategory.getClass(), boolean.class}, oldCategory, true); }
             catch (Throwable ignored) { }
         }

@@ -1,5 +1,7 @@
 package dev.jason.gboardpatches.patches.gboard.features.editingaccesspoints
 
+import dev.jason.gboardpatches.patches.gboard.shared.generated.GboardVersionBindings as Profile
+
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
 import com.android.tools.smali.dexlib2.Opcode
@@ -11,17 +13,14 @@ import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallEmitt
 import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallId
 import dev.jason.gboardpatches.patches.shared.Constants.COMPATIBILITY_GBOARD
 
-/** Original 18.0.3 SHA-256: 3099262121a201dcb2ae7e185bee6b2057287a5aeffae4be0e30f537e505e5b3. */
+/** Original 18.8.3 SHA-256: d328f3d6a73651af9db543ae278123da9f35ff481d7dafb83cdd82b4ac092f3b. */
 internal val gboardNativeClipboardPastePatch = bytecodePatch(
     description = "Capture verified native clipboard text replacements for Undo/Redo.",
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
     dependsOn(gboardPatchesExtensionCarrierPatch)
     execute {
-        val method = findMutableMethodOrThrow(
-            classType = "Lcom/google/android/apps/inputmethod/libs/clipboard/ClipboardKeyboard;",
-            name = "D", returnType = "V", parameterTypes = listOf("Lfih;", "Z"),
-        )
+        val method = findMutableMethodOrThrow(Profile.communityNativePaste)
         val before = RuntimeCallId.EDITING_NATIVE_CLIPBOARD_BEFORE_TEXT
         val after = RuntimeCallId.EDITING_NATIVE_CLIPBOARD_AFTER_TEXT
         val attempt = RuntimeCallId.EDITING_NATIVE_CLIPBOARD_ATTEMPT
@@ -32,16 +31,15 @@ internal val gboardNativeClipboardPastePatch = bytecodePatch(
         val attemptCount = instructions.count { it.isMethodReference(attempt.encodedAbi) }
         check(beforeCount == afterCount && beforeCount <= 1) { "Partial clipboard text capture" }
         check(attemptCount == beforeCount) { "Partial clipboard attempt capture" }
-        val dispatcher = "Lfkl;->d(Landroid/content/Context;Ljava/util/function/Consumer;" +
-            "Landroid/view/inputmethod/EditorInfo;Ljava/lang/String;Ljava/lang/String;Lpqu;)V"
+        val dispatcher = Profile.communityPasteDispatch.reference
         val matches = instructions.indices.filter { instructions[it].isMethodReference(dispatcher) }
         check(matches.size == 1) { "Expected one stock clipboard text dispatcher" }
         val index = matches.single()
         val invoke = instructions[index] as? RegisterRangeInstruction
             ?: error("Clipboard text dispatcher must use range invocation")
         check(instructions[index].opcode == Opcode.INVOKE_STATIC_RANGE &&
-            invoke.registerCount == 6 && invoke.startRegister == 4 &&
-            method.implementation!!.registerCount == 24) { "Unreviewed clipboard paste register shape" }
+            invoke.registerCount == 6 && invoke.startRegister == 1 &&
+            method.implementation!!.registerCount == 15) { "Unreviewed clipboard paste register shape" }
         if (beforeCount == 1) {
             check(instructions.first().isMethodReference(attempt.encodedAbi) &&
                 instructions.getOrNull(index - 1)?.isMethodReference(before.encodedAbi) == true &&

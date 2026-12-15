@@ -89,7 +89,7 @@ public final class GboardPatchesSettingsActivity extends Activity
     private static final String GBOARD_SETTINGS_ACTIVITY_CLASS =
             "com.google.android.apps.inputmethod.latin.preference.SettingsActivity";
     private static final String SUPPORTED_DEVELOPER_OPTIONS_TARGET_VERSION =
-            "18.0.3.954559732-release-arm64-v8a";
+            "18.8.3.1022711984-release-arm64-v8a";
     private static final String GBOARD_PACKAGE_STABLE =
             "com.google.android.inputmethod.latin";
     private static final String GBOARD_PACKAGE_JASON_DEV =
@@ -175,6 +175,9 @@ public final class GboardPatchesSettingsActivity extends Activity
     private GboardPatchesSettingsContract.StringValueConsumer pendingTextDocumentReader;
     private PendingBinaryDocumentWrite pendingBinaryDocumentWrite;
     private GboardPatchesSettingsContract.BinaryDocumentConsumer pendingBinaryDocumentReader;
+    private int pendingBinaryDocumentLimit = Integer.MAX_VALUE;
+    private final java.util.concurrent.ExecutorService boundedDocumentExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
     private GboardPatchesSettingsContract.StringValueConsumer pendingDocumentTreeConsumer;
     private GboardPatchesSettingsContract.Feature lifecycleVisibleFeature;
     private boolean featureLifecycleEnabled;
@@ -238,6 +241,7 @@ public final class GboardPatchesSettingsActivity extends Activity
 
     @Override
     protected void onDestroy() {
+        boundedDocumentExecutor.shutdownNow();
         featureLifecycleEnabled = false;
         applyOrchestration(settingsOrchestrator.accept(
                 GboardPatchesSettingsOrchestrator.Event.pause()));
@@ -267,6 +271,12 @@ public final class GboardPatchesSettingsActivity extends Activity
 
     @Override
     public void submit(GboardPatchesSettingsContract.Intent intent) {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) submit(intent);
+            });
+            return;
+        }
         applyOrchestration(settingsOrchestrator.accept(
                 GboardPatchesSettingsOrchestrator.Event.featureIntent(intent)));
     }
@@ -861,10 +871,19 @@ public final class GboardPatchesSettingsActivity extends Activity
     @SuppressWarnings("deprecation")
     public void openBinaryDocument(String[] mimeTypes,
             GboardPatchesSettingsContract.BinaryDocumentConsumer documentConsumer) {
+        openBinaryDocument(mimeTypes, Integer.MAX_VALUE, documentConsumer);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void openBinaryDocument(String[] mimeTypes, int maxBytes,
+            GboardPatchesSettingsContract.BinaryDocumentConsumer documentConsumer) {
         if (documentConsumer == null) {
             return;
         }
+        if (maxBytes <= 0) throw new IllegalArgumentException("Document limit must be positive");
         pendingBinaryDocumentReader = documentConsumer;
+        pendingBinaryDocumentLimit = maxBytes;
         String[] normalizedMimeTypes = normalizeMimeTypes(mimeTypes);
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
@@ -1346,18 +1365,45 @@ public final class GboardPatchesSettingsActivity extends Activity
         GboardPatchesSettingsContract.BinaryDocumentConsumer reader =
                 pendingBinaryDocumentReader;
         pendingBinaryDocumentReader = null;
+        int maxBytes = pendingBinaryDocumentLimit;
+        pendingBinaryDocumentLimit = Integer.MAX_VALUE;
         Uri uri = selectedDocumentUri(data);
         if (resultCode != RESULT_OK || uri == null || reader == null) {
             return;
         }
-        try {
-            reader.accept(new GboardPatchesSettingsContract.BinaryDocument(
-                    queryDisplayName(uri), getContentResolver().getType(uri),
-                    readBinaryDocument(uri)));
-        } catch (Throwable throwable) {
-            Log.w(TAG, "Failed to read selected binary document", throwable);
-            Toast.makeText(this, DOCUMENT_READ_FAILED, Toast.LENGTH_SHORT).show();
+        Runnable read = () -> {
+            try {
+                if (maxBytes != Integer.MAX_VALUE && (isFinishing() || isDestroyed())) return;
+                GboardPatchesSettingsContract.BinaryDocument document = new GboardPatchesSettingsContract.BinaryDocument(
+                        queryDisplayName(uri), getContentResolver().getType(uri),
+                        readBinaryDocument(uri, maxBytes));
+                if (maxBytes != Integer.MAX_VALUE
+                        && (Thread.currentThread().isInterrupted() || isFinishing() || isDestroyed())) return;
+                reader.accept(document);
+            } catch (Throwable throwable) {
+                reportBinaryDocumentReadFailure(throwable);
+            }
+        };
+        if (maxBytes == Integer.MAX_VALUE) read.run();
+        else {
+            try {
+                if (!isFinishing() && !isDestroyed()) boundedDocumentExecutor.execute(read);
+            } catch (Throwable failure) {
+                reportBinaryDocumentReadFailure(failure);
+            }
         }
+    }
+
+    private void reportBinaryDocumentReadFailure(Throwable failure) {
+        try { Log.w(TAG, "Failed to read selected binary document", failure); }
+        catch (Throwable ignored) { }
+        try {
+            runOnUiThread(() -> {
+                try {
+                    if (!isFinishing() && !isDestroyed()) showMessage(DOCUMENT_READ_FAILED);
+                } catch (Throwable ignored) { }
+            });
+        } catch (Throwable ignored) { }
     }
 
     private static Uri selectedDocumentUri(Intent data) {
@@ -1391,7 +1437,7 @@ public final class GboardPatchesSettingsActivity extends Activity
         return uri.getLastPathSegment();
     }
 
-    private byte[] readBinaryDocument(Uri uri) throws java.io.IOException {
+    private byte[] readBinaryDocument(Uri uri, int maxBytes) throws java.io.IOException {
         try (InputStream input = getContentResolver().openInputStream(uri)) {
             if (input == null) {
                 throw new java.io.IOException("Content resolver returned null input stream");
@@ -1400,6 +1446,7 @@ public final class GboardPatchesSettingsActivity extends Activity
             byte[] buffer = new byte[8192];
             int read;
             while ((read = input.read(buffer)) != -1) {
+                if (read > maxBytes - output.size()) throw new java.io.IOException("Selected document exceeds size limit");
                 output.write(buffer, 0, read);
             }
             return output.toByteArray();
@@ -2930,21 +2977,19 @@ public final class GboardPatchesSettingsActivity extends Activity
             return;
         }
         Context context = host.getContext();
+        java.util.List<String> tags = new java.util.ArrayList<>(java.util.List.of(
+                GboardSettingsLocaleManager.LANGUAGE_SYSTEM, GboardSettingsLocaleManager.LANGUAGE_ENGLISH,
+                GboardSettingsLocaleManager.LANGUAGE_TRADITIONAL_CHINESE));
+        tags.addAll(GboardSettingsLocaleManager.TRANSLATIONS);
+        java.util.List<String> labels = new java.util.ArrayList<>(java.util.List.of(
+                GboardSettingsText.get(context, R.string.gboard_patches_language_system_label),
+                GboardSettingsText.get(context, R.string.gboard_patches_language_english_label),
+                GboardSettingsText.get(context, R.string.gboard_patches_language_traditional_chinese_label)));
+        for (String tag : GboardSettingsLocaleManager.TRANSLATIONS)
+            labels.add(GboardSettingsLocaleManager.nativeLabel(tag));
         GboardPatchesSettingsContract.showChoiceDialog(host,
                 GboardSettingsText.get(context, R.string.gboard_patches_language_title),
-                new String[] {
-                        GboardSettingsText.get(context,
-                                R.string.gboard_patches_language_system_label),
-                        GboardSettingsText.get(context,
-                                R.string.gboard_patches_language_english_label),
-                        GboardSettingsText.get(context,
-                                R.string.gboard_patches_language_traditional_chinese_label)
-                },
-                new String[] {
-                        GboardSettingsLocaleManager.LANGUAGE_SYSTEM,
-                        GboardSettingsLocaleManager.LANGUAGE_ENGLISH,
-                        GboardSettingsLocaleManager.LANGUAGE_TRADITIONAL_CHINESE
-                },
+                labels.toArray(new String[0]), tags.toArray(new String[0]),
                 context == null
                         ? GboardSettingsLocaleManager.LANGUAGE_SYSTEM
                         : GboardSettingsLocaleManager.readLanguagePreference(
@@ -2981,8 +3026,11 @@ public final class GboardPatchesSettingsActivity extends Activity
         String effectiveLanguage = GboardSettingsLocaleManager.resolveEffectiveLanguageTag(
                 preference,
                 Locale.getDefault());
-        String effectiveLabel =
-                GboardSettingsLocaleManager.LANGUAGE_TRADITIONAL_CHINESE.equals(effectiveLanguage)
+        if (GboardSettingsLocaleManager.TRANSLATIONS.contains(preference))
+            return GboardSettingsLocaleManager.nativeLabel(preference);
+        String effectiveLabel = GboardSettingsLocaleManager.TRANSLATIONS.contains(effectiveLanguage)
+                ? GboardSettingsLocaleManager.nativeLabel(effectiveLanguage)
+                : GboardSettingsLocaleManager.LANGUAGE_TRADITIONAL_CHINESE.equals(effectiveLanguage)
                         ? GboardSettingsText.get(context,
                                 R.string.gboard_patches_language_traditional_chinese_label)
                         : GboardSettingsText.get(context,

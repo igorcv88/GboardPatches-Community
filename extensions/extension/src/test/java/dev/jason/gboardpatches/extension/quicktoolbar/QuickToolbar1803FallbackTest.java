@@ -58,7 +58,7 @@ public class QuickToolbar1803FallbackTest {
         QuickToolbar1803Runtime.onCandidateList(owner, List.of("one", "two"));
         assertTrue(QuickToolbar1803Runtime.handleEvent(manager, new Event(-40005)));
         assertEquals(1, count("shown"));
-        // Broken binding is normal on 18.0.3. It must not clear the selected fallback.
+        // Broken binding is normal on 18.8.3. It must not clear the selected fallback.
         QuickToolbar1803Runtime.onControllerView(new NonViewController());
         QuickToolbar1803Runtime.onCandidateList(owner, List.of("new suggestions"));
         QuickToolbar1803Runtime.afterSuccessfulHistoryAction();
@@ -149,7 +149,7 @@ public class QuickToolbar1803FallbackTest {
         decor.layout(0, 0, 400, 400);
         frame.layout(0, 0, 300, 100);
         owner.c.layout(0, 0, 200, 48); row.layout(0, 0, 200, 48);
-        Object holder = manager.getClass().getField("s").get(manager);
+        Object holder = manager.getClass().getField("r").get(manager);
         holder.getClass().getField("j").set(holder, row);
         QuickToolbar1803Runtime.onCandidateList(owner, List.of("one"));
         assertTrue(QuickToolbar1803Runtime.handleEvent(manager, new Event(-40005)));

@@ -22,6 +22,43 @@ public final class GboardPatchesSettings {
         return lookupContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE);
     }
 
+    public static SharedPreferences preferencesOrNull(Context context) {
+        return dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext.preferencesOrNull(context);
+    }
+
+    public static boolean isUserUnlocked(Context context) {
+        return dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext.isUserUnlocked(context);
+    }
+
+    public static <T> T readRuntimeSetting(Context context,
+            java.util.function.Function<SharedPreferences, T> reader, T fallback) {
+        try {
+            SharedPreferences preferences = preferencesOrNull(context);
+            if (preferences == null) return fallback;
+            T value = reader.apply(preferences);
+            return value != null ? value : fallback;
+        } catch (RuntimeException unavailable) {
+            return fallback;
+        }
+    }
+
+    public static Boolean readKeypressHapticsEnabled(Context context) {
+        try {
+            SharedPreferences preferences = preferencesOrNull(context);
+            return preferences == null ? null : dev.jason.gboardpatches.extension.keypresshaptics
+                    .GboardKeypressHapticsSettings.readEnabled(preferences);
+        } catch (Throwable unavailable) { return null; }
+    }
+
+    public static boolean writeKeypressHapticsEnabled(Context context, boolean enabled) {
+        try {
+            SharedPreferences preferences = preferencesOrNull(context);
+            return preferences != null && preferences.edit().putBoolean(
+                    dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettings
+                            .PREF_KEY_ENABLED, enabled).commit();
+        } catch (Throwable unavailable) { return false; }
+    }
+
     public static void ensureDefaults(Context context) {
         if (context == null) {
             return;

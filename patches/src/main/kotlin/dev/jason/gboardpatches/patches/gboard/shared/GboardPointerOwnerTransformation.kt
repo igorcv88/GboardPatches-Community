@@ -123,15 +123,15 @@ private fun Collection<GboardPointerOwnerFeatureSpec>.validatePointerOwnerSpecs(
 }
 
 private fun MutableMethod.requireSupportedPointerOwnerStock() {
-    check(GboardVersionBindings.targetVersion == "18.0.3") {
+    check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported Gboard pointer-owner stock contract for ${GboardVersionBindings.targetVersion}"
     }
-    requireExact1803PointerOwnerStockShape()
+    requireExactPointerOwnerStockShape()
 }
 
-private fun MutableMethod.requireExact1803PointerOwnerStockShape() {
+private fun MutableMethod.requireExactPointerOwnerStockShape() {
     val methodImplementation = implementation
-        ?: error("No instructions in formal 18.0.3 pointer-owner target")
+        ?: error("No instructions in formal pointer-owner target")
     val instructions = methodImplementation.instructions
     val finishIndex = indexOfFirstMethodCall(
         GboardVersionBindings.pointerFinish.ownerDescriptor,
@@ -157,7 +157,7 @@ private fun MutableMethod.requireExact1803PointerOwnerStockShape() {
                 instruction.methodReference()?.let(GboardVersionBindings.pointerPreReset::matches) == true
             } == 1
     ) {
-        "18.0.3 pointer-owner semantic shape drift in $definingClass->$name: " +
+        "pointer-owner semantic shape drift in $definingClass->$name: " +
             "finish=$finishIndex preReset=$preResetIndex registers=${methodImplementation.registerCount}"
     }
 }
@@ -186,32 +186,48 @@ private enum class PointerLifecycleRole(val label: String) {
 private fun MutableMethod.requireSupportedPointerLifecycleStock(
     role: PointerLifecycleRole,
 ) {
-    check(GboardVersionBindings.targetVersion == "18.0.3") {
+    check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported Gboard ${role.label} stock contract for ${GboardVersionBindings.targetVersion}"
     }
-    requireExact1803PointerLifecycleShape(role)
+    requireExactPointerLifecycleShape(role)
 }
 
-private fun MutableMethod.requireExact1803PointerLifecycleShape(role: PointerLifecycleRole) {
+private fun MutableMethod.requireExactPointerLifecycleShape(role: PointerLifecycleRole) {
     val instructions = implementation?.instructions
-        ?: error("No instructions in formal 18.0.3 ${role.label} target")
+        ?: error("No instructions in formal ${role.label} target")
     check(accessFlags == (AccessFlags.PUBLIC.value or AccessFlags.FINAL.value)) {
-        "18.0.3 ${role.label} access drift in $definingClass->$name"
+        "${role.label} access drift in $definingClass->$name"
     }
     when (role) {
         PointerLifecycleRole.FINISH -> {
             val dispatches = instructions.mapNotNull { it.methodReference() }.count { reference ->
-                reference.definingClass == "Lpvj;" && reference.name == "f" &&
+                reference.definingClass == "Lqmg;" && reference.name == "f" &&
                     reference.parameterTypes == GboardVersionBindings.gestureDispatch.parameterTypes &&
                     reference.returnType == GboardVersionBindings.gestureDispatch.returnType
             }
             check(parameterTypes == listOf("J", "I") && dispatches == 1) {
-                "18.0.3 pointer finish dispatch shape drift in $definingClass->$name"
+                "pointer finish dispatch shape drift in $definingClass->$name"
             }
         }
-        PointerLifecycleRole.CANCEL -> check(
-            parameterTypes == listOf("J") && returnInstructionIndices().isNotEmpty()
-        ) { "18.0.3 pointer cancel shape drift in $definingClass->$name" }
+        PointerLifecycleRole.CANCEL -> {
+            check(parameterTypes == listOf("J") && returnInstructionIndices().isNotEmpty()) {
+                "Pointer cancel shape drift in $definingClass->$name"
+            }
+            val first = instructions.firstOrNull() as? TwoRegisterInstruction
+            check(implementation!!.registerCount == 4 && instructions.size == 8 &&
+                instructions[0].opcode == Opcode.IGET_OBJECT &&
+                first?.registerA == 0 && first.registerB == 1 &&
+                instructions[0].isFieldReference("Lqmf;->r:Lqwg;") &&
+                instructions[1].opcode == Opcode.IF_EQZ &&
+                instructions[2].isMethodReference("Lqwg;->a(J)V") &&
+                instructions[3].isMethodReference("Lqmf;->Z()V") &&
+                instructions[4].isLiteralWrite(2, 0) &&
+                instructions[5].isFieldReference("Lqmf;->P:Z") &&
+                instructions[6].isFieldReference("Lqmf;->R:Z") &&
+                instructions[7].opcode == Opcode.RETURN_VOID) {
+                "cancel timestamp/reset sequence drift"
+            }
+        }
         PointerLifecycleRole.RESET -> {
             val cancelIndex = instructions.indexOfFirst { instruction ->
                 instruction.methodReference()?.let(GboardVersionBindings.pointerCancel::matches) == true
@@ -223,7 +239,7 @@ private fun MutableMethod.requireExact1803PointerLifecycleShape(role: PointerLif
                 parameterTypes.isEmpty() && cancelIndex >= 0 &&
                     preResetIndex == cancelIndex + 1 &&
                     instructions.lastOrNull()?.opcode == Opcode.RETURN_VOID
-            ) { "18.0.3 pointer reset shape drift in $definingClass->$name" }
+            ) { "pointer reset shape drift in $definingClass->$name" }
         }
     }
 }
@@ -538,7 +554,7 @@ private fun GboardPointerOwnerTransformationContext.verifyCompleteTransformation
 }
 
 private fun MutableMethod.requireExactPatchedPointerOwnerFingerprint() {
-    check(GboardVersionBindings.targetVersion == "18.0.3") {
+    check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported patched pointer-owner contract for ${GboardVersionBindings.targetVersion}"
     }
     // Exact descriptors, semantic stock checks, selected call order, and
@@ -860,14 +876,14 @@ private val ENGLISH_HELPER_METHODS by lazy { setOf(
         listOf(SOFT_KEY_VIEW_TYPE, "F", "F"),
         "Z",
         AccessFlags.PRIVATE.value or AccessFlags.FINAL.value,
-        "376f69ad84e0010204d729ce09f4092848775e875721797b3f6528723cc8b770",
+        "4e0d9081584387a20252d5c3d74171ef3589fc4ba133eabb29549735f6e778b6",
     ),
     HelperDescriptor(
         "jasondevClearEnglishAnchor",
         emptyList(),
         "V",
         AccessFlags.PRIVATE.value or AccessFlags.FINAL.value,
-        "4e12d6280912adf42d09797a759925f47bba89c612b5b3ae4d15b6b2895afd8d",
+        "9b3493d9c26d5d59d10a1e19e2cf3c4eab998c2bae77720dfd09255a9f5f3621",
     ),
 ) }
 private val ENGLISH_HELPER_METHOD_NAMES by lazy {

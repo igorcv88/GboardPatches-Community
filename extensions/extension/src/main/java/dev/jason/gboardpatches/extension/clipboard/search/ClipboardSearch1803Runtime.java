@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reviewed 18.0.3 bridge from the native clipboard panel to the composite search.
+ * Reviewed 18.8.3 bridge from the native clipboard panel to the composite search.
  * Native model order, IDs, views and callbacks are never changed; the panel only gains a
  * search button, which takes an immutable text snapshot of the current clips.
  */
@@ -31,9 +31,9 @@ public final class ClipboardSearch1803Runtime {
         if (!ClipboardNativeSearch1803.available()) return; // Fails closed: no button.
         try {
             Object adapter = field(keyboard, "c");
-            Object listView = field(keyboard, "l");
+            Object listView = field(keyboard, "m");
             if (adapter == null || !(listView instanceof View recycler)) return;
-            View actions = recycler.getRootView().findViewById(0x7f0b0527);
+            View actions = recycler.getRootView().findViewById(0x7f0b04e1);
             if (!(actions instanceof ViewGroup actionGroup)) return;
             active = new Session(keyboard, adapter, recycler, actionGroup);
             dev.jason.gboardpatches.extension.quicktoolbar.QuickToolbar1803Runtime.clipboardPanel(true);
@@ -45,19 +45,19 @@ public final class ClipboardSearch1803Runtime {
         if (main() && active != null && active.keyboard == keyboard) closeActive();
     }
 
-    /** Lfjk.M(Z): native list refresh. Snapshots are taken on demand, nothing to update. */
+    /** Lfsc.M(Z): native list refresh. Snapshots are taken on demand, nothing to update. */
     public static void changed(Object adapter) { ClipboardPinned1803Runtime.changed(adapter); }
 
     private static boolean traced;
 
     /**
      * Device trace for T1a, once per process and without clip content: the action code of the
-     * back-to-alphabet key (0x7f0b0521) as the panel shows it. Read-only.
+     * back-to-alphabet key (0x7f0b04db) as the panel shows it. Read-only.
      */
     private static void traceBackKey(Object keyboard) {
         if (traced) return;
         try {
-            Object listView = field(keyboard, "l");
+            Object listView = field(keyboard, "m");
             if (!(listView instanceof View recycler)) return;
             Object action = ClipboardNative1803.backKeyAction(recycler.getRootView());
             Integer code = ClipboardNative1803.actionCode(action);
@@ -78,7 +78,7 @@ public final class ClipboardSearch1803Runtime {
     /** Text clips in native order; sensitive clips, headers and non-text items are excluded. */
     static List<ClipboardSearchSurface.Clip> snapshot(Object adapter) throws Exception {
         List<?> items = (List<?>) field(adapter, "n");
-        Class<?> clip = adapter.getClass().getClassLoader().loadClass("fih");
+        Class<?> clip = adapter.getClass().getClassLoader().loadClass("fqz");
         Object recent = staticField(clip, "a"), pinned = staticField(clip, "b"), special = staticField(clip, "c");
         ClipboardSearchController.Section section = ClipboardSearchController.Section.RECENT;
         List<ClipboardSearchSurface.Clip> clips = new ArrayList<>();

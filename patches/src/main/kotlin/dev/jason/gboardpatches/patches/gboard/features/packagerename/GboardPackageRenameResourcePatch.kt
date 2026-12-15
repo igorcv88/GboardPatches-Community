@@ -2,6 +2,8 @@ package dev.jason.gboardpatches.patches.gboard.features.packagerename
 
 import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.resourcePatch
+import dev.jason.gboardpatches.patches.gboard.features.backuprestore.BACKUP_RESTORE_INIT_PROVIDER_AUTHORITY_SUFFIX
+import dev.jason.gboardpatches.patches.gboard.features.backuprestore.BACKUP_RESTORE_INIT_PROVIDER_CLASS
 import dev.jason.gboardpatches.patches.gboard.features.lanftp.LAN_FTP_STATUS_PROVIDER_AUTHORITY_SUFFIX
 import dev.jason.gboardpatches.patches.gboard.features.lanftp.LAN_FTP_STATUS_PROVIDER_CLASS
 import dev.jason.gboardpatches.patches.gboard.shared.ANDROID_NS
@@ -34,7 +36,11 @@ private fun applyManifestPackageOverride() = with(context) {
                 applyGboardPackageRename(
                     manifestDocument = manifestDocument,
                     settingsDocuments = listOf(settingsDocument, legacySettingsDocument),
+                    require1883Manifest = true,
                 )
+                check(manifestDocument.documentElement.getAttribute("package") == GBOARD_PATCHED_PACKAGE_NAME) {
+                    "Package Rename did not produce the expected Community package"
+                }
             }
         }
     }
@@ -171,9 +177,17 @@ internal val GBOARD_PACKAGE_RENAME_MAPPINGS = listOf(
     ),
 )
 
+private val STARTUP_PROVIDER_MAPPING = androidMapping(
+    "provider",
+    "authorities",
+    "$GBOARD_PACKAGE_NAME.androidx-startup",
+    "$GBOARD_PATCHED_PACKAGE_NAME.androidx-startup",
+)
+
 internal fun applyGboardPackageRename(
     manifestDocument: Document,
     settingsDocuments: List<Document>,
+    require1883Manifest: Boolean = false,
 ): GboardPackageRenameResult {
     val rootPackage = manifestDocument.documentElement.getAttribute("package")
     val state = when (rootPackage) {
@@ -202,7 +216,16 @@ internal fun applyGboardPackageRename(
             "${attribute.nodeName}: ${attribute.nodeValue}"
     }
 
-    val selectedAttributes = GBOARD_PACKAGE_RENAME_MAPPINGS.map { mapping ->
+    // Keep historical fixture coverage; the production 18.8.3 path requires the
+    // additional startup authority. Recognize it on any fixture containing it.
+    val startupPresent = allManifestAttributes.any { (element, attribute) ->
+        element.localElementName() == "provider" &&
+            element.attribute(STARTUP_PROVIDER_MAPPING) === attribute &&
+            attribute.value in setOf(STARTUP_PROVIDER_MAPPING.originalValue, STARTUP_PROVIDER_MAPPING.renamedValue)
+    }
+    val mappings = GBOARD_PACKAGE_RENAME_MAPPINGS +
+        if (require1883Manifest || startupPresent) listOf(STARTUP_PROVIDER_MAPPING) else emptyList()
+    val selectedAttributes = mappings.map { mapping ->
         val matchingElements = manifestDocument.getElementsByTagName("*")
             .elements()
             .filter { element -> element.localElementName() == mapping.elementName }
@@ -243,9 +266,11 @@ internal fun applyGboardPackageRename(
         manifestDocument = manifestDocument,
         state = state,
     )
+    val backupProviderAuthority = validateBackupProviderIdentity(manifestDocument, state)
     val allowedPackageAttributes = selectedAttributes + listOfNotNull(
         settingsIdentity.providerAuthority,
         lanFtpStatusProviderAuthority,
+        backupProviderAuthority,
     )
     val unexpectedPackageAttribute = allManifestAttributes.firstOrNull { (_, attribute) ->
         attribute.nodeValue.contains(GBOARD_PACKAGE_NAME) &&
@@ -262,17 +287,38 @@ internal fun applyGboardPackageRename(
     }
 
     sanitizeStandaloneSplitManifest(manifestDocument)
-    selectedAttributes.zip(GBOARD_PACKAGE_RENAME_MAPPINGS).forEach { (attribute, mapping) ->
+    selectedAttributes.zip(mappings).forEach { (attribute, mapping) ->
         attribute.value = mapping.renamedValue
     }
     settingsIdentity.providerAuthority?.value =
         GBOARD_PATCHED_PACKAGE_NAME + GBOARD_PATCHES_SETTINGS_PROVIDER_AUTHORITY_SUFFIX
     lanFtpStatusProviderAuthority?.value =
         GBOARD_PATCHED_PACKAGE_NAME + LAN_FTP_STATUS_PROVIDER_AUTHORITY_SUFFIX
+    backupProviderAuthority?.value =
+        GBOARD_PATCHED_PACKAGE_NAME + BACKUP_RESTORE_INIT_PROVIDER_AUTHORITY_SUFFIX
     settingsIdentity.targetPackages.forEach { attribute ->
         attribute.value = GBOARD_PATCHED_PACKAGE_NAME
     }
     return GboardPackageRenameResult.RENAMED
+}
+
+private fun validateBackupProviderIdentity(
+    manifestDocument: Document,
+    state: PackageState,
+): Attr? {
+    val providers = manifestDocument.getElementsByTagName("*").elements().filter {
+        it.localElementName() == "provider" &&
+            it.androidAttribute("name")?.value == BACKUP_RESTORE_INIT_PROVIDER_CLASS
+    }.toList()
+    check(providers.size <= 1) { "Expected at most one Backup & Restore init provider" }
+    val provider = providers.singleOrNull() ?: return null
+    val authority = provider.androidAttribute("authorities")
+        ?: error("Backup & Restore init provider is missing android:authorities")
+    val expected = state.packageName + BACKUP_RESTORE_INIT_PROVIDER_AUTHORITY_SUFFIX
+    check(authority.value == expected) {
+        "Unexpected Backup & Restore init provider authority '${authority.value}'; expected '$expected'"
+    }
+    return authority
 }
 
 private fun validateLanFtpStatusProviderIdentity(

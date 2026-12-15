@@ -13,7 +13,7 @@ import java.lang.reflect.Method;
 import dev.jason.gboardpatches.extension.editingaccesspoints.GboardEditingAccessPointsSettings;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
 
-/** Only original 18.0.3 members reviewed against APK SHA-256 30992621…05e5b3. */
+/** Only original 18.8.3 members reviewed against APK SHA-256 d328f3d6…092f3b. */
 public final class QuickToolbar1803Runtime {
     private static WeakReference<Object> controller = new WeakReference<>(null);
     private static WeakReference<Object> manager = new WeakReference<>(null);
@@ -76,7 +76,7 @@ public final class QuickToolbar1803Runtime {
         try {
             Object nativeBar = field(value, "j");
             if (controller.get() == value && bar.get() == nativeBar) return;
-            // The 18.0.3 controller does not always expose a View at field j.
+            // The 18.8.3 controller does not always expose a View at field j.
             // A failed binding must not erase the active fallback or its candidate state.
             if (!(nativeBar instanceof View nativeView)) {
                 diagnose("controller bar is not a view");
@@ -88,7 +88,7 @@ public final class QuickToolbar1803Runtime {
             // Replacing an adapter is not a user toggle or a new input session.
             clearBinding();
             controller.clear(); manager.clear(); bar.clear();
-            Object nativeManager = call(value, "G");
+            Object nativeManager = call(value, "u");
             if (nativeManager == null) { diagnose("controller has no manager"); return; }
             controller = new WeakReference<>(value);
             manager = new WeakReference<>(nativeManager);
@@ -98,6 +98,21 @@ public final class QuickToolbar1803Runtime {
             if (candidates != null) onCandidates(candidates);
             scheduleRestore();
         } catch (Throwable failure) { diagnose("controller binding failed: " + failure.getClass().getSimpleName()); clearBinding(); }
+    }
+
+    private static final int HEADER_MENU_KEY = 0x7f0b04f8;
+
+    /** Read only. The contextual binding owns the foreground and may hide the icon subtree. */
+    public static View headerMenuKey(View headerRoot) {
+        View key = headerRoot.findViewById(HEADER_MENU_KEY);
+        if (key == null || key.getVisibility() != View.VISIBLE) return null;
+        if (key == button.get() && binding != null) return key;
+        try {
+            int code = primaryCode(key);
+            return code == -40005 || code == -40006 ? key : null;
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     public static void onCandidates(Object value) {
@@ -111,8 +126,8 @@ public final class QuickToolbar1803Runtime {
                 diagnose(nativeBar == null ? "candidates before favorites bar" : "candidates in another window");
                 return;
             }
-            View left = rootView.findViewById(0x7f0b053e);
-            if (left == null) { diagnose("left header key 0x7f0b053e missing"); clearBinding(); return; }
+            View left = rootView.findViewById(HEADER_MENU_KEY);
+            if (left == null) { diagnose("left header key 0x7f0b04f8 missing"); clearBinding(); return; }
             if (!isToggleCode(primaryCode(left))) { diagnose("left header key has another action"); clearBinding(); return; }
             if (button.get() != left || binding == null) {
                 clearBinding();
@@ -132,7 +147,7 @@ public final class QuickToolbar1803Runtime {
             }
             header = new WeakReference<>(rootView);
             boolean active = rootView.isShown() && rootView.isAttachedToWindow()
-                    && left.isShown() && !((Boolean) field(controller.get(), "p"));
+                    && left.isShown() && !((Boolean) field(controller.get(), "o"));
             boolean hasCandidates = candidateOwner.get() == value && candidateListNonempty
                     && ((Number) field(value, "g")).intValue() > 0;
             if (preferences == null) {
@@ -253,6 +268,7 @@ public final class QuickToolbar1803Runtime {
     public static void clipboardPanel(boolean showing) {
         if (!main()) return;
         clipboardPanel = showing;
+        dev.jason.gboardpatches.extension.secondtoolbar.GboardSecondToolbarRuntime.panelChanged(showing);
         if (!showing) armFrameGuard();
     }
 
@@ -265,7 +281,7 @@ public final class QuickToolbar1803Runtime {
             View root = null;
             // Opening tools may detach the candidate subtree. Bind to the real toolbar first.
             Object target = selectedManager.get();
-            Object holder = field(target, "s");
+            Object holder = field(target, "r");
             Object actualRow = field(holder, "j");
             if (actualRow instanceof View row && row.isAttachedToWindow()) root = row.getRootView();
             if (root == null && field(owner, "c") instanceof View candidate && candidate.isAttachedToWindow()) {
@@ -305,7 +321,7 @@ public final class QuickToolbar1803Runtime {
         if (clipboardPanel || dev.jason.gboardpatches.extension.clipboard.ClipboardNativeSearch1803.isOpen() || applying) return true;
         try {
             Object target = selectedManager.get();
-            Object holder = field(target, "s");
+            Object holder = field(target, "r");
             Object nativeRow = field(holder, "j");
             if (nativeRow instanceof View row) {
                 if (row.isAttachedToWindow() && row.getRootView() != root) return true;
@@ -363,13 +379,13 @@ public final class QuickToolbar1803Runtime {
         return true;
     }
 
-    /** Reviewed Lmln.M(ZZLpfz;Z)V: native ordered favorites, never Lmlh.D (all shortcuts). */
+    /** Reviewed Lmln.M(ZZLpvy;Z)V: native ordered favorites, never Lmlh.D (all shortcuts). */
     private static boolean invokeShowFavorites(Object target) {
         applying = true;
         try {
-            Class<?> reason = target.getClass().getClassLoader().loadClass("pfz");
+            Class<?> reason = target.getClass().getClassLoader().loadClass("pvy");
             Field manual = reason.getDeclaredField("b"); manual.setAccessible(true);
-            Method show = target.getClass().getDeclaredMethod("M", boolean.class, boolean.class, reason, boolean.class);
+            Method show = target.getClass().getDeclaredMethod("B", boolean.class, boolean.class, reason, boolean.class);
             show.setAccessible(true); show.invoke(target, true, false, manual.get(null), false);
             return true;
         } catch (Throwable failure) {
@@ -388,7 +404,7 @@ public final class QuickToolbar1803Runtime {
         if (target == null || applying) return;
         applying = true;
         try {
-            Method hide = target.getClass().getDeclaredMethod("y", boolean.class, boolean.class);
+            Method hide = target.getClass().getDeclaredMethod("x", boolean.class, boolean.class);
             hide.setAccessible(true); hide.invoke(target, false, false);
         } catch (Throwable ignored) { /* Native lifecycle also removes its own bar. */ }
         finally { applying = false; }

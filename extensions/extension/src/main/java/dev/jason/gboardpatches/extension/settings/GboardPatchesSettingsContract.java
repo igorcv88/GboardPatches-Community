@@ -117,6 +117,11 @@ public final class GboardPatchesSettingsContract {
             throw new UnsupportedOperationException("Binary document export is unavailable");
         }
 
+        default void openBinaryDocument(String[] mimeTypes, int maxBytes,
+                BinaryDocumentConsumer documentConsumer) {
+            throw new UnsupportedOperationException("Bounded document import is unavailable");
+        }
+
         default void openBinaryDocument(String[] mimeTypes,
                 BinaryDocumentConsumer documentConsumer) {
             throw new UnsupportedOperationException("Binary document import is unavailable");
@@ -224,6 +229,11 @@ public final class GboardPatchesSettingsContract {
             byte[] data, Runnable completionAction) {
         submit(host, adapter ->
                 adapter.createBinaryDocument(fileName, mimeType, data, completionAction));
+    }
+
+    public static void openBinaryDocument(FeatureHost host, String[] mimeTypes, int maxBytes,
+            BinaryDocumentConsumer documentConsumer) {
+        submit(host, adapter -> adapter.openBinaryDocument(mimeTypes, maxBytes, documentConsumer));
     }
 
     public static void openBinaryDocument(FeatureHost host, String[] mimeTypes,

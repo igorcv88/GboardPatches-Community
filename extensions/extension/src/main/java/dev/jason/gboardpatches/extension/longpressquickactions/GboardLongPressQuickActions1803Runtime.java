@@ -84,7 +84,11 @@ public final class GboardLongPressQuickActions1803Runtime {
                     UNPATCHED_METADATA_MARKERS.put(metadata, Boolean.TRUE);
                     return metadata;
                 }
-                Object patched = handles.appendLongPressAction(context, metadata, action);
+                Object patched = handles.insertLongPressAction(context, metadata, action,
+                        GboardLongPressShortcutPlacement.isFirst(
+                                GboardLongPressQuickActionsSettings.readShortcutPlacement(
+                                        dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext
+                                                .preferencesOrNull(context))));
                 if (patched == null) {
                     UNPATCHED_METADATA_MARKERS.put(metadata, Boolean.TRUE);
                     return metadata;

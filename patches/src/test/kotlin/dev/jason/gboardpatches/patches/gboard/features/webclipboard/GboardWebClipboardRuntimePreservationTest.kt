@@ -93,8 +93,10 @@ class GboardWebClipboardRuntimePreservationTest {
     }
 
     private companion object {
+        // Reviewed 18.8.3 capture guard: require image opt-in, current matching URI,
+        // and non-sensitive, non-echo clipboard content before exporting database inserts.
         const val RUNTIME_JAVA_SHA256 =
-            "1262802DF0B3C465E35380F32970EE2A978BC522FE2F4D9F2C27489D0DE0406D"
+            "2DC8DA436741C890D6F3CB52E2705C1F12570EB0144F03F176A0D9539657FA09"
         const val PORTAL_ASSETS_SHA256 =
             "6319A3F719A278095CA3081D78B4A6F96EC5AD31C06D61C17F268FF1871F5B52"
         const val RESOURCE_SHA256 =

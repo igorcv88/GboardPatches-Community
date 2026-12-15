@@ -7,7 +7,7 @@ import org.junit.Test
 
 class GboardClipboardTargetSourceContractTest {
     @Test
-    fun `production is target-only exact 1803 with pure runtime reads`() {
+    fun `production is target-only exact 1883 with pure runtime reads`() {
         validate(loadSources())
     }
 
@@ -15,22 +15,26 @@ class GboardClipboardTargetSourceContractTest {
     fun `old token wrong member signature and missing target mutations fail`() {
         val stock = loadSources()
         listOf(
-            stock.mutate("Lfik;", "Leun;"),
-            stock.mutate("Lfjv;", "Levu;"),
-            stock.mutate("Lfjk;", "Levn;"),
-            stock.mutate("Lkr;", "Lkl;"),
-            stock.mutate("name = \"l\"", "name = \"k\""),
-            stock.mutate("0x7f1409d3", "0x7f14094c"),
-            stock.mutate("\"fih\"", "\"euk\""),
-            stock.mutate("\"fij\"", "\"eum\""),
-            stock.mutate("receiver.getClass(), \"w\"", "receiver.getClass(), \"y\""),
+            stock.mutate("ITEM_BIND_RETURN_COUNT = 2", "ITEM_BIND_RETURN_COUNT = 1"),
+            stock.mutate("ITEM_BIND_STOCK_REGISTER_COUNT = 16", "ITEM_BIND_STOCK_REGISTER_COUNT = 17"),
+            stock.mutate("CLIPBOARD_RUNTIME_ABORT_ITEM_BIND", "CLIPBOARD_RUNTIME_AFTER_ITEM_BIND"),
+            stock.mutate("code.newLabelForIndex(2), code.newLabelForIndex(4)", "code.newLabelForIndex(1), code.newLabelForIndex(4)"),
+            stock.mutate("Lfrc;", "Leun;"),
+            stock.mutate("Lfsl;", "Levu;"),
+            stock.mutate("Lfsc;", "Levn;"),
+            stock.mutate("Lku;", "Lkl;"),
+            stock.mutate("it.name == \"l\"", "name = \"k\""),
+            stock.mutate("0x7f140914", "0x7f14094c"),
+            stock.mutate("\"fqz\"", "\"euk\""),
+            stock.mutate("\"frb\"", "\"eum\""),
+            stock.mutate("receiver.getClass(), \"y\"", "receiver.getClass(), \"w\""),
             stock.mutate("current.get(1).equals(expected.get(1))", "true"),
             stock.mutate("current.get(2).equals(expected.get(2))", "true"),
             stock.mutate("support.clipTimestamp(handles, items.get(i + 1)) >= cutoff", "false"),
             stock.mutate("name = \"call\"", "name = \"run\""),
-            stock.mutate("name = \"g\"", "name = \"call\""),
+            stock.mutate("name = \"h\"", "name = \"call\""),
             stock.mutate("Object dataHandler = receiver;", "Object dataHandler = null;"),
-            stock.mutate("CLIPBOARD_LOADER_CALLABLE_CLASS = \"Lfik;\"", ""),
+            stock.mutate("CLIPBOARD_LOADER_CALLABLE_CLASS = \"Lfrc;\"", ""),
         ).forEachIndexed { index, mutation ->
             assertThrows("mutation $index", IllegalStateException::class.java) {
                 validate(mutation)
@@ -39,42 +43,49 @@ class GboardClipboardTargetSourceContractTest {
     }
 
     private fun validate(sources: Sources) {
-        requireAll(sources.patchOptions, "Lfik;", "Lfjv;", "Lfjk;", "Lkr;")
+        requireAll(sources.patchOptions, "Lfrc;", "Lfsl;", "Lfsc;", "Lku;")
         requireAll(sources.loaderPatch,
             "CLIPBOARD_LOADER_CALLABLE_CLASS", "name = \"call\"", "emptyList()")
         requireAll(sources.prunePatch,
-            "CLIPBOARD_PRUNE_CALLABLE_CLASS", "name = \"g\"", "returnType = \"V\"",
+            "CLIPBOARD_PRUNE_CALLABLE_CLASS", "name = \"h\"", "returnType = \"V\"",
             "emptyList()")
         requireAll(sources.adapterPatch,
             "CLIPBOARD_ADAPTER_CLASS", "\"F\"", "\"p\"",
             "listOf(RECYCLER_VIEW_HOLDER_CLASS, \"I\")",
-            "ITEM_BIND_ENTRY", "ITEM_BIND_BEFORE_METHOD_DESCRIPTOR",
-            "ITEM_BIND_EXPANDED_REGISTER_COUNT",
-            "expandClipboardItemBindRegisters()", "validateExpandedClipboardItemBind()")
-        requireAll(sources.columnPatch, "name = \"l\"", "parameterTypes = emptyList()")
+            "ITEM_BIND_STOCK_REGISTER_COUNT = 16", "ITEM_BIND_RETURN_COUNT = 2",
+            "target.implementation?.registerCount == ITEM_BIND_STOCK_REGISTER_COUNT",
+            "target.returnInstructionIndices().size == ITEM_BIND_RETURN_COUNT",
+            "CLIPBOARD_STOCK_BIND", "owner.methods.none { it.name == helper }",
+            "target.implementation).toMutable()", "owner.methods.remove(target)",
+            "ITEM_BIND_BEFORE_RUNTIME_CALL, \"p0 .. p2\"",
+            "invoke-direct {p0, p1, p2}", "ITEM_BIND_RUNTIME_CALL, \"p0 .. p2\"",
+            "CLIPBOARD_RUNTIME_ABORT_ITEM_BIND", "move-exception v0", "throw v0",
+            "code.addCatch(\"Ljava/lang/Throwable;\", code.newLabelForIndex(1)",
+            "code.newLabelForIndex(2), code.newLabelForIndex(4)")
+        requireAll(sources.columnPatch, "it.name == \"l\"", "it.parameterTypes.isEmpty()")
         requireAll(sources.runtimeSupport,
-            "CLIPBOARD_LOADER_CALLABLE_CLASS = \"fik\"",
-            "CLIPBOARD_ADAPTER_CLASS = \"fjk\"",
-            "CLIPBOARD_VIEW_HOLDER_CLASS = \"fji\"",
-            "LAST_VISIBLE_TIMESTAMP_PREF_RES_ID = 0x7f1409d3",
-            "receiver.getClass(), \"w\"",
-            "resolveClass(classLoader, \"fil\")",
-            "resolveClass(classLoader, \"fjv\")",
-            "resolveClass(classLoader, \"fih\")",
-            "resolveClass(classLoader, \"fij\")",
-            "resolveClass(classLoader, \"fjo\")",
-            "resolveClass(classLoader, \"qhy\")",
-            "resolveClass(classLoader, \"cdl\")",
+            "CLIPBOARD_LOADER_CALLABLE_CLASS = \"frc\"",
+            "CLIPBOARD_ADAPTER_CLASS = \"fsc\"",
+            "CLIPBOARD_VIEW_HOLDER_CLASS = \"fsa\"",
+            "LAST_VISIBLE_TIMESTAMP_PREF_RES_ID = 0x7f140914",
+            "receiver.getClass(), \"y\"",
+            "resolveClass(classLoader, \"frd\")",
+            "resolveClass(classLoader, \"fsl\")",
+            "resolveClass(classLoader, \"fqz\")",
+            "resolveClass(classLoader, \"frb\")",
+            "resolveClass(classLoader, \"fsg\")",
+            "resolveClass(classLoader, \"qzm\")",
+            "resolveClass(classLoader, \"cgm\")",
+            "declaredField(dataHandlerClass, \"e\")",
             "declaredField(dataHandlerClass, \"f\")",
-            "declaredField(dataHandlerClass, \"g\")",
             "declaredField(adapterClass, \"e\")",
             "declaredField(adapterClass, \"n\")",
             "declaredField(adapterClass, \"o\")",
-            "declaredField(adapterClass, \"y\")",
+            "declaredField(adapterClass, \"p\")",
             "declaredField(clipModelClass, \"c\")",
             "clipIsSensitiveMethod = declaredMethod(clipClass, \"m\")",
             "readClipboardShowSensitiveContent(preferences)",
-            "declaredMethod(dataHandlerClass, \"t\"",
+            "declaredMethod(dataHandlerClass, \"A\"",
             "declaredMethod(preferencesClass, \"I\"",
             "declaredMethod(preferenceBaseClass, \"s\"",
             "timestampToEpochMillis(handles.clipTimestampField.get(clip))")
@@ -96,7 +107,7 @@ class GboardClipboardTargetSourceContractTest {
             "Leun;", "Levu;", "Levn;", "Lkl;", "0x7f14094c",
             "\"eln\"", "\"emr\"", "\"emk\"", "\"elo\"", "\"emy\"",
             "\"elk\"", "\"elm\"", "\"emo\"", "\"oql\"", "\"bze\"",
-            "name = \"k\"", "receiver.getClass(), \"y\"",
+            "name = \"k\"", "receiver.getClass(), \"w\"",
             "pruneCallableOwnerField",
             "expectedRecent > currentRecent", "expectedPinned > currentPinned",
             "expectedSize > currentSize",
@@ -136,7 +147,7 @@ class GboardClipboardTargetSourceContractTest {
         read("patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardLoaderPatch.kt"),
         read("patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardPrunePatch.kt"),
         read("patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardAdapterPatch.kt"),
-        read("patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardColumnCountPatch.kt"),
+        read("patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardGridPatch.kt"),
         read("extensions/extension/src/main/java/dev/jason/gboardpatches/extension/clipboard/runtime/GboardClipboardRuntimeSupport.java"),
         read("extensions/extension/src/main/java/dev/jason/gboardpatches/extension/clipboard/runtime/hooks/GboardClipboardPruneHookAdapter.java"),
         read("extensions/extension/src/main/java/dev/jason/gboardpatches/extension/clipboard/runtime/hooks/GboardClipboardUiHookAdapter.java"),

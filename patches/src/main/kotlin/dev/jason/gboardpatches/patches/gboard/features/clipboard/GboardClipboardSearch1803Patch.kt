@@ -1,5 +1,7 @@
 package dev.jason.gboardpatches.patches.gboard.features.clipboard
 
+import dev.jason.gboardpatches.patches.gboard.shared.generated.GboardVersionBindings as Profile
+
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
 import dev.jason.gboardpatches.patches.gboard.shared.applyVoidExitLifecycleDelegate
@@ -11,27 +13,25 @@ import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallEmitt
 import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallId
 import dev.jason.gboardpatches.patches.shared.Constants.COMPATIBILITY_GBOARD
 
-/** Reviewed 18.0.3 InputMethodService owner (same target as the editing lifecycle). */
-private const val INPUT_METHOD_SERVICE_OWNER = "Loup;"
-// The receiver is LatinIME -> Leqy -> Loup. Calling the Loup implementation is not
-// guaranteed if a more derived class overrides the callback on a compatible APK.
+/** Reviewed 18.8.3 InputMethodService owner (same target as the editing lifecycle). */
+private const val INPUT_METHOD_SERVICE_OWNER = "Lpki;"
+// Select the most-derived declaration, since the superclass callback might not run.
 private val INSETS_DISPATCH_OWNERS = listOf(
-    "Lcom/google/android/apps/inputmethod/latin/LatinIME;", "Leqy;", INPUT_METHOD_SERVICE_OWNER,
+    "Lcom/google/android/apps/inputmethod/latin/LatinIME;", "Leva;", INPUT_METHOD_SERVICE_OWNER,
 )
 
 internal val gboardClipboardSearch1803Patch = bytecodePatch(
     description = "Clipboard search on the native alphabet keyboard with results above it.",
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
-    dependsOn(gboardClipboardPinned1803Patch, gboardTermuxClipboardDiagnosticsPatch)
+    dependsOn(gboardClipboardSelectAllPatch, gboardClipboardPinned1803Patch, gboardTermuxClipboardDiagnosticsPatch)
     execute {
         findMutableMethodOrThrow(INPUT_METHOD_SERVICE_OWNER, "onStartInputView", "V",
             listOf("Landroid/view/inputmethod/EditorInfo;", "Z"))
             .applyVoidExitLifecycleDelegate(RuntimeCallId.CLIPBOARD_NATIVE_SEARCH_INPUT_STARTED, "p0 .. p0")
         // InputView's Ljqy interceptor can consume the event before any SoftKeyboardView.
         // Handle the search gesture before that interceptor, in the input viewport coordinates.
-        val touch = findMutableMethodOrThrow("Lcom/google/android/libraries/inputmethod/inputview/InputView;",
-            "dispatchTouchEvent", "Z", listOf("Landroid/view/MotionEvent;"))
+        val touch = findMutableMethodOrThrow(Profile.communitySearchTouch)
         val touchCall = RuntimeCallId.CLIPBOARD_SEARCH_TOUCH
         check(touch.implementation!!.registerCount == 7) { "Unreviewed keyboard touch registers" }
         if (touch.implementation!!.instructions.none { it.isMethodReference(touchCall.encodedAbi) }) {
@@ -45,7 +45,7 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
             """.trimIndent())
         }
         // M reuses p0 for G():mln before RETURN_VOID. Capture the mlh receiver at entry.
-        val controller = findMutableMethodOrThrow("Lmlh;", "M", "V", listOf("Landroid/view/View;"))
+        val controller = findMutableMethodOrThrow(Profile.communitySearchController)
         val capture = RuntimeCallId.CLIPBOARD_NATIVE_SEARCH_CONTROLLER
         if (controller.implementation!!.instructions.none { it.isMethodReference(capture.encodedAbi) }) {
             controller.addInstructions(0, RuntimeCallEmitter.invoke(capture, "p0 .. p0"))
@@ -53,10 +53,9 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
         check(controller.implementation!!.instructions.first().isMethodReference(capture.encodedAbi)) {
             "Clipboard controller must be captured before M overwrites its receiver"
         }
-        findMutableMethodOrThrow(CLIPBOARD_KEYBOARD_CLASS, "e", "V",
-            listOf("Landroid/view/inputmethod/EditorInfo;", "Ljava/lang/Object;"))
+        findMutableMethodOrThrow(Profile.clipboardLayoutBuilt)
             .applyVoidExitLifecycleDelegate(RuntimeCallId.CLIPBOARD_SEARCH_OPENED, "p0 .. p0")
-        val close = findMutableMethodOrThrow(CLIPBOARD_KEYBOARD_CLASS, "h", "V", emptyList())
+        val close = findMutableMethodOrThrow(Profile.clipboardSelectAllClose)
         val call = RuntimeCallId.CLIPBOARD_SEARCH_CLOSED
         val count = close.implementation!!.instructions.count { it.isMethodReference(call.encodedAbi) }
         check(count <= 1) { "Duplicate clipboard search teardown" }
@@ -80,7 +79,7 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
             check(existing <= 1) { "Duplicate clipboard search session end in $name" }
             if (existing == 0) method.addInstructions(0, RuntimeCallEmitter.invoke(end, ""))
         }
-        // Loup declares onKeyDown/onKeyUp (0x4db8a0 / 0x4dbb1c): Back first closes an open search.
+        // The IME declares onKeyDown/onKeyUp: Back first closes an open search.
         val back = RuntimeCallId.CLIPBOARD_NATIVE_SEARCH_BACK
         listOf("onKeyDown", "onKeyUp").forEach { name ->
             val method = findMutableMethodOrThrow(
@@ -107,23 +106,22 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
             }
         }
         // Patch the *virtual dispatch winner*, not an assumed superclass. If a subclass
-        // overrides onComputeInsets without calling Loup, the old hook never runs and the
-        // search panel is drawn outside the touchable IME window (taps reach the editor).
-        // On the exact 18.0.3 target Loup is known to declare the method; subclasses are
-        // checked defensively and the most-derived declaration wins.
+        // overrides onComputeInsets without invoking its superclass, the old hook never runs.
+        // The observed 18.8.3 Morphe target is pki with one normal return.
         val insetsParameters = listOf("Landroid/inputmethodservice/InputMethodService\$Insets;")
         val insets = INSETS_DISPATCH_OWNERS.firstNotNullOfOrNull { owner ->
             runCatching { mutableClass(owner) }.getOrNull()?.methods?.firstOrNull {
                 it.name == "onComputeInsets" && it.returnType == "V" && it.parameterTypes == insetsParameters
                         && it.implementation != null
             }
-        } ?: error("Missing 18.0.3 onComputeInsets dispatch target")
+        } ?: error("Missing 18.8.3 onComputeInsets dispatch target")
+        check(insets.definingClass == INPUT_METHOD_SERVICE_OWNER) {
+            "Unreviewed 18.8.3 insets dispatch owner: ${insets.definingClass}"
+        }
         val begin = RuntimeCallId.CLIPBOARD_NATIVE_SEARCH_INSETS_BEGIN
         val begins = insets.implementation!!.instructions.count { it.isMethodReference(begin.encodedAbi) }
         check(begins <= 1) { "Duplicate clipboard search insets capture" }
-        // Original 18.0.3 onComputeInsets uses 21 registers and 2 parameter words:
-        // p1 resolves to v20, outside invoke-static (35c)'s 4-bit register limit.
-        // Force the /range encoding so the Morphe inline Smali compiler accepts it.
+        // Use /range for the Insets parameter independently of the register count.
         if (begins == 0) insets.addInstructions(0, RuntimeCallEmitter.invoke(begin, "p1 .. p1"))
         else check(insets.implementation!!.instructions.first().isMethodReference(begin.encodedAbi))
         // The original Gboard control flow jumps DIRECTLY to RETURN_VOID, including
@@ -132,10 +130,9 @@ internal val gboardClipboardSearch1803Patch = bytecodePatch(
         // Replace each branch-target return with NOP, and put delegate+return AFTER it.
         // Every predecessor (fallthrough, goto or conditional jump) must now cross NOP
         // and the delegate, while retaining its exact original target location.
-        // p1 is v20 on this APK. Unlike v1 (overwritten by native logging), it is
-        // preserved across both native return paths; /range handles the high register.
+        // Keep the exact observed return count; do not silently accept an unknown shape.
         insets.applyVoidExitTargetSafeDelegate(
-            RuntimeCallId.CLIPBOARD_NATIVE_SEARCH_INSETS, "p1 .. p1", expectedReturns = 2,
+            RuntimeCallId.CLIPBOARD_NATIVE_SEARCH_INSETS, "p1 .. p1", expectedReturns = 1,
         )
     }
 }

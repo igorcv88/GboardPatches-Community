@@ -41,16 +41,11 @@ internal enum class GboardFlagFamilyFeature(
     INLINE_SUGGESTIONS(
         30,
         RuntimeCallId.INLINE_SUGGESTIONS_RUNTIME_APPLY_FLAG_VALUE,
-        GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
+        GboardFlagFamilyArgumentShape.RECEIVER_AND_RESULT,
     ),
     KEY_SHAPE_SELECTION(
         40,
         RuntimeCallId.KEY_SHAPE_SELECTION_RUNTIME_APPLY_FLAG_VALUE,
-        GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
-    ),
-    ACCESS_POINTS_MENU_STYLE(
-        100,
-        RuntimeCallId.ACCESS_POINTS_MENU_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
         GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
     ),
     ADVANCED_VOICE_TYPING(
@@ -62,11 +57,6 @@ internal enum class GboardFlagFamilyFeature(
         300,
         RuntimeCallId.AI_WRITING_TOOLS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
         GboardFlagFamilyArgumentShape.RECEIVER_AND_RESULT,
-    ),
-    CHANGE_EMOJI_SIZE(
-        400,
-        RuntimeCallId.EMOJI_SIZE_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
-        GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
     ),
     CLIPBOARD_CUSTOM_CHARACTER_LIMIT(
         500,
@@ -103,9 +93,29 @@ internal enum class GboardFlagFamilyFeature(
         RuntimeCallId.FLOW_MODE_RUNTIME_APPLY_FLAG_VALUE,
         GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
     ),
-    QUICK_INSERT(
-        1200,
-        RuntimeCallId.QUICK_INSERT_RUNTIME_APPLY_FLAG_VALUE,
+    KEYPRESS_HAPTICS(
+        1400,
+        RuntimeCallId.KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE,
+        GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
+    ),
+    EMOJI_KITCHEN_BROWSE(
+        1600,
+        RuntimeCallId.EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE,
+        GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
+    ),
+    LANGUAGE_MODELS(
+        5,
+        RuntimeCallId.LANGUAGE_MODELS_RUNTIME_APPLY_FLAG_VALUE,
+        GboardFlagFamilyArgumentShape.RECEIVER_AND_RESULT,
+    ),
+    EDGE_TO_EDGE_KEYBOARD(
+        1700,
+        RuntimeCallId.EDGE_TO_EDGE_KEYBOARD_RUNTIME_APPLY_FLAG_VALUE,
+        GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
+    ),
+    GBOARD_DATA_BACKUP(
+        1500,
+        RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE,
         GboardFlagFamilyArgumentShape.FLAG_NAME_AND_RESULT,
     ),
     ACCESS_POINT_COUNT(
@@ -232,6 +242,7 @@ private data class GboardFlagFamilyTransformationPlan(
             receiverPreservationIndex,
             "move-object v$RECEIVER_SCRATCH_REGISTER, p0",
         )
+        method.protectGuardedFlagCalls()
     }
 
     companion object {
@@ -280,9 +291,18 @@ private data class GboardFlagFamilyTransformationPlan(
                 flagNameScratch = FLAG_NAME_SCRATCH_REGISTER.takeIf { needsFlagName },
             )
 
+            val snapshots = instructions.filter { instruction ->
+                val load = instruction as? TwoRegisterInstruction
+                val field = (instruction as? ReferenceInstruction)?.reference as? FieldReference
+                instruction.opcode.name.normalized() == "IGET_OBJECT" &&
+                    load?.registerA == 0 && load.registerB == receiverRegister &&
+                    field?.definingClass == "Lomn;" && field.name == "f" && field.type == "Lomw;"
+            }
+            check(snapshots.size == 1) { "flag snapshot carrier drift" }
+
             val resultMaterializationIndex = instructions.indices.singleOrNull { index ->
                 instructions[index].isFormal1803ResultMaterialization(receiverRegister)
-            } ?: error("Could not resolve exact 18.0.3 nxw#g result materialization")
+            } ?: error("Could not resolve exact 18.8.3 omn#g result materialization")
             check(resultMaterializationIndex < returnIndices.single()) {
                 "18.0.3 flag result materialization must precede RETURN_OBJECT"
             }
@@ -321,7 +341,7 @@ private data class GboardFlagFamilyTransformationPlan(
                         familyCallIndices = familyCallIndices,
                         registers = registers,
                         resultMaterializationIndex = resultMaterializationIndex,
-                    ) -> GboardFlagFamilyTransformationState.PATCHED
+                    ) && method.hasGuardedFlagCalls() -> GboardFlagFamilyTransformationState.PATCHED
                 else -> error(
                     "Malformed or extraneous flag-family transformation before mutation: " +
                         "receiverMoves=$receiverMoves, familyCalls=$familyCallIndices, " +
@@ -470,7 +490,7 @@ private fun com.android.tools.smali.dexlib2.iface.instruction.Instruction
     return opcode.name.normalized() == "IGET_OBJECT" &&
         load.registerA == receiverRegister &&
         load.registerB == FLAG_NAME_SCRATCH_REGISTER &&
-        field.definingClass == "Lnyf;" && field.name == "c" &&
+        field.definingClass == "Lomw;" && field.name == "a" &&
         field.type == "Ljava/lang/Object;"
 }
 
@@ -523,6 +543,21 @@ private fun MethodReference.matches(abi: RuntimeAbi): Boolean =
 private fun String.normalized(): String = uppercase().replace('-', '_').replace('/', '_')
 
 private fun emitFlagFamilyRuntimeCall(call: RuntimeCallId, registers: String): String = when (call) {
+    RuntimeCallId.KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
+        RuntimeCallId.KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE, registers,
+    )
+    RuntimeCallId.EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
+        RuntimeCallId.EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE, registers,
+    )
+    RuntimeCallId.LANGUAGE_MODELS_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
+        RuntimeCallId.LANGUAGE_MODELS_RUNTIME_APPLY_FLAG_VALUE, registers,
+    )
+    RuntimeCallId.EDGE_TO_EDGE_KEYBOARD_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
+        RuntimeCallId.EDGE_TO_EDGE_KEYBOARD_RUNTIME_APPLY_FLAG_VALUE, registers,
+    )
+    RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
+        RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE, registers,
+    )
     RuntimeCallId.ACCESS_POINT_COUNT_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
         RuntimeCallId.ACCESS_POINT_COUNT_RUNTIME_APPLY_FLAG_VALUE,
         registers,
@@ -530,11 +565,6 @@ private fun emitFlagFamilyRuntimeCall(call: RuntimeCallId, registers: String): S
     RuntimeCallId.ACCESSIBILITY_LAYOUT_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE ->
         RuntimeCallEmitter.invoke(
             RuntimeCallId.ACCESSIBILITY_LAYOUT_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
-            registers,
-        )
-    RuntimeCallId.ACCESS_POINTS_MENU_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE ->
-        RuntimeCallEmitter.invoke(
-            RuntimeCallId.ACCESS_POINTS_MENU_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
             registers,
         )
     RuntimeCallId.ADVANCED_VOICE_RUNTIME_AFTER_FLAG_VALUE -> RuntimeCallEmitter.invoke(
@@ -570,10 +600,6 @@ private fun emitFlagFamilyRuntimeCall(call: RuntimeCallId, registers: String): S
         RuntimeCallId.DEVICE_INTELLIGENCE_RUNTIME_APPLY_FLAG_VALUE,
         registers,
     )
-    RuntimeCallId.EMOJI_SIZE_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE -> RuntimeCallEmitter.invoke(
-        RuntimeCallId.EMOJI_SIZE_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
-        registers,
-    )
     RuntimeCallId.FEATURE_FLAGS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE -> RuntimeCallEmitter.invoke(
         RuntimeCallId.FEATURE_FLAGS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
         registers,
@@ -598,10 +624,6 @@ private fun emitFlagFamilyRuntimeCall(call: RuntimeCallId, registers: String): S
         RuntimeCallId.OCR_RUNTIME_APPLY_FLAG_VALUE,
         registers,
     )
-    RuntimeCallId.QUICK_INSERT_RUNTIME_APPLY_FLAG_VALUE -> RuntimeCallEmitter.invoke(
-        RuntimeCallId.QUICK_INSERT_RUNTIME_APPLY_FLAG_VALUE,
-        registers,
-    )
     else -> error("Runtime call $call does not belong to the flag family")
 }
 
@@ -617,9 +639,13 @@ private const val FORMAL_18_0_3_REGISTER_COUNT = 3
 private const val MAX_MOVE_RESULT_OBJECT_REGISTER = 255
 
 private val ALL_FLAG_FAMILY_RUNTIME_CALLS: Set<RuntimeCallId> = setOf(
+    RuntimeCallId.KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE,
+    RuntimeCallId.EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE,
+    RuntimeCallId.LANGUAGE_MODELS_RUNTIME_APPLY_FLAG_VALUE,
+    RuntimeCallId.EDGE_TO_EDGE_KEYBOARD_RUNTIME_APPLY_FLAG_VALUE,
+    RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.ACCESS_POINT_COUNT_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.ACCESSIBILITY_LAYOUT_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
-    RuntimeCallId.ACCESS_POINTS_MENU_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
     RuntimeCallId.ADVANCED_VOICE_RUNTIME_AFTER_FLAG_VALUE,
     RuntimeCallId.AI_WRITING_TOOLS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
     RuntimeCallId.BLUETOOTH_MICROPHONE_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
@@ -627,12 +653,46 @@ private val ALL_FLAG_FAMILY_RUNTIME_CALLS: Set<RuntimeCallId> = setOf(
     RuntimeCallId.CLOSE_PROACTIVE_SUGGESTIONS_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.CURSOR_TRACKPAD_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
     RuntimeCallId.DEVICE_INTELLIGENCE_RUNTIME_APPLY_FLAG_VALUE,
-    RuntimeCallId.EMOJI_SIZE_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
     RuntimeCallId.FEATURE_FLAGS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE,
     RuntimeCallId.FLOW_MODE_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.GRAMMAR_CHECKER_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.INLINE_SUGGESTIONS_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.KEY_SHAPE_SELECTION_RUNTIME_APPLY_FLAG_VALUE,
     RuntimeCallId.OCR_RUNTIME_APPLY_FLAG_VALUE,
-    RuntimeCallId.QUICK_INSERT_RUNTIME_APPLY_FLAG_VALUE,
 )
+
+private val GUARDED_FLAG_FAMILY_CALLS = setOf(RuntimeCallId.KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE,
+    RuntimeCallId.EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE,
+    RuntimeCallId.LANGUAGE_MODELS_RUNTIME_APPLY_FLAG_VALUE,
+    RuntimeCallId.EDGE_TO_EDGE_KEYBOARD_RUNTIME_APPLY_FLAG_VALUE,
+    RuntimeCallId.GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE)
+
+/** Ignore an extension linkage/initialization failure without clobbering the three live registers. */
+internal fun MutableMethod.protectGuardedFlagCalls() {
+    val code = checkNotNull(implementation)
+    val calls = code.instructions.indices.filter { index ->
+        code.instructions[index].runtimeCallId() in GUARDED_FLAG_FAMILY_CALLS
+    }
+    calls.forEach { index ->
+        check(code.instructions[index + 1].opcode.name.normalized() == "MOVE_RESULT_OBJECT")
+        val resume = code.newLabelForIndex(index + 2)
+        code.addCatch("Ljava/lang/Throwable;", code.newLabelForIndex(index), resume, resume)
+    }
+}
+
+private fun MutableMethod.hasGuardedFlagCalls(): Boolean {
+    val code = checkNotNull(implementation)
+    val instructions = code.instructions
+    return instructions.indices.filter { index ->
+        instructions[index].runtimeCallId() in GUARDED_FLAG_FAMILY_CALLS
+    }.all { index ->
+        val start = instructions.take(index).sumOf { it.codeUnits }
+        val end = start + instructions.drop(index).take(2).sumOf { it.codeUnits }
+        code.tryBlocks.count { block ->
+            block.startCodeAddress == start && block.codeUnitCount == end - start &&
+                block.exceptionHandlers.singleOrNull()?.let { handler ->
+                    handler.exceptionType == "Ljava/lang/Throwable;" && handler.handlerCodeAddress == end
+                } == true
+        } == 1
+    }
+}

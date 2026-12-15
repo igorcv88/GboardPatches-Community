@@ -17,14 +17,14 @@ import static org.junit.Assert.*;
 @Config(sdk=33, manifest=Config.NONE)
 public class ClipboardSearch1803RuntimeTest {
     public static final class Adapter { public final List<Object> n = new ArrayList<>(); }
-    public static final class Keyboard { public Adapter c; public View l; }
+    public static final class Keyboard { public Adapter c; public View m; }
 
     private static Object header(Class<?> type, String name) throws Exception {
         java.lang.reflect.Field field=type.getDeclaredField(name); field.setAccessible(true); return field.get(null);
     }
 
     @Test public void snapshotKeepsNativeOrderAndSectionsAndNeverCopiesSensitiveText() throws Exception {
-        Class<?> clip=Class.forName("fih");
+        Class<?> clip=Class.forName("fqz");
         Object a=header(clip,"a"), b=header(clip,"b"), c=header(clip,"c");
         java.lang.reflect.Constructor<?> constructor=clip.getDeclaredConstructor(long.class,String.class,boolean.class);
         constructor.setAccessible(true);
@@ -49,11 +49,11 @@ public class ClipboardSearch1803RuntimeTest {
         assertTrue(ClipboardNativeSearch1803.available());
         Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
         LinearLayout root=new LinearLayout(activity);
-        LinearLayout actions=new LinearLayout(activity); actions.setId(0x7f0b0527); root.addView(actions);
+        LinearLayout actions=new LinearLayout(activity); actions.setId(0x7f0b04e1); root.addView(actions);
         FrameLayout body=new FrameLayout(activity); root.addView(body);
         View recycler=new View(activity); body.addView(recycler);
         activity.setContentView(root);
-        Keyboard keyboard=new Keyboard(); keyboard.c=new Adapter(); keyboard.l=recycler;
+        Keyboard keyboard=new Keyboard(); keyboard.c=new Adapter(); keyboard.m=recycler;
         ClipboardSearch1803Runtime.opened(keyboard);
         assertEquals(1, actions.getChildCount());
         assertEquals("Search clipboard", actions.getChildAt(0).getContentDescription());

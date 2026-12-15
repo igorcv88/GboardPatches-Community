@@ -13,6 +13,10 @@ public final class GboardSettingsText {
     private GboardSettingsText() {
     }
 
+    public static String getInLanguage(int resId, String languageTag) {
+        return resolveStableText(resId, normalizeLanguageTag(languageTag));
+    }
+
     public static String get(Context context, int resId) {
         String stableText = resolveStableText(context, resId);
         if (stableText != null) {
@@ -129,9 +133,7 @@ public final class GboardSettingsText {
         }
         if (languageTag != null && !languageTag.isBlank()) {
             Locale locale = Locale.forLanguageTag(languageTag);
-            if (isTraditionalChinese(locale)) {
-                return LANGUAGE_TRADITIONAL_CHINESE;
-            }
+            return GboardSettingsLocaleManager.resolveEffectiveLanguageTag("system", locale);
         }
         return LANGUAGE_ENGLISH;
     }

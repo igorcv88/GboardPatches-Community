@@ -46,7 +46,12 @@ public final class GboardAccessPointContributions1803Runtime {
         return result;
     }
 
+    private static volatile java.lang.ref.WeakReference<Object> active = new java.lang.ref.WeakReference<>(null);
+
+    public static Object activeController() { return active.get(); }
+
     public static void afterControllerCreated(Object controller, Context context) {
+        active = new java.lang.ref.WeakReference<>(controller);
         try {
             synchronizeControllerOrderCatalog(controller, context);
         } catch (Throwable failure) {
@@ -89,7 +94,7 @@ public final class GboardAccessPointContributions1803Runtime {
         if (orderHelper == null) {
             return;
         }
-        Field masterCatalogField = orderHelper.getClass().getDeclaredField("c");
+        Field masterCatalogField = orderHelper.getClass().getDeclaredField("b");
         masterCatalogField.setAccessible(true);
         Object stockCatalog = masterCatalogField.get(orderHelper);
         Object expandedCatalog = includeOrderCatalog(context, stockCatalog);

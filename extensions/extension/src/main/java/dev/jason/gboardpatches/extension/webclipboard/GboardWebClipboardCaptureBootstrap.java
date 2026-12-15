@@ -205,6 +205,11 @@ public final class GboardWebClipboardCaptureBootstrap {
             if (uri == null || !"content".equalsIgnoreCase(uri.getScheme())) {
                 return;
             }
+            // An insert can be a restore or a private clip. Never export a database URI alone.
+            if (!WebClipboardPreferences.imagesEnabled(WebClipboardPreferences.preferences(context))) return;
+            ClipData current = currentClipboardData(context.getSystemService(ClipboardManager.class));
+            if (current == null || WebClipboardPreferences.sensitive(current) || isWebClipboardEcho(current)
+                    || !uri.equals(extractImageClipUri(context, current))) return;
             String declaredMime = null;
             try {
                 declaredMime = context.getContentResolver().getType(uri);

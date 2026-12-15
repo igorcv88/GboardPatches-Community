@@ -7,6 +7,7 @@ import dev.jason.gboardpatches.patches.gboard.features.backuprestore.BACKUP_REST
 import dev.jason.gboardpatches.patches.gboard.features.backuprestore.applyGboardBackupRestoreManifest
 import dev.jason.gboardpatches.patches.gboard.features.backuprestore.gboardBackupRestoreFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.backuprestore.gboardBackupRestoreManifestPatch
+import dev.jason.gboardpatches.patches.gboard.features.backuprestore.gboardDataBackupFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.shared.ANDROID_NS
 import dev.jason.gboardpatches.patches.gboard.shared.gboardPatchesSettingsPatch
 import java.io.ByteArrayInputStream
@@ -23,7 +24,7 @@ class GboardBackupRestorePatchContractTest {
     private val repositoryRoot = repositoryRoot()
 
     @Test
-    fun `public patch is independent version neutral and enabled by default`() {
+    fun `public patch is composed with the data flag and enabled by default`() {
         val patch = gboardBackupRestorePatch
 
         assertEquals("Backup & Restore", patch.name)
@@ -33,6 +34,7 @@ class GboardBackupRestorePatchContractTest {
                 gboardPatchesSettingsPatch,
                 gboardBackupRestoreFeatureMarkerPatch,
                 gboardBackupRestoreManifestPatch,
+                gboardDataBackupFlagValuePatch,
             ),
             patch.dependencies,
         )
@@ -43,10 +45,13 @@ class GboardBackupRestorePatchContractTest {
         val feature = catalog.getAsJsonArray("features").map { it.asJsonObject }.single {
             it["feature_id"].asString == "backup_restore"
         }
-        assertEquals("version-neutral-extension", feature["migration_scope"].asString)
-        assertTrue(feature.getAsJsonArray("target_family_ids").isEmpty)
+        assertEquals("version-sensitive", feature["migration_scope"].asString)
+        assertEquals("flag.reader", feature.getAsJsonArray("target_family_ids").single().asString)
         assertEquals(BACKUP_RESTORE_FEATURE_MARKER, feature["feature_marker"].asString)
-        val contribution = feature.getAsJsonArray("contributions").single().asJsonObject
+        val contributions = feature.getAsJsonArray("contributions")
+        assertEquals(2, contributions.size())
+        assertEquals("flag_bool_getter", contributions[1].asJsonObject["anchor_family_id"].asString)
+        val contribution = contributions[0].asJsonObject
         assertEquals("resource_only", contribution["anchor_family_id"].asString)
         assertTrue(contribution.getAsJsonArray("required_bindings").isEmpty)
         assertTrue(contribution.getAsJsonArray("runtime_calls").isEmpty)

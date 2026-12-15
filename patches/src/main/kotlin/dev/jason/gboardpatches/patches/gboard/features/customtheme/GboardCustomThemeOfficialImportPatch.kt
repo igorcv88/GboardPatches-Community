@@ -28,18 +28,20 @@ internal val gboardCustomThemeOfficialImportPatch = bytecodePatch(
             RuntimeCallId.CUSTOM_THEME_RUNTIME_INTERCEPT_PLUS,
             "p0 .. p3",
             "custom_theme_plus_continue",
+            CUSTOM_THEME_PLUS_REGISTER_COUNT,
         )
         resultHandler.applyCustomThemeGuard(
             RuntimeCallId.CUSTOM_THEME_RUNTIME_HANDLE_ACTIVITY_RESULT,
             "p0 .. p3",
             "custom_theme_result_continue",
+            CUSTOM_THEME_RESULT_REGISTER_COUNT,
         )
     }
 }
 
 context(context: app.morphe.patcher.patch.BytecodePatchContext)
 private fun validateCustomThemeTargetContract(): Pair<MutableMethod, MutableMethod> = with(context) {
-    check(GboardVersionBindings.targetVersion == "18.0.3") {
+    check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported Custom Theme stock contract for ${GboardVersionBindings.targetVersion}"
     }
     val publicFinal = AccessFlags.PUBLIC.value or AccessFlags.FINAL.value
@@ -58,11 +60,11 @@ private fun validateCustomThemeTargetContract(): Pair<MutableMethod, MutableMeth
     }
     plusHandler.requireStockFingerprintUnlessPatched(
         RuntimeCallId.CUSTOM_THEME_RUNTIME_INTERCEPT_PLUS,
-        CUSTOM_THEME_PLUS_1803_FINGERPRINT,
+        CUSTOM_THEME_PLUS_FINGERPRINT,
     )
     resultHandler.requireStockFingerprintUnlessPatched(
         RuntimeCallId.CUSTOM_THEME_RUNTIME_HANDLE_ACTIVITY_RESULT,
-        CUSTOM_THEME_RESULT_1803_FINGERPRINT,
+        CUSTOM_THEME_RESULT_FINGERPRINT,
     )
     findMutableMethodOrThrow(GboardVersionBindings.customThemeValidator).let { method ->
         check(method.accessFlags == publicStatic && method.implementation != null) {
@@ -92,26 +94,29 @@ internal fun MutableMethod.requireStockFingerprintUnlessPatched(
     if (implementation!!.instructions.any { it.isMethodReference(runtimeReference) }) return
     val actual = gboardStructuralFingerprint()
     check(actual == expected) {
-        "Unexpected 18.0.3 Custom Theme fingerprint for $definingClass->$name: " +
+        "Unexpected Custom Theme fingerprint for $definingClass->$name: " +
             "$actual != $expected"
     }
 }
 
-internal const val CUSTOM_THEME_PLUS_1803_FINGERPRINT =
-    "c93fe4d484e830e3d10dc1fda0aaf3d9467152757907723ba141bf9ae77d47aa"
-internal const val CUSTOM_THEME_RESULT_1803_FINGERPRINT =
-    "9e1594b994de881acd8e2f42ec66db00a08bcd73a397c32f849d46b2625c8d6e"
+internal const val CUSTOM_THEME_PLUS_FINGERPRINT =
+    "ef349452f40771876b01246919c0e86d2071af62b115ceb2b9bbd085ab77a731"
+internal const val CUSTOM_THEME_PLUS_REGISTER_COUNT = 6
+internal const val CUSTOM_THEME_RESULT_REGISTER_COUNT = 5
+internal const val CUSTOM_THEME_RESULT_FINGERPRINT =
+    "f2181b60cf4ba51678ab01b7dfe71f87dcad10208daaa1b4de9e421ee0791bf5"
 
 private fun MutableMethod.applyCustomThemeGuard(
     call: RuntimeCallId,
     registers: String,
     labelName: String,
+    expectedRegisterCount: Int,
 ) {
     check(accessFlags == (AccessFlags.PUBLIC.value or AccessFlags.FINAL.value)) {
         "Unexpected access flags for $definingClass->$name"
     }
     val implementation = implementation ?: error("No implementation in $definingClass->$name")
-    check(implementation.registerCount == 5) {
+    check(implementation.registerCount == expectedRegisterCount) {
         "Unexpected register count in $definingClass->$name: ${implementation.registerCount}"
     }
     val abi = RuntimeAbiCatalog.abi(call)

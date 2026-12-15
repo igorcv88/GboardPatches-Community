@@ -14,14 +14,14 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=33, manifest=Config.NONE)
 public class ClipboardPinned1803RuntimeTest {
-    private fjk adapter() {
-        return new fjk(RuntimeEnvironment.getApplication(), new ArrayList<>(List.of(
-                fih.a, "recent1", "recent2", fih.b, "pinned1", "pinned2", fih.c)), 2, 2);
+    private fsc adapter() {
+        return new fsc(RuntimeEnvironment.getApplication(), new ArrayList<>(List.of(
+                fqz.a, "recent1", "recent2", fqz.b, "pinned1", "pinned2", fqz.c)), 2, 2);
     }
     @Test public void bindingMenuSwipeAndSelectionUseTheCanonicalItemPosition() {
-        fjk adapter = adapter();
+        fsc adapter = adapter();
         List<?> nativeItems = List.copyOf(adapter.n);
-        kr holder = new kr(); holder.position = 1;
+        ku holder = new ku(); holder.position = 1;
         assertEquals(4, ClipboardPinned1803Runtime.bindPosition(adapter, holder, 1));
         assertEquals(4, ClipboardPinned1803Runtime.holderPosition(holder));
         assertEquals("pinned1", adapter.n.get(ClipboardPinned1803Runtime.holderPosition(holder)));
@@ -32,7 +32,7 @@ public class ClipboardPinned1803RuntimeTest {
         assertEquals(nativeItems, adapter.n);
     }
     @Test public void aQueuedTapKeepsTheBoundModelWhenNativePositionsChangeBeforeRebind() {
-        fjk adapter = adapter(); kr holder = new kr(); holder.position = 1;
+        fsc adapter = adapter(); ku holder = new ku(); holder.position = 1;
         ClipboardPinned1803Runtime.bindPosition(adapter, holder, 1);
         adapter.n.add(1, "new recent");
         ClipboardPinned1803Runtime.changed(adapter);
@@ -44,7 +44,7 @@ public class ClipboardPinned1803RuntimeTest {
     }
 
     @Test public void movesAndDeletesInvalidateTheProjectionAndCoalesceNotifications() {
-        fjk adapter = adapter();
+        fsc adapter = adapter();
         assertEquals(4, ClipboardPinned1803Runtime.nativePosition(adapter, 1));
         Object moved = adapter.n.remove(4); adapter.n.add(1, moved); // Native unpin.
         ClipboardPinned1803Runtime.notifyMoved(adapter, 4, 1);
@@ -61,15 +61,15 @@ public class ClipboardPinned1803RuntimeTest {
         assertTrue(adapter.removed.isEmpty()); // No canonical animation sent to displayed indices.
     }
     @Test public void sharedSyntheticListenersLeaveOtherAdaptersNotificationsUnchanged() {
-        jt ordinary = new jt();
+        jx ordinary = new jx();
         ClipboardPinned1803Runtime.notifyRemoved(ordinary, 3);
         assertEquals(List.of(3), ordinary.removed);
         assertEquals(0, ordinary.fullRefreshes);
     }
     @Test public void oldAndNewPanelsHaveIndependentPositionTranslations() {
-        fjk first = adapter(), second = adapter();
+        fsc first = adapter(), second = adapter();
         second.n.remove(4); second.n.remove(4);
-        kr old = new kr(); old.position = 1;
+        ku old = new ku(); old.position = 1;
         ClipboardPinned1803Runtime.bindPosition(first, old, 1);
         assertEquals(1, ClipboardPinned1803Runtime.nativePosition(second, 1));
         assertEquals(4, ClipboardPinned1803Runtime.holderPosition(old));

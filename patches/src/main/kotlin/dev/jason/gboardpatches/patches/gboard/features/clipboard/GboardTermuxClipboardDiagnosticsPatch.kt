@@ -14,13 +14,13 @@ internal val gboardTermuxClipboardDiagnosticsPatch = bytecodePatch(
     compatibleWith(COMPATIBILITY_GBOARD)
     dependsOn(gboardPatchesExtensionCarrierPatch)
     execute {
-        // Original 18.0.3 retains p0 on every normal exit of these three methods.
-        findMutableMethodOrThrow("Lfif;", "t", "V", listOf(
-            "Lnvq;", "Loru;", "Landroid/view/inputmethod/EditorInfo;", "Z",
+        // Original 18.8.3 retains p0 on every normal exit of these three methods.
+        findMutableMethodOrThrow("Lfqx;", "s", "V", listOf(
+            "Loki;", "Lpho;", "Landroid/view/inputmethod/EditorInfo;", "Z",
         )).applyVoidExitLifecycleDelegate(RuntimeCallId.TERMUX_CLIPBOARD_PREPARED, "p0 .. p0")
-        findMutableMethodOrThrow("Lfif;", "k", "V", emptyList())
+        findMutableMethodOrThrow("Lfqx;", "j", "V", emptyList())
             .applyVoidExitLifecycleDelegate(RuntimeCallId.TERMUX_CLIPBOARD_REFRESHED, "p0 .. p0")
-        findMutableMethodOrThrow("Lfif;", "j", "V", listOf("Z"))
+        findMutableMethodOrThrow("Lfqx;", "i", "V", listOf("Z"))
             .applyVoidExitLifecycleDelegate(RuntimeCallId.TERMUX_CLIPBOARD_REQUESTED, "p0 .. p0")
     }
 }

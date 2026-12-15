@@ -10,16 +10,16 @@ import java.util.WeakHashMap;
 
 public final class GboardSpacebarLogo1803Runtime {
     private static final String TAG = "GboardPatches";
-    private static final String ACTION_TYPE_CLASS = "pmy";
+    private static final String ACTION_TYPE_CLASS = "qdz";
     private static final String ACTION_DEF_CLASS =
             "com.google.android.libraries.inputmethod.metadata.ActionDef";
-    private static final String ACTION_ENTRY_CLASS = "pnu";
+    private static final String ACTION_ENTRY_CLASS = "qey";
     private static final int KEYCODE_SPACE = 62;
-    public static final int SPACEBAR_VIEW_ID = 0x7f0b0606;
-    public static final int PRIMARY_LABEL_VIEW_ID = 0x7f0b0651;
-    public static final int GOOGLE_G_DRAWABLE_ID = 0x7f08048b;
-    public static final int HEART_DRAWABLE_ID = 0x7f080476;
-    public static final int EMOJI_DRAWABLE_ID = 0x7f0804c3;
+    public static final int SPACEBAR_VIEW_ID = 0x7f0b05ab;
+    public static final int PRIMARY_LABEL_VIEW_ID = 0x7f0b05e9;
+    public static final int GOOGLE_G_DRAWABLE_ID = 0x7f08046d;
+    public static final int HEART_DRAWABLE_ID = 0x7f080458;
+    public static final int EMOJI_DRAWABLE_ID = 0x7f0804a6;
     private static final GboardSpacebarLogoRuntime.ViewBindings VIEW_BINDINGS =
             new GboardSpacebarLogoRuntime.ViewBindings(
                     SPACEBAR_VIEW_ID, PRIMARY_LABEL_VIEW_ID, GOOGLE_G_DRAWABLE_ID,
@@ -85,7 +85,6 @@ public final class GboardSpacebarLogo1803Runtime {
         try {
             forgetIncomingSpaceAction(receiver);
         } catch (Throwable ignored) {
-            // Runtime ABI entries must never propagate failures into the host bind path.
         }
     }
 
@@ -96,7 +95,6 @@ public final class GboardSpacebarLogo1803Runtime {
                             false, false, 0, GboardSpacebarLogoContract.DEFAULT_ICON),
                     VIEW_BINDINGS);
         } catch (Throwable ignored) {
-            // Best-effort stock restore; the host bind must continue even if cleanup fails.
         }
     }
 
@@ -104,7 +102,6 @@ public final class GboardSpacebarLogo1803Runtime {
         try {
             Log.w(TAG, message, throwable);
         } catch (Throwable ignored) {
-            // Logging is diagnostic only and must not escape a runtime ABI boundary.
         }
     }
 
@@ -116,8 +113,10 @@ public final class GboardSpacebarLogo1803Runtime {
             }
         }
         if (incoming != null) return incoming.booleanValue();
-        if (metadata == null) return false;
-        return decoder(metadata.getClass().getClassLoader()).isSpaceAction(metadata);
+        if (receiver == null) return false;
+        Decoder binding = decoder(receiver.getClass().getClassLoader());
+        Object bound = binding.boundMetadataField.get(receiver);
+        return bound != null && binding.isSpaceAction(bound);
     }
 
     private static Decoder decoder(ClassLoader classLoader) throws Throwable {
@@ -131,6 +130,7 @@ public final class GboardSpacebarLogo1803Runtime {
     }
 
     private static final class Decoder {
+        private final Field boundMetadataField;
         private final Method pressActionMethod;
         private final Method primaryEntryMethod;
         private final Field keycodeField;
@@ -144,7 +144,11 @@ public final class GboardSpacebarLogo1803Runtime {
             Class<?> actionTypeClass = Class.forName(ACTION_TYPE_CLASS, false, classLoader);
             Class<?> actionDefClass = Class.forName(ACTION_DEF_CLASS, false, classLoader);
             Class<?> actionEntryClass = Class.forName(ACTION_ENTRY_CLASS, false, classLoader);
-            pressActionMethod = metadataClass.getDeclaredMethod("h", actionTypeClass);
+            boundMetadataField = Class.forName(
+                    "com.google.android.libraries.inputmethod.widgets.SoftKeyView", false, classLoader)
+                    .getDeclaredField("e");
+            boundMetadataField.setAccessible(true);
+            pressActionMethod = metadataClass.getDeclaredMethod("a", actionTypeClass);
             primaryEntryMethod = actionDefClass.getDeclaredMethod("b");
             keycodeField = actionEntryClass.getDeclaredField("c");
             pressActionType = enumValue(actionTypeClass, "PRESS");

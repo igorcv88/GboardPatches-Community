@@ -32,7 +32,14 @@ public final class GboardFrostedGlassSettingsRuntime {
         }
     }
 
-    public static int customOpacityPercent() {
+    /**
+     * Surface alpha 0–255 for the custom background mode, or -1 to follow the theme.
+     *
+     * <p>The persisted value under {@code pref_frosted_glass_custom_opacity} is a transparency
+     * percentage (0 = opaque, 100 = fully clear) despite the key name, which is kept for stored
+     * settings. Do not invert the stored value: the conversion below is the contract.
+     */
+    public static int customSurfaceAlpha() {
         try {
             SharedPreferences p = prefs();
             if (GboardFrostedGlassSettings.TRANSPARENCY_MODE_CUSTOM.equals(
@@ -43,5 +50,28 @@ public final class GboardFrostedGlassSettingsRuntime {
             // Fall through to theme transparency mode when preferences are unavailable.
         }
         return -1;
+    }
+
+    /** Key background alpha 0–255, or -1 to follow the theme; the stored value is a transparency percentage. */
+    public static int customKeyOpacity() {
+        try {
+            SharedPreferences p = prefs();
+            if (GboardFrostedGlassSettings.TRANSPARENCY_MODE_CUSTOM.equals(
+                    GboardFrostedGlassSettings.readKeyTransparencyMode(p))) {
+                return Math.round((100 - GboardFrostedGlassSettings.readKeyCustomOpacity(p)) * 255f / 100f);
+            }
+        } catch (Throwable ignored) {
+            // Fall through to theme key transparency when preferences are unavailable.
+        }
+        return -1;
+    }
+
+    public static boolean isSeamlessNavBarEnabled() {
+        try {
+            SharedPreferences p = prefs();
+            return p != null && GboardFrostedGlassSettings.readSeamlessNavBarEnabled(p);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 }

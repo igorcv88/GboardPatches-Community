@@ -10,20 +10,20 @@ import org.junit.Test
 
 class GboardZhuyinTraditionalSimplifiedTogglePatchShapeTest {
     @Test
-    fun `softkey gesture and popup use exact generated 1803 descriptors`() {
+    fun `softkey gesture and popup use exact generated 1853 descriptors`() {
         assertEquals(
             "Lcom/google/android/libraries/inputmethod/widgets/SoftKeyView;->" +
-                "r(Lcom/google/android/libraries/inputmethod/metadata/SoftKeyDef;J)Z",
+                "s(Lcom/google/android/libraries/inputmethod/metadata/SoftKeyDef;J)Z",
             GboardVersionBindings.softKeyBind.reference,
         )
         assertEquals(
-            "Lpvf;->f(Lpvi;Lpmy;Lpnu;" +
+            "Lqmd;->f(Lqmf;Lqdz;Lqey;" +
                 "Lcom/google/android/libraries/inputmethod/metadata/SoftKeyDef;JZZIZJI)V",
             GboardVersionBindings.gestureDispatch.reference,
         )
-        assertEquals("Lpvf;->n:Lpvd;", GboardVersionBindings.gestureStockDelegateField.reference)
+        assertEquals("Lqmd;->n:Lqmb;", GboardVersionBindings.gestureStockDelegateField.reference)
         assertEquals(
-            "Lpvd;->h(Lpvi;Lpmy;Lpnu;" +
+            "Lqmb;->h(Lqmf;Lqdz;Lqey;" +
                 "Lcom/google/android/libraries/inputmethod/metadata/SoftKeyDef;JZZIZJI)V",
             GboardVersionBindings.gestureStockDispatch.reference,
         )
@@ -31,7 +31,7 @@ class GboardZhuyinTraditionalSimplifiedTogglePatchShapeTest {
             "Lcom/google/android/libraries/inputmethod/popup/BasicPopupView;->" +
                 "b(Lcom/google/android/libraries/inputmethod/widgets/SoftKeyboardView;" +
                 "Landroid/view/View;FFLcom/google/android/libraries/inputmethod/metadata/" +
-                "ActionDef;[IZ)Lpnu;",
+                "ActionDef;[IZ)Lqey;",
             GboardVersionBindings.zhuyinTogglePopupAction.reference,
         )
     }
@@ -62,18 +62,18 @@ class GboardZhuyinTraditionalSimplifiedTogglePatchShapeTest {
         assertTrue(source.contains("MutableClass(ownerClass)"))
         assertFalse(source.contains("ZHUYIN_TRADITIONAL_SIMPLIFIED_TOGGLE_RUNTIME_MAYBE_TOGGLE"))
         assertFalse(source.contains("jasondevDispatchOrToggle"))
-        assertFalse(source.contains("Lpvd;->h("))
+        assertFalse(source.contains("Lqmb;->o("))
     }
 
     @Test
-    fun `popup patches exact 1803 action before stock and has no old z path`() {
+    fun `popup patches exact 1853 action before stock and has no old z path`() {
         val source = readRuntimePatchSource()
 
         assertTrue(source.contains("GboardVersionBindings.zhuyinTogglePopupAction"))
         assertTrue(source.contains("ZHUYIN_TRADITIONAL_SIMPLIFIED_TOGGLE_RUNTIME_PATCH_POPUP_ACTION"))
         assertTrue(source.contains("PopupRegisterLayout.fromBinding()"))
         assertFalse(source.contains("move-result-object p5"))
-        assertFalse(source.contains("check-cast p5, Lotk;"))
+        assertFalse(source.contains("check-cast p5, Lowf;"))
         assertTrue(source.contains("dependsOn(gboardPatchesExtensionCarrierPatch)"))
         assertFalse(source.contains("SoftKeyboardView;->z"))
         assertFalse(source.contains("name = \"z\""))
@@ -86,14 +86,11 @@ class GboardZhuyinTraditionalSimplifiedTogglePatchShapeTest {
             "src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/" +
                 "zhuyintraditionalsimplifiedtoggle/" +
                 "GboardZhuyinTraditionalSimplifiedToggleSoftKeyPatch.kt"
-        ) + readRuntimePatchSource() + readSource(
-            "src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/toprowswipe/" +
-                "GboardTopRowSwipeGesturePatch.kt"
-        )
+        ) + readRuntimePatchSource()
 
         listOf(
-            "Loaa;", "Loql;", "Lnzv;", "Lnxj;", "Lnxi;", "Lnye;", "Lnxl;", "Lnyf;",
-            "0x7f0b23fd", "0x7f140969", "Lofi;", "Lofk;"
+            "Loby;", "Lotd;", "Lobn;", "Lnyx;", "Lnyw;", "Lnzs;", "Lnyz;", "Lnzy;",
+            "0x7f0b23fd", "0x7f140969", "Lohj;", "Lsqe;"
         ).forEach { stale ->
             assertFalse("Found stale toggle token $stale", combined.contains(stale))
         }

@@ -1,6 +1,7 @@
 package dev.jason.gboardpatches.extension.toprowswipe;
 
 import android.content.Context;
+import dev.jason.gboardpatches.extension.editingaccesspoints.GboardEditingAccessPointsRuntime;
 import android.content.ContextWrapper;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -80,8 +81,16 @@ final class GboardQuickJsFeature {
     static final class QuickJsSlotKey {
         final GboardTopRowSwipeRuntime.TopRowLayoutKind layoutKind;
         final int rowIndex;
+        final String snippetToken;
+        Object snippetSession;
 
         QuickJsSlotKey(GboardTopRowSwipeRuntime.TopRowLayoutKind layoutKind, int rowIndex) {
+            this(layoutKind, rowIndex, null);
+        }
+
+        QuickJsSlotKey(GboardTopRowSwipeRuntime.TopRowLayoutKind layoutKind, int rowIndex,
+                String snippetToken) {
+            this.snippetToken = snippetToken;
             this.layoutKind = layoutKind;
             this.rowIndex = rowIndex;
         }
@@ -94,12 +103,13 @@ final class GboardQuickJsFeature {
             if (!(other instanceof QuickJsSlotKey otherKey)) {
                 return false;
             }
-            return rowIndex == otherKey.rowIndex && layoutKind == otherKey.layoutKind;
+            return rowIndex == otherKey.rowIndex && layoutKind == otherKey.layoutKind
+                    && Objects.equals(snippetToken, otherKey.snippetToken);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(layoutKind, Integer.valueOf(rowIndex));
+            return Objects.hash(layoutKind, Integer.valueOf(rowIndex), snippetToken);
         }
     }
 
@@ -385,6 +395,25 @@ final class GboardQuickJsFeature {
         return true;
     }
 
+    static boolean runSnippet(InputMethodService ime, InputConnection connection,
+            String token, GboardTopRowSwipeSettings.SlotText slot) {
+        var limits = GboardTopRowSwipeSettings.readJavaScriptRuntimeLimits(ime);
+        if (slot.timeoutMs <= 0 || slot.timeoutMs > limits.timeoutMaxMs || slot.scriptText.isBlank()) return false;
+        var kind = GboardTopRowSwipeRuntime.TopRowLayoutKind.NONE;
+        QuickJsSlotKey key = new QuickJsSlotKey(kind, -1, token);
+        key.snippetSession = GboardEditingAccessPointsRuntime.sessionIdentity();
+        if (key.snippetSession == null || !tryBeginSlotRun(key)) return false;
+        try {
+            executeSlotScript(null,ime,connection,key,
+                    new GboardTopRowSwipeRuntime.QuickJsSlotConfig(kind,key.rowIndex,slot.scriptText,slot.timeoutMs),
+                    selectedInputText(connection),GboardTopRowSwipeSettings.readGlobalJavaScript(ime),limits);
+            return true;
+        } catch (Throwable unavailable) {
+            finishSlotRun(key);
+            return false;
+        }
+    }
+
     static void resetRuntimeStateForTests() {
         synchronized (EXECUTOR_LOCK) {
             quickJsExecutor.shutdownNow();
@@ -569,6 +598,9 @@ final class GboardQuickJsFeature {
             QuickJsSlotKey slotKey,
             EvaluationResult result) {
         try {
+            if (slotKey != null && slotKey.snippetSession != null
+                    && (slotKey.snippetSession != GboardEditingAccessPointsRuntime.sessionIdentity()
+                    || GboardEditingAccessPointsRuntime.snippetService() != inputMethodService)) return;
             EvaluationResult safeResult = result != null
                     ? result : failed("QuickJS execution returned no result");
             boolean commitFailed = false;
@@ -1026,4 +1058,3 @@ final class GboardQuickJsFeature {
         return null;
     }
 }
-

@@ -21,13 +21,13 @@ public class QuickToolbar1803RuntimeBindingTest {
     public static class Key extends KeyBase { Key(Activity context) { super(context); } }
     public static class Candidates { public View c; public View r; public int g=3; }
     public static class Controller {
-        public View j; public boolean p=false;
-        public Object G() { return this; }
+        public View j; public boolean o=false;
+        public Object u() { return this; }
     }
     @Test public void findsNavigationSiblingOutsideCandidateSubtreeAndInheritedKeyMethods() {
         Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout root=new FrameLayout(activity), candidateRegion=new FrameLayout(activity);
-        Key key=new Key(activity); key.setId(0x7f0b053e); root.addView(key);
+        Key key=new Key(activity); key.setId(0x7f0b04f8); root.addView(key);
         root.addView(candidateRegion); View candidate=new View(activity); candidateRegion.addView(candidate);
         View bar=new View(activity); root.addView(bar); activity.setContentView(root);
         Candidates candidates=new Candidates(); candidates.c=candidate; candidates.r=candidateRegion;
@@ -46,7 +46,7 @@ public class QuickToolbar1803RuntimeBindingTest {
     @Test public void candidateListBeforeControllerCanStillBindToNewRow() {
         Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout root=new FrameLayout(activity), candidateRegion=new FrameLayout(activity);
-        Key key=new Key(activity); key.setId(0x7f0b053e); root.addView(key);
+        Key key=new Key(activity); key.setId(0x7f0b04f8); root.addView(key);
         root.addView(candidateRegion); View candidate=new View(activity); candidateRegion.addView(candidate);
         View bar=new View(activity); root.addView(bar); activity.setContentView(root);
         Candidates owner=new Candidates(); owner.c=candidate; owner.r=candidateRegion;
@@ -66,7 +66,7 @@ public class QuickToolbar1803RuntimeBindingTest {
         final Object manager;
         Fixture() throws Exception {
             manager = Class.forName("QuickToolbarFakeManager").getDeclaredConstructor().newInstance();
-            key.setId(0x7f0b053e); root.addView(key);
+            key.setId(0x7f0b04f8); root.addView(key);
             owner.c = new View(activity); root.addView(owner.c);
             activity.setContentView(root);
             QuickToolbar1803Runtime.clear();
@@ -88,7 +88,7 @@ public class QuickToolbar1803RuntimeBindingTest {
     public static class ManagedController {
         public View j; public boolean p, o;
         Object manager;
-        public Object G() { return manager; }
+        public Object u() { return manager; }
     }
 
     @Test public void fallbackToBoundTransfersModeAndOneTapClosesCodexP2() throws Exception {

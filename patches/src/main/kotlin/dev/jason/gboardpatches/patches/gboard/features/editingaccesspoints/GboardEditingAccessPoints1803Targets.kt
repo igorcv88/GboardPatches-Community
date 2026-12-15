@@ -1,5 +1,7 @@
 package dev.jason.gboardpatches.patches.gboard.features.editingaccesspoints
 
+import dev.jason.gboardpatches.patches.gboard.shared.generated.GboardVersionBindings as Profile
+
 import app.morphe.patcher.patch.BytecodePatchContext
 import com.android.tools.smali.dexlib2.AccessFlags
 import dev.jason.gboardpatches.patches.gboard.shared.GboardFieldTarget
@@ -8,34 +10,22 @@ import dev.jason.gboardpatches.patches.gboard.shared.mutableClass
 
 /** Reviewed target shape. No editor policy belongs in this version adapter. */
 internal object GboardEditingAccessPoints1803Targets {
-    private const val OWNER = "Loup;"
-    const val serviceOwner = OWNER
-    // Same Android override already reviewed by GboardCalculator1803Targets.
-    val selectionUpdated = lifecycle("onUpdateSelection", "I", "I", "I", "I", "I", "I")
-    val startView = lifecycle("onStartInputView", "Landroid/view/inputmethod/EditorInfo;", "Z")
+    val serviceOwner = Profile.editingApOnstartinputview.ownerDescriptor
+    val selectionUpdated = Profile.communitySelection
+    val startView = Profile.editingApOnstartinputview
     val resetMethods = listOf(
-        startView,
-        lifecycle("onStartInput", "Landroid/view/inputmethod/EditorInfo;", "Z"),
-        lifecycle("onFinishInputView", "Z"),
-        lifecycle("onFinishInput"),
-        lifecycle("onWindowHidden"),
-        lifecycle("onDestroy"),
+        startView, Profile.editingApOnstartinput, Profile.editingApOnfinishinputview,
+        Profile.editingApOnfinishinput, Profile.editingApOnwindowhidden, Profile.editingApOndestroy,
     )
-    private fun lifecycle(name: String, vararg parameters: String) =
-        GboardMethodTarget(OWNER, name, parameters.toList(), "V")
-
     private val descriptorMethods = listOf(
-        GboardMethodTarget("Lmic;", "c", emptyList(), "Lmhx;") to true,
-        GboardMethodTarget("Lmhx;", "l", listOf("Ljava/lang/String;"), "V") to false,
-        GboardMethodTarget("Lmhx;", "i", listOf("I"), "V") to false,
-        GboardMethodTarget("Lmhx;", "q", listOf("Ljava/lang/Runnable;"), "V") to false,
-        GboardMethodTarget("Lmhx;", "a", emptyList(), "Lmic;") to false,
-        GboardMethodTarget("Lmlh;", "g", listOf("Lmic;", "Z"), "V") to false,
-        GboardMethodTarget("Lvxe;", "n", listOf("Ljava/util/Collection;"), "Lvxe;") to true,
+        Profile.apDescriptorFactory to true, Profile.apDescriptorToken to false,
+        Profile.apDescriptorIcon to false, Profile.apDescriptorAction to false,
+        Profile.apDescriptorBuild to false, Profile.apDescriptorRegister to false,
+        Profile.apCatalogCopy to true,
     )
 
     fun validate(context: BytecodePatchContext) {
-        var owner: String? = OWNER
+        var owner: String? = serviceOwner
         val seen = mutableSetOf<String>()
         while (owner != null && owner != "Landroid/inputmethodservice/InputMethodService;" &&
             seen.add(owner)) {
@@ -51,9 +41,7 @@ internal object GboardEditingAccessPoints1803Targets {
             }
             check(method.implementation != null) { "Missing body: ${target.reference}" }
         }
-        listOf("d", "e").forEach { name ->
-            val field = GboardFieldTarget("Lmhx;", name, "Ljava/lang/String;").resolve(context)
-            check(!AccessFlags.STATIC.isSet(field.accessFlags)) { "Unexpected builder field: $name" }
-        }
+        val label = Profile.apDescriptorLabel.resolve(context)
+        check(!AccessFlags.STATIC.isSet(label.accessFlags)) { "Unexpected builder label" }
     }
 }

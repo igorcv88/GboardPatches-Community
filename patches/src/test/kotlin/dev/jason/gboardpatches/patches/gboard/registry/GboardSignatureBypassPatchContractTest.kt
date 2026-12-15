@@ -16,14 +16,15 @@ class GboardSignatureBypassPatchContractTest {
     private val repositoryRoot = findRepositoryRoot()
 
     @Test
-    fun `public patch stays one exact 1803 registry entry`() {
+    fun `public patch stays one exact 1883 registry entry`() {
         val patch = gboardSignatureBypassPatch
         assertEquals("Add Gboard Signature Bypass", patch.name)
         assertEquals(SIGNATURE_BYPASS_DESCRIPTION, patch.description)
         assertTrue(patch.default)
         assertTrue(patch.options.isEmpty())
-        assertEquals(1, patch.dependencies.size)
-        assertSame(gboardSignatureBypassBytecodePatch, patch.dependencies.single())
+        assertEquals(setOf(gboardSignatureBypassBytecodePatch,
+            dev.jason.gboardpatches.patches.gboard.features.signaturebypass.gboardEdgeToEdgeKeyboardFlagValuePatch),
+            patch.dependencies)
 
         val compatibilities = checkNotNull(patch.compatibility)
         assertEquals(1, compatibilities.size)
@@ -52,10 +53,10 @@ class GboardSignatureBypassPatchContractTest {
     }
 
     @Test
-    fun `production source uses only exact rpv normal return patch`() {
+    fun `production source uses only exact slk normal return patch`() {
         val source = readSource(SIGNATURE_PATCH_PATH)
-        assertTrue(source.contains("Lrpv;"))
-        assertTrue(source.contains("Lrox;->b:Z"))
+        assertTrue(source.contains("Lslk;"))
+        assertTrue(source.contains("Lskm;->b:Z"))
         assertTrue(source.contains("findGboardSignatureBypassTargetOrThrow"))
         assertTrue(source.contains("applyGboardSignatureBypass"))
         assertFalse(source.contains("Lqvi;"))
@@ -70,7 +71,7 @@ class GboardSignatureBypassPatchContractTest {
     @Test
     fun `signature bypass does not add bindings or flag factory`() {
         val profile = JsonParser.parseString(readSource(BINDINGS_PROFILE_PATH)).asJsonObject
-        assertEquals("18.0.3", profile.get("target_version").asString)
+        assertEquals("18.8.3", profile.get("target_version").asString)
         val bindings = profile.getAsJsonObject("bindings")
         assertFalse(bindings.has("flag_factory"))
     }
@@ -90,7 +91,7 @@ class GboardSignatureBypassPatchContractTest {
 
     private companion object {
         const val GBOARD_PACKAGE = "com.google.android.inputmethod.latin"
-        const val TARGET_VERSION = "18.0.3.954559732-release-arm64-v8a"
+        const val TARGET_VERSION = "18.8.3.1022711984-release-arm64-v8a"
         const val SIGNATURE_BYPASS_DESCRIPTION =
             "攔截 Gboard 的簽章白名單檢查並強制通過\n" +
                 "Bypass Gboard signature whitelist checks and force them to pass."

@@ -162,7 +162,7 @@ internal object GboardVersionBindings {
     }
 
     @Test
-    fun `authoritative 1803 admitted contract exactly matches sparse requirements and build output`() {
+    fun `authoritative 1883 admitted contract exactly matches sparse requirements and build output`() {
         val profile = Files.readString(BINDINGS_PATH, StandardCharsets.UTF_8)
         val profileBindings = JsonParser.parseString(profile).asJsonObject
             .getAsJsonObject("bindings")
@@ -281,7 +281,7 @@ internal object GboardVersionBindings {
 
     private companion object {
         const val AUTHORITATIVE_SOURCE_SHA256 =
-            "50d42e5df1848f6480f69c9abbed028aabf70c78e7cbc52e38b03d963f8a6528"
+            "8a3cbb02ec4346585ededb11253c3e014443f4f4cf86e48a6ccaa3ebea2de5c5"
         val BINDINGS_PATH = Path.of("src/main/resources/gboard/gboard-version-bindings.json")
         val BINDINGS_SCHEMA_PATH =
             Path.of("src/main/resources/gboard/gboard-version-bindings.schema.json")

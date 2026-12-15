@@ -90,6 +90,52 @@ class GboardLanFtpManifestPatchTest {
     }
 
     @Test
+    fun `FTP declares its private process in the existing allow-list exactly once`() {
+        val manifest = parse(
+            """<manifest xmlns:android="$ANDROID_NS" package="$SOURCE_PACKAGE">
+                <application>
+                    <processes>
+                        <deny-permission android:name="android.permission.INTERNET" />
+                        <process android:process="$SOURCE_PACKAGE" />
+                        <process android:process=":train">
+                            <allow-permission android:name="android.permission.INTERNET" />
+                        </process>
+                    </processes>
+                    <service android:name="example.Training" android:process=":train" />
+                </application>
+            </manifest>""",
+        )
+        val stockProcesses = elements(manifest, "process").map { it.cloneNode(true) }
+        applyGboardLanFtpManifest(manifest)
+        applyGboardLanFtpManifest(manifest)
+
+        assertEquals(1, elements(manifest, "processes").size)
+        val processes = elements(manifest, "process")
+        assertEquals(listOf(SOURCE_PACKAGE, ":train", LAN_FTP_PROCESS),
+            processes.map { androidAttribute(it, "process") })
+        stockProcesses.forEachIndexed { index, original ->
+            assertTrue(original.isEqualNode(processes[index]))
+        }
+        assertEquals(1, elements(manifest, "deny-permission").size)
+        assertEquals(LAN_FTP_PROCESS, androidAttribute(
+            component(manifest, "service", LAN_FTP_SERVICE_CLASS), "process"))
+        assertEquals(LAN_FTP_PROCESS, androidAttribute(
+            component(manifest, "provider", LAN_FTP_STATUS_PROVIDER_CLASS), "process"))
+        val used = listOf("activity", "service", "provider", "receiver")
+            .flatMap { elements(manifest, it) }
+            .mapNotNull { androidAttribute(it, "process") }
+            .toSet()
+        assertTrue(processes.map { androidAttribute(it, "process") }.containsAll(used))
+    }
+
+    @Test
+    fun `no allow-list is introduced on hosts without one`() {
+        val manifest = parse(MINIMAL_MANIFEST)
+        applyGboardLanFtpManifest(manifest)
+        assertTrue(elements(manifest, "processes").isEmpty())
+    }
+
+    @Test
     fun `provider authority follows final package when FTP is applied before package rename`() {
         val manifest = fixture(MANIFEST_FIXTURE)
         val settings = settingsFixtures()
