@@ -6,7 +6,6 @@ import android.content.res.TypedArray;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -15,6 +14,8 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
+
+import dev.jason.gboardpatches.extension.clipboard.ClipboardControlSkin;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -149,6 +150,9 @@ public final class GboardClipboardHeaderActions {
         final Selection selection;
         final Rect bounds = new Rect();
         ImageButton button;
+        ClipboardControlSkin skin;
+        // Re-skins on every layout pass, like the search control, so native scaling is followed.
+        final android.view.ViewTreeObserver.OnGlobalLayoutListener restyle = this::restyle;
         Settings settings;
         PopupWindow explanation;
         final Runnable hideExplanation = () -> {
@@ -221,7 +225,7 @@ public final class GboardClipboardHeaderActions {
                     button.setContentDescription(enabled ? settings.selectLabel()
                             : settings.selectLabel() + "\n" + settings.emptyMessage());
                     button.setTooltipText(enabled ? settings.selectLabel() : settings.emptyMessage());
-                    button.setImageTintList(textColors());
+                    restyle();
                 }
                 button.setVisibility(visible ? View.VISIBLE : View.GONE);
                 button.setEnabled(enabled);
@@ -257,36 +261,36 @@ public final class GboardClipboardHeaderActions {
 
         void createButton() {
             Context context = header.getContext();
-            ImageButton created = new ImageButton(context);
             float density = context.getResources().getDisplayMetrics().density;
-            created.setImageResource(android.R.drawable.ic_menu_agenda);
-            created.setColorFilter(Color.WHITE);
+            // Same construction as the search control: no framework style, appearance from the skin.
+            ImageButton created = new ImageButton(context, null, 0);
+            created.setImageDrawable(new ClipboardControlSkin.ResourceGlyph(
+                    context.getDrawable(android.R.drawable.ic_menu_agenda), Math.round(24 * density)));
+            created.setBackgroundColor(Color.TRANSPARENT);
+            created.setPadding(0, 0, 0, 0);
+            created.setMinimumWidth(0);
+            created.setMinimumHeight(0);
             created.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
-            int size = Math.round(48 * density);
-            int diameter = anchor.getHeight() > 0 ? Math.min(size, anchor.getHeight()) : size;
-            int face = Math.min(diameter, Math.round(36 * density));
-            int glyph = Math.min(diameter, Math.round(24 * density));
-            created.setPadding((size - glyph) / 2, (diameter - glyph) / 2,
-                    (size - glyph) / 2, (diameter - glyph) / 2);
-            created.setMinimumHeight(size);
-            GradientDrawable mask = new GradientDrawable();
-            mask.setShape(GradientDrawable.OVAL);
-            mask.setColor(Color.WHITE);
-            int tint = label != null ? label.getCurrentTextColor() : fallbackTint.getDefaultColor();
-            GradientDrawable surface = new GradientDrawable();
-            surface.setShape(GradientDrawable.OVAL);
-            surface.setColor((tint & 0x00ffffff) | 0x18000000);
-            created.setBackground(new android.graphics.drawable.InsetDrawable(
-                    new RippleDrawable(ColorStateList.valueOf(
-                            (tint & 0x00ffffff) | 0x33000000), surface, mask),
-                    (size - face) / 2, (diameter - face) / 2,
-                    (size - face) / 2, (diameter - face) / 2));
             created.setOnClickListener(view -> performAction());
+            int size = Math.round(48 * density);
+            // Provisional slot until the first layout reveals the native peer's size and gap.
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    size, diameter);
+                    size, anchor.getHeight() > 0 ? anchor.getHeight() : size);
             params.gravity = Gravity.CENTER_VERTICAL;
             button = created;
             icons.addView(created, 0, params);
+            skin = new ClipboardControlSkin(created, icons);
+            icons.getViewTreeObserver().addOnGlobalLayoutListener(restyle);
+        }
+
+        /** Skin and slot from the native controls around the button; a failure only leaves it plain. */
+        void restyle() {
+            if (!active || skin == null || button == null || button.getVisibility() != View.VISIBLE) return;
+            try {
+                skin.align();
+            } catch (Throwable failure) {
+                reportSafely(failure);
+            }
         }
 
         void performAction() {
@@ -440,7 +444,13 @@ public final class GboardClipboardHeaderActions {
             runCleanup(() -> recycler.removeOnAttachStateChangeListener(this));
             if (button != null) {
                 runCleanup(() -> button.setOnClickListener(null));
+                runCleanup(() -> {
+                    if (icons.getViewTreeObserver().isAlive()) {
+                        icons.getViewTreeObserver().removeOnGlobalLayoutListener(restyle);
+                    }
+                });
                 runCleanup(() -> icons.removeView(button));
+                if (skin != null) runCleanup(skin::release);
             }
         }
     }
