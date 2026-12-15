@@ -100,6 +100,21 @@ public final class QuickToolbar1803Runtime {
         } catch (Throwable failure) { diagnose("controller binding failed: " + failure.getClass().getSimpleName()); clearBinding(); }
     }
 
+    private static final int HEADER_MENU_KEY = 0x7f0b04f8;
+
+    /** Read only. The contextual binding owns the foreground and may hide the icon subtree. */
+    public static View headerMenuKey(View headerRoot) {
+        View key = headerRoot.findViewById(HEADER_MENU_KEY);
+        if (key == null || key.getVisibility() != View.VISIBLE) return null;
+        if (key == button.get() && binding != null) return key;
+        try {
+            int code = primaryCode(key);
+            return code == -40005 || code == -40006 ? key : null;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     public static void onCandidates(Object value) {
         if (!main() || applying || value != candidateOwner.get()) return;
         try {
@@ -111,7 +126,7 @@ public final class QuickToolbar1803Runtime {
                 diagnose(nativeBar == null ? "candidates before favorites bar" : "candidates in another window");
                 return;
             }
-            View left = rootView.findViewById(0x7f0b04f8);
+            View left = rootView.findViewById(HEADER_MENU_KEY);
             if (left == null) { diagnose("left header key 0x7f0b04f8 missing"); clearBinding(); return; }
             if (!isToggleCode(primaryCode(left))) { diagnose("left header key has another action"); clearBinding(); return; }
             if (button.get() != left || binding == null) {

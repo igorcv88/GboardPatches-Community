@@ -25,10 +25,6 @@ public final class GboardEditingAccessPoints1803Contribution {
             prepare(context.getClassLoader());
             List<String> result = extend(stock,
                     action -> GboardEditingAccessPointsRuntime.enabled(context, action));
-            if (GboardSecondToolbarLifecycleRuntime.isToolbarToggleEnabled(context)
-                    && !result.contains(GboardSecondToolbarConfig.TOOLBAR_TOGGLE_TOKEN)) {
-                result.add(GboardSecondToolbarConfig.TOOLBAR_TOGGLE_TOKEN);
-            }
             for (String key : Snippets.shortcuts(context).keySet()) {
                 if (!result.contains(key)) result.add(key);
             }
@@ -45,7 +41,7 @@ public final class GboardEditingAccessPoints1803Contribution {
         List<String> result = new ArrayList<>();
         if (stock != null) {
             for (Object value : stock) {
-                if (value instanceof String token && !result.contains(token)) result.add(token);
+                if (value instanceof String token && !GboardSecondToolbarConfig.TOOLBAR_TOGGLE_TOKEN.equals(token) && !result.contains(token)) result.add(token);
             }
         }
         for (EditorAction action : EditorAction.values()) {
@@ -62,10 +58,6 @@ public final class GboardEditingAccessPoints1803Contribution {
         if (controller == null || context == null) return;
         prepare(controller.getClass().getClassLoader());
         Handles binding = handles;
-        if (GboardSecondToolbarLifecycleRuntime.isToolbarToggleEnabled(context)) {
-            binding.register(controller, GboardSecondToolbarConfig.TOOLBAR_TOGGLE_TOKEN,
-                    android.R.drawable.ic_menu_sort_by_size, "Second toolbar", GboardSecondToolbarRuntime::toggleLive);
-        }
         for (var item : Snippets.shortcuts(context).entrySet()) {
             String key = item.getKey();
             binding.register(controller,key,android.R.drawable.ic_menu_edit,item.getValue(),() -> Snippets.invoke(key));

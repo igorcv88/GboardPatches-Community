@@ -155,6 +155,7 @@ public final class GboardSecondToolbarConfig {
             return "";
         }
         String trimmed = raw.trim();
+        if (TOOLBAR_TOGGLE_TOKEN.equals(trimmed)) return "";
         if (LEGACY_TEXT_EDITING_TOKEN.equals(trimmed)) {
             return CANONICAL_TEXT_EDITING_TOKEN;
         }
@@ -215,7 +216,7 @@ public final class GboardSecondToolbarConfig {
                     continue;
                 }
                 String token = item.optString("token", "").trim();
-                if (token.isEmpty() || !seen.add(token)) {
+                if (TOOLBAR_TOGGLE_TOKEN.equals(token) || token.isEmpty() || !seen.add(token)) {
                     continue;
                 }
                 String label = item.optString("label", "").trim();
@@ -238,7 +239,7 @@ public final class GboardSecondToolbarConfig {
         if (entries != null) {
             Set<String> seen = new LinkedHashSet<>();
             for (CatalogEntry entry : entries) {
-                if (entry == null || entry.token.isEmpty() || !seen.add(entry.token)) {
+                if (entry == null || TOOLBAR_TOGGLE_TOKEN.equals(entry.token) || entry.token.isEmpty() || !seen.add(entry.token)) {
                     continue;
                 }
                 try {
