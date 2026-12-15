@@ -1,5 +1,7 @@
 package dev.jason.gboardpatches.patches.gboard.features.packagerename
 
+import dev.jason.gboardpatches.patches.gboard.features.backuprestore.applyGboardBackupRestoreManifest
+import dev.jason.gboardpatches.patches.gboard.features.lanftp.applyGboardLanFtpManifest
 import dev.jason.gboardpatches.patches.gboard.shared.ANDROID_NS
 import dev.jason.gboardpatches.patches.gboard.shared.applyGboardPatchesSettings
 import java.io.ByteArrayInputStream
@@ -20,6 +22,50 @@ import org.w3c.dom.Document
 import org.w3c.dom.Element
 
 class GboardPackageRenameTransformTest {
+    @Test
+    fun `reviewed 1883 manifest renames startup and Community providers in either finalizer order`() {
+        for (renameFirst in listOf(false, true)) {
+            val manifest = parse(readFixtureBytes("/gboard/18.8.3/package-rename/AndroidManifest.xml"), true)
+            val settings = loadSettingsDocuments()
+            val originalComponents = componentNames(manifest)
+            fun rename() = applyGboardPackageRename(manifest, settings, require1883Manifest = true)
+            if (renameFirst) rename()
+            applyGboardPatchesSettings(manifest, settings)
+            applyGboardBackupRestoreManifest(manifest)
+            applyGboardLanFtpManifest(manifest)
+            if (!renameFirst) rename()
+            applyGboardApplicationDisplayName(manifest, "GboardWu")
+            assertEquals(FINAL_PACKAGE, manifest.documentElement.getAttribute("package"))
+            val authorities = androidAttributeValues(manifest, "provider", "authorities")
+            for (suffix in listOf(".androidx-startup", ".gboardpatches.flagstore.init", ".gboard_patches", ".lan_ftp_status")) {
+                assertEquals(1, authorities.count { it == FINAL_PACKAGE + suffix })
+                assertFalse(authorities.contains(SOURCE_PACKAGE + suffix))
+            }
+            val components = componentNames(manifest)
+            originalComponents.forEach { (tag, names) ->
+                assertTrue(components.getValue(tag).containsAll(names))
+            }
+            val before = serialize(manifest)
+            assertEquals(GboardPackageRenameResult.ALREADY_RENAMED, rename())
+            assertEquals(before, serialize(manifest))
+        }
+    }
+
+    @Test
+    fun `production rename rejects missing 1883 startup authority before mutation`() {
+        val manifest = parse(readFixtureBytes("/gboard/18.8.3/package-rename/AndroidManifest.xml"), true)
+        val startup = elements(manifest, "provider").single {
+            androidAttribute(it, "authorities") == "$SOURCE_PACKAGE.androidx-startup"
+        }
+        startup.parentNode.removeChild(startup)
+        val before = serialize(manifest)
+        assertFails<IllegalStateException> {
+            applyGboardPackageRename(manifest, loadSettingsDocuments(), require1883Manifest = true)
+        }
+        assertEquals(before, serialize(manifest))
+    }
+
+
     @Test
     fun `application display name changes one attribute and preserves component labels`() {
         val manifest = loadManifest()
