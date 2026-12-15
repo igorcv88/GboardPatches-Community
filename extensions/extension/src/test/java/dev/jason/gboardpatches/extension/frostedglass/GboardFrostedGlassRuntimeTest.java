@@ -107,4 +107,58 @@ public class GboardFrostedGlassRuntimeTest {
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200));
         assertEquals(0,shadow.blurWrites); assertSame(original,window.getDecorView().getBackground());
     }
+
+    @Test public void recycledClipboardAndSuggestionSurfacesAreNotKeyOpacityTargets() {
+        // Grid items are bound lazily and recycled by the host, outside the decor layout pass
+        // that applies key opacity. They stay theme-owned so one list cannot mix both looks.
+        assertEquals(0, GboardFrostedGlassRuntime.targetKinds(".keyboard-clipboard-item"));
+        assertEquals(0, GboardFrostedGlassRuntime.targetKinds(".keyboard-clipboard-item.dark"));
+        assertEquals(0, GboardFrostedGlassRuntime.targetKinds(".bg-chip-item-suggestion"));
+        assertEquals(0, GboardFrostedGlassRuntime.targetKinds(".bg-chip-item-suggestion.dark"));
+        assertEquals(0, GboardFrostedGlassRuntime.targetKinds(".bg-chip-item-suggestion-widget"));
+        // Real keycaps and pills keep following the key opacity.
+        assertEquals(2, GboardFrostedGlassRuntime.targetKinds(".keytop"));
+        assertEquals(2, GboardFrostedGlassRuntime.targetKinds(".access-point-item-background"));
+        assertEquals(2, GboardFrostedGlassRuntime.targetKinds(".expression-search-box"));
+    }
+
+    @Test public void keyOpacityDoesNotRewriteTranslucentClipboardCardAndChipFills() {
+        Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
+        // Write through the store the runtime reads; its application context is cached statically.
+        android.content.SharedPreferences.Editor editor=
+                dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext.preferencesOrNull().edit();
+        editor.putBoolean(GboardFrostedGlassSettings.PREF_KEY_ENABLED,true)
+                .putString(GboardFrostedGlassSettings.PREF_KEY_KEY_TRANSPARENCY_MODE,
+                        GboardFrostedGlassSettings.TRANSPARENCY_MODE_CUSTOM)
+                .putInt(GboardFrostedGlassSettings.PREF_KEY_KEY_CUSTOM_OPACITY,20).apply();
+        // 20% transparency => key alpha 204.
+        assertEquals(204,GboardFrostedGlassSettingsRuntime.customKeyOpacity());
+        final int faintWhite=0x1affffff;
+        FrameLayout keyboard=new FrameLayout(activity); keyboard.setTag(".keyboard-base-area.keyboard-outline");
+        android.view.View card=tagged(activity,".keyboard-clipboard-item",faintWhite);
+        android.view.View chip=tagged(activity,".bg-chip-item-suggestion",faintWhite);
+        android.view.View widget=tagged(activity,".bg-chip-item-suggestion-widget",faintWhite);
+        android.view.View key=tagged(activity,".keytop",faintWhite);
+        for(android.view.View v:new android.view.View[]{card,chip,widget,key}) keyboard.addView(v);
+        activity.setContentView(keyboard);
+        Window window=activity.getWindow();
+        window.getDecorView().layout(0,0,320,160);
+        GboardFrostedGlassRuntime.afterConfigureWindow(window,false,false);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(32));
+        assertEquals("clipboard card keeps its theme fill",faintWhite,colorOf(card));
+        assertEquals("contextual suggestion keeps its theme fill",faintWhite,colorOf(chip));
+        assertEquals("suggestion widget keeps its theme fill",faintWhite,colorOf(widget));
+        assertEquals("a real keytop still follows key opacity",0xccffffff,colorOf(key));
+    }
+
+    private static android.view.View tagged(android.content.Context context,String tag,int color) {
+        android.view.View view=new android.view.View(context);
+        view.setTag(tag);
+        view.setBackground(new android.graphics.drawable.ColorDrawable(color));
+        return view;
+    }
+
+    private static int colorOf(android.view.View view) {
+        return ((android.graphics.drawable.ColorDrawable)view.getBackground()).getColor();
+    }
 }

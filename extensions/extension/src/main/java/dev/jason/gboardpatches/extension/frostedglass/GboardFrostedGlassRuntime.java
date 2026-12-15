@@ -605,6 +605,14 @@ public final class GboardFrostedGlassRuntime {
         // Candidate fills belong to the theme, including their transparent released state.
         // Tracking a pressed fill here can make that released state visible again.
         if (hasSelectorToken(tag, ".for-candidate-key")) return 0;
+        // Clipboard cards and contextual suggestion chips are theme-owned. The host binds and
+        // recycles them outside the decor layout pass that applies key opacity, and their
+        // fills are often faint translucent overlays: replacing that alpha with the key alpha
+        // turns them into near-opaque fills under unchanged light text, and leaves recycled
+        // siblings with the stock fill.
+        if (hasSelectorToken(tag, ".keyboard-clipboard-item")
+                || hasSelectorToken(tag, ".bg-chip-item-suggestion")
+                || hasSelectorToken(tag, ".bg-chip-item-suggestion-widget")) return 0;
         int kinds = 0;
         if (tag.equals(".keytop") || tag.startsWith(".keytop.")
                 || tag.equals(".space_bar") || tag.startsWith(".space_bar.")
@@ -613,9 +621,6 @@ public final class GboardFrostedGlassRuntime {
                 || tag.equals(".access-point-menu-icon")
                 || tag.startsWith(".access-point-menu-icon.")
                 || hasSelectorToken(tag, ".access-point-item-background")
-                || hasSelectorToken(tag, ".bg-chip-item-suggestion")
-                || hasSelectorToken(tag, ".bg-chip-item-suggestion-widget")
-                || hasSelectorToken(tag, ".keyboard-clipboard-item")
                 // One-handed mode's side buttons (full width, switch side, resize) are keycaps too.
                 || hasSelectorToken(tag, ".side-frame-button")
                 // Expression pages: the search pill and the circular back button.
