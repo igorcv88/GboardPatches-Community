@@ -1226,6 +1226,17 @@ public final class GboardSecondToolbarRuntime {
                 }
             }
             surfaceView.setBackground(headerAreaBackground);
+            // The collapse control is a sibling of the surface: without its own copy of the same
+            // fill it shows the holder background instead, which the panel opacity never touches.
+            View fixed = toolbarView.findViewWithTag(ToolbarAnchor.FIXED);
+            if (fixed != null) {
+                Drawable fixedBackground = cloneDrawable(headerAreaSource, resources);
+                if (fixedBackground == null && headerAreaBackground instanceof ColorDrawable solid) {
+                    fixedBackground = new ColorDrawable(solid.getColor());
+                    fixedBackground.setAlpha(solid.getAlpha());
+                }
+                fixed.setBackground(fixedBackground);
+            }
         }
     }
 

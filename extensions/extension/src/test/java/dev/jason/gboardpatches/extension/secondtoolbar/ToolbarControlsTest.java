@@ -152,6 +152,27 @@ public final class ToolbarControlsTest {
         assertFalse(state.withAutoCloseAfterTap(false).closesAfterTap());
     }
 
+    @Test public void collapseControlSharesTheHeaderAreaFillAndThemeSurfaceToken() {
+        View area = new View(context);
+        area.setTag(".keyboard-header-area");
+        area.setBackground(new ColorDrawable(0x1affffff));
+        header.addView(area);
+        row.setBackground(new ColorDrawable(0xcc808080)); // holder fill stays under the whole row
+        LinearLayout buttons = new LinearLayout(context);
+        buttons.setTag(SURFACE_TAG);
+        row.addView(buttons);
+        syncHeaderBackground(row, header);
+        View fixed = row.findViewWithTag(ToolbarAnchor.FIXED);
+        assertTrue("panel opacity treats the control as a header-area surface",
+                ((String) fixed.getTag()).contains(".keyboard-header-area"));
+        assertTrue(fixed.getBackground() instanceof ColorDrawable);
+        assertTrue(buttons.getBackground() instanceof ColorDrawable);
+        assertNotSame(buttons.getBackground(), fixed.getBackground());
+        assertEquals(((ColorDrawable) buttons.getBackground()).getColor(),
+                ((ColorDrawable) fixed.getBackground()).getColor());
+        assertEquals(0x1affffff, ((ColorDrawable) fixed.getBackground()).getColor());
+    }
+
     @Test public void reservedWidthAppliedBeforeSizing() {
         menu();
         LinearLayout buttons = new LinearLayout(context);

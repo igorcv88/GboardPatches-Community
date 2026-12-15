@@ -208,6 +208,11 @@ public final class GboardFrostedGlassSettings {
         return writeOpacity(context, PREF_KEY_KEY_CUSTOM_OPACITY, opacity);
     }
 
+    /**
+     * Persists a transparency percentage (0 opaque .. 100 clear) under a key still named
+     * "opacity" for compatibility with stored settings. The legacy header/body/keytop alpha
+     * mirrors carry the same percentage converted by {@link #alphaByte(int)}.
+     */
     private static boolean writeOpacity(Context context, String key, int opacity) {
         if (context == null) {
             return false;

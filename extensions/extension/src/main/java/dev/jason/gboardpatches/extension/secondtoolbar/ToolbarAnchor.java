@@ -10,7 +10,11 @@ import android.widget.ImageView;
 
 /** Leaves Gboard's child order, drawable, touch handlers and layout parameters intact. */
 final class ToolbarAnchor {
-    static final String FIXED = "community.fixed.collapse";
+    /**
+     * The control sits beside the scrolling surface, so it carries the same header-area theme token:
+     * the panel-opacity runtime then treats its fill exactly like the rest of the toolbar row.
+     */
+    static final String FIXED = "community.fixed.collapse.keyboard-header-area";
     private View nativeIcon;
     private View accessible;
     private float alpha;

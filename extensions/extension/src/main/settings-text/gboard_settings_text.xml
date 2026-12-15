@@ -57,15 +57,15 @@
         <translation locale="zh-Hant">自訂</translation>
     </string>
     <string name="gboard_patches_frosted_glass_opacity_title">
-        <translation locale="en">Custom opacity</translation>
+        <translation locale="en">Custom transparency</translation>
         <translation locale="zh-Hant">自訂透明度</translation>
     </string>
     <string name="gboard_patches_frosted_glass_opacity_summary">
-        <translation locale="en">Set keyboard background opacity from 0 to 100 percent.</translation>
+        <translation locale="en">Set keyboard background transparency from 0 to 100 percent.</translation>
         <translation locale="zh-Hant">設定鍵盤背景透明度，範圍為 0 到 100%。</translation>
     </string>
     <string name="gboard_patches_frosted_glass_opacity_hint">
-        <translation locale="en">Enter opacity 0-100%</translation>
+        <translation locale="en">Enter transparency 0-100%</translation>
         <translation locale="zh-Hant">輸入透明度 0-100%</translation>
     </string>
     <string name="gboard_patches_activity_title">
