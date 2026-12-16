@@ -38,8 +38,9 @@ public final class GboardAdvancedVoiceSettingsSourceTest {
                 "語音輸入分為三種：標準、標準-進階功能（彩色麥克風）以及 Rambler。"));
         Assert.assertEquals(2, count(feature,
                 "new GboardPatchesSettingsContract.ToggleRow("));
-        Assert.assertEquals(1, count(feature,
+        Assert.assertEquals(2, count(feature,
                 "new GboardPatchesSettingsContract.SelectorRow("));
+        Assert.assertTrue(feature.contains("RamblerSettingsPages.open(host)"));
         Assert.assertEquals(1, count(feature,
                 "GboardPatchesSettingsContract.showChoiceDialog(host"));
         Assert.assertTrue(feature.contains("GboardRamblerAutoStopSettings.readSeconds(preferences)"));

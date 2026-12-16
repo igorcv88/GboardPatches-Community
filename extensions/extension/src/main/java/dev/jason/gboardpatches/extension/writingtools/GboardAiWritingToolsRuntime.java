@@ -27,6 +27,10 @@ public final class GboardAiWritingToolsRuntime {
     static final String FLAG_ENABLE_WRITING_TOOLS_FOR_MINORS =
             "enable_writing_tools_for_minors";
     static final String FLAG_BACKEND_TYPE = "writing_tools_v2_backend_type";
+    static final String FLAG_PROMPT_TEMPLATE_VERSION = "writing_tools_v2_prompt_template_version";
+    static final String FLAG_FALLBACK_PROMPT_TEMPLATE_VERSION =
+            "writing_tools_v2_fallback_prompt_template_version";
+    static final String PROMPT_TEMPLATE_V10 = "v10";
     static final String FLAG_HYBRID = "writing_tools_enable_hybrid";
     static final String FLAG_ON_DEVICE_PROOFREAD = "enable_on_device_proofread";
     static final String FLAG_ENABLE_WRITING_TOOLS_VOICE_COMMANDS =
@@ -154,6 +158,9 @@ public final class GboardAiWritingToolsRuntime {
         if (FLAG_ENABLE_WRITING_TOOLS_VOICE_COMMANDS.equals(flagName)) {
             return originalResult instanceof Boolean ? Boolean.TRUE : originalResult;
         }
+        if (isPromptTemplateFlag(flagName)) {
+            return originalResult instanceof String ? PROMPT_TEMPLATE_V10 : originalResult;
+        }
         if (FLAG_MODELESS_SMART_EDIT_REGEX_VERSION.equals(flagName)) {
             return originalResult instanceof String && ((String) originalResult).isEmpty()
                     ? MODELESS_SMART_EDIT_REGEX_VERSION
@@ -179,6 +186,7 @@ public final class GboardAiWritingToolsRuntime {
     private static boolean isOverrideCandidate(String flagName, Object result) {
         if (result instanceof String) {
             return GboardAiWritingToolsServerModels.isModelFlag(flagName)
+                    || isPromptTemplateFlag(flagName)
                     || FLAG_MODELESS_SMART_EDIT_REGEX_VERSION.equals(flagName)
                     || FLAG_WRITING_HELPER_SUPPORTED_LANGUAGE_TAGS.equals(flagName)
                     || FLAG_LLM_PC_SUPPORTED_LANGUAGE_TAGS.equals(flagName);
@@ -188,6 +196,11 @@ public final class GboardAiWritingToolsRuntime {
                 || FLAG_HYBRID.equals(flagName)
                 || FLAG_ON_DEVICE_PROOFREAD.equals(flagName)
                 || FLAG_ENABLE_WRITING_TOOLS_VOICE_COMMANDS.equals(flagName));
+    }
+
+    private static boolean isPromptTemplateFlag(String flagName) {
+        return FLAG_PROMPT_TEMPLATE_VERSION.equals(flagName)
+                || FLAG_FALLBACK_PROMPT_TEMPLATE_VERSION.equals(flagName);
     }
 
     private static boolean isEnabledCapabilityFlag(String flagName) {
