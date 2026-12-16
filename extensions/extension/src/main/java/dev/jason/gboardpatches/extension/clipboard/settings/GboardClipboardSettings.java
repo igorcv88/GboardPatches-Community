@@ -151,6 +151,12 @@ public final class GboardClipboardSettings {
         return readBooleanPreference(preferences, PREF_KEY_EXCLUDE_PINNED, false);
     }
 
+    public static final String PREF_KEY_CLIPBOARD_CLEAN_LINKS = "pref_clipboard_clean_links";
+
+    public static boolean readCleanLinks(Context context) {
+        return readBooleanPreference(preferences(context), PREF_KEY_CLIPBOARD_CLEAN_LINKS, true);
+    }
+
     public static boolean readClipboardEnabled(SharedPreferences preferences) {
         return readBooleanPreference(preferences, PREF_KEY_CLIPBOARD_ENABLED,
                 DEFAULT_CLIPBOARD_ENABLED);
@@ -508,7 +514,7 @@ public final class GboardClipboardSettings {
         return editor != null ? editor : preferences.edit();
     }
 
-    private static boolean readBooleanPreference(SharedPreferences preferences, String key,
+    static boolean readBooleanPreference(SharedPreferences preferences, String key,
             boolean defaultValue) {
         Object value = preferences.getAll().get(key);
         if (value instanceof Boolean booleanValue) {
