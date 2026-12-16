@@ -8,6 +8,8 @@ import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import dev.jason.gboardpatches.patches.gboard.shared.gboardPatchesExtensionCarrierPatch
 import dev.jason.gboardpatches.patches.gboard.shared.isMethodReference
 import dev.jason.gboardpatches.patches.gboard.shared.mutableClass
@@ -17,6 +19,7 @@ import dev.jason.gboardpatches.patches.shared.Constants.COMPATIBILITY_GBOARD
 
 private const val LATIN_IME = "Lcom/google/android/apps/inputmethod/libs/latin5/LatinIme;"
 private const val INPUT_SERVICE = "Lpki;"
+private const val ABSTRACT_IME = "Lcom/google/android/libraries/inputmethod/ime/AbstractIme;"
 private const val EDITOR_INFO = "Landroid/view/inputmethod/EditorInfo;"
 
 /**
@@ -34,11 +37,20 @@ internal val gboardLearnTypedWordsPatch = bytecodePatch(
     execute {
         val strip = runCatching { Profile.communityCandidates.resolve(this) }.getOrNull()
         val candidateType = Profile.communityCandidates.parameterTypes.getOrNull(1)
-        val tap = candidateType?.let { type ->
-            runCatching { mutableClass(LATIN_IME) }.getOrNull()?.methods?.singleOrNull {
-                it.returnType == "V" && it.parameterTypes.map(Any::toString) == listOf(type, "Z")
+        val latinIme = runCatching { mutableClass(LATIN_IME) }.getOrNull()
+        // 18.8.3 has two LatinIme methods (candidate, Z)V: one is the explicit-selection delegate
+        // (calls AbstractIme.u(candidate, Z, Z)V), the other a different path. Pick by body, never both.
+        val tapCandidates = if (candidateType == null) emptyList() else latinIme?.methods?.filter {
+            it.returnType == "V" && it.parameterTypes.map(Any::toString) == listOf(candidateType, "Z") &&
+                it.implementation != null
+        }.orEmpty()
+        val tap = tapCandidates.filter { m ->
+            m.implementation!!.instructions.any { insn ->
+                val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference
+                ref != null && ref.definingClass == ABSTRACT_IME && ref.returnType == "V" &&
+                    ref.parameterTypes.map(Any::toString) == listOf(candidateType, "Z", "Z")
             }
-        }
+        }.singleOrNull()
         val start = runCatching {
             mutableClass(INPUT_SERVICE).methods.single {
                 it.name == "onStartInputView" &&
@@ -50,28 +62,40 @@ internal val gboardLearnTypedWordsPatch = bytecodePatch(
                 it.name == "onWindowHidden" && it.parameterTypes.isEmpty()
             }
         }.getOrNull()
-        if (strip == null || tap == null || start == null || hidden == null ||
-            (tap.implementation?.registerCount ?: 0) < 4
-        ) {
-            println("[Learn Typed Words] WARNING: native targets not found; feature inactive.")
+        val missing = buildList {
+            if (strip == null) add("community_candidates strip method")
+            if (candidateType == null) add("candidate type from binding")
+            if (latinIme == null) add("LatinIme class")
+            if (tap == null) add("candidate tap handler (${tapCandidates.size} (candidate,Z)V methods, ${tapCandidates.count { m -> m.implementation!!.instructions.any { i -> ((i as? ReferenceInstruction)?.reference as? MethodReference)?.definingClass == ABSTRACT_IME } }} call AbstractIme)")
+            if (tap != null && (tap.implementation?.registerCount ?: 0) < 4) add("spare local register in tap handler")
+            if (start == null) add("onStartInputView")
+            if (hidden == null) add("onWindowHidden")
+        }
+        if (missing.isNotEmpty()) {
+            println("[Learn Typed Words] WARNING: feature inactive; unresolved: ${missing.joinToString("; ")}.")
             return@execute
         }
+        val tapM = tap!!
+        val stripM = strip!!
+        val startM = start!!
+        val hiddenM = hidden!!
+        println("[Learn Typed Words] targets resolved: tap=${tapM.name}${tapM.parameterTypes}, strip=${stripM.name}.")
 
-        start.addOnce(RuntimeCallId.LEARN_WORDS_ON_INPUT_VIEW_STARTED, "p0 .. p1")
-        hidden.addOnce(RuntimeCallId.LEARN_WORDS_ON_WINDOW_HIDDEN, "")
+        startM.addOnce(RuntimeCallId.LEARN_WORDS_ON_INPUT_VIEW_STARTED, "p0 .. p1")
+        hiddenM.addOnce(RuntimeCallId.LEARN_WORDS_ON_WINDOW_HIDDEN, "")
 
         val merge = RuntimeCallId.LEARN_WORDS_MERGE_CANDIDATES
-        if (strip.implementation!!.instructions.none { it.isMethodReference(merge.encodedAbi) }) {
-            strip.addInstructions(
+        if (stripM.implementation!!.instructions.none { it.isMethodReference(merge.encodedAbi) }) {
+            stripM.addInstructions(
                 0,
                 RuntimeCallEmitter.invoke(merge, "p1 .. p1") + "\nmove-result-object p1",
             )
         }
 
         val selected = RuntimeCallId.LEARN_WORDS_ON_CANDIDATE_SELECTED
-        if (tap.implementation!!.instructions.none { it.isMethodReference(selected.encodedAbi) }) {
+        if (tapM.implementation!!.instructions.none { it.isMethodReference(selected.encodedAbi) }) {
             // p0 = LatinIme, p1 = candidate, p2 = flag; v0 is local because registerCount > params.
-            tap.addInstructionsWithLabels(
+            tapM.addInstructionsWithLabels(
                 0,
                 RuntimeCallEmitter.invoke(selected, "p1 .. p1") + """
 
@@ -79,7 +103,7 @@ internal val gboardLearnTypedWordsPatch = bytecodePatch(
                     if-eqz v0, :gboard_patches_learn_words_stock
                     return-void
                 """.trimIndent(),
-                ExternalLabel("gboard_patches_learn_words_stock", tap.getInstruction(0)),
+                ExternalLabel("gboard_patches_learn_words_stock", tapM.getInstruction(0)),
             )
         }
     }
