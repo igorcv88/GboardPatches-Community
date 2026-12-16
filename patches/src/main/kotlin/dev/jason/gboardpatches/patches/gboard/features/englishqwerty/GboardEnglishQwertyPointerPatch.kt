@@ -222,7 +222,13 @@ private val SHOULD_SUPPRESS_ENGLISH_RETARGET_BODY by lazy { """
 
     sget-object v3, $GESTURE_ACTION_TYPE->c:$GESTURE_ACTION_TYPE
 
+    if-eq v2, v3, :cond_slide_ok
+
+    sget-object v3, $GESTURE_ACTION_TYPE->d:$GESTURE_ACTION_TYPE
+
     if-ne v2, v3, :cond_return_false
+
+    :cond_slide_ok
 
     invoke-virtual {v1, v2}, Lcom/google/android/libraries/inputmethod/metadata/SoftKeyDef;->a(Lqdz;)Lcom/google/android/libraries/inputmethod/metadata/ActionDef;
 
