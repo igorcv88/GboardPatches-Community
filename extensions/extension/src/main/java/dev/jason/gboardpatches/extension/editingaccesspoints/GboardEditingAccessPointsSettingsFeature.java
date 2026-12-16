@@ -61,7 +61,6 @@ public final class GboardEditingAccessPointsSettingsFeature
                     GboardEditingAccessPointsSettings.read(preferences, key),
                     value -> write(owner, key, value)));
         }
-<<<<<<< HEAD
         List<GboardPatchesSettingsContract.Row> typing = new ArrayList<>();
         addToggle(typing, owner, preferences, "Punctuation spacing",
                 "Removes spaces before . , \u2026 ; : ! ? (PT/EN keyboards only).",
@@ -82,7 +81,6 @@ public final class GboardEditingAccessPointsSettingsFeature
         addToggle(appearance, owner, preferences, "AMOLED Gboard settings",
                 "Pure-black Gboard settings rows in dark mode. Reopen settings to apply.",
                 dev.jason.gboardpatches.extension.amoled.AmoledSettingsRuntime.PREF_ENABLED);
-=======
         List<GboardPatchesSettingsContract.Row> suggestions = new ArrayList<>();
         suggestions.add(new GboardPatchesSettingsContract.ToggleRow("Learn typed words",
                 "Learns a word after two explicit taps on its original spelling.", true,
@@ -96,18 +94,14 @@ public final class GboardEditingAccessPointsSettingsFeature
                         throw new IllegalStateException("Unable to save at-mention setting");
                     }
                 }));
->>>>>>> port/glyphchemy-productivity-02
         return new GboardPatchesSettingsContract.Screen(
                 getEntryTitle(), text(R.string.gboard_patches_header_badge), getEntryTitle(),
                 getEntrySummary(), List.of(),
                 List.of(new GboardPatchesSettingsContract.Section(
                         text(R.string.gboard_edit_ap_section_feature), rows),
-<<<<<<< HEAD
                         new GboardPatchesSettingsContract.Section("Typing", typing),
+                        new GboardPatchesSettingsContract.Section("Suggestions", suggestions),
                         new GboardPatchesSettingsContract.Section("Appearance", appearance)),
-=======
-                        new GboardPatchesSettingsContract.Section("Suggestions", suggestions)),
->>>>>>> port/glyphchemy-productivity-02
                 GboardPatchesSettingsContract.RefreshPolicy.none(),
                 GboardPatchesSettingsContract.PanelStyle.FLAT);
     }
