@@ -107,6 +107,10 @@ internal fun installWritingToolsHooks(lookup: WritingToolsClassLookup): WritingT
         lookup,
         promptUiResult.controllerClass,
     )
+    println(
+        "[Writing Tools] hooks: serverPrompt=$serverPromptHooked draftRecovery=$draftRecoveryCount " +
+            "promptPanel=${promptUiResult.hooked} mainPanel=$mainPanelHooked",
+    )
     if (!serverPromptHooked && draftRecoveryCount == 0 && !promptUiResult.hooked) {
         throw PatchException(
             "FAIL-CLOSED: Writing Tools hooks did not resolve (no server prompt, draft recovery or prompt panel hook installed)",
@@ -397,6 +401,11 @@ private fun installPromptPanelUiHooks(lookup: WritingToolsClassLookup): PromptPa
     return PromptPanelUiResult(activateHooked, submitMethodName, controllerClass)
 }
 
+private fun mainPanelNotResolved(step: Int): Boolean {
+    println("[Writing Tools] WARNING: main panel hook NOT installed (resolution step $step failed); custom chips cannot appear.")
+    return false
+}
+
 private fun installMainPanelHooks(
     lookup: WritingToolsClassLookup,
     promptControllerClass: MutableClass?,
@@ -407,26 +416,26 @@ private fun installMainPanelHooks(
             cls.methods.any { m ->
                 m.name == "<init>" && m.parameterTypes.any { it.toString() == "Landroid/content/Context;" }
             }
-        }?.type ?: return false to defaults
+        }?.type ?: return mainPanelNotResolved(1) to defaults
     val panelType = lookup.findAllClassesWithString(WRITING_TOOLS_PANEL_CONTROLLER_LOGGER)
         .firstOrNull { cls ->
             cls.fields.any { it.type == adapterType }
-        }?.type ?: return false to defaults
+        }?.type ?: return mainPanelNotResolved(2) to defaults
 
-    val adapterClass = lookup.mutableClassOrNull(adapterType) ?: return false to defaults
-    val panelClass = lookup.mutableClassOrNull(panelType) ?: return false to defaults
+    val adapterClass = lookup.mutableClassOrNull(adapterType) ?: return mainPanelNotResolved(3) to defaults
+    val panelClass = lookup.mutableClassOrNull(panelType) ?: return mainPanelNotResolved(4) to defaults
 
     // 1. Inspect WritingToolsStylesAdapter.<init>
     val ctor = adapterClass.methods.firstOrNull { method ->
         method.name == "<init>" &&
             method.parameterTypes.any { it.toString() == "Landroid/content/Context;" } &&
             method.implementation != null
-    } ?: return false to defaults
-    val ctorImpl = ctor.implementation ?: return false to defaults
+    } ?: return mainPanelNotResolved(5) to defaults
+    val ctorImpl = ctor.implementation ?: return mainPanelNotResolved(6) to defaults
     val ctorInsns = ctorImpl.instructions
     val contextParamIdx = ctor.parameterTypes.indexOfFirst { it.toString() == "Landroid/content/Context;" }
-    if (contextParamIdx < 0) return false to defaults
-    val callbackParamType = ctor.parameterTypes.firstOrNull()?.toString() ?: return false to defaults
+    if (contextParamIdx < 0) return mainPanelNotResolved(7) to defaults
+    val callbackParamType = ctor.parameterTypes.firstOrNull()?.toString() ?: return mainPanelNotResolved(8) to defaults
 
     val adapterCallbackField = ctorInsns.firstNotNullOfOrNull { insn ->
         if (insn.opcode != Opcode.IPUT_OBJECT) return@firstNotNullOfOrNull null
@@ -448,7 +457,7 @@ private fun installMainPanelHooks(
         } else {
             null
         }
-    } ?: return false to defaults
+    } ?: return mainPanelNotResolved(9) to defaults
 
     // Find the styles list field assigned in both the Smart Reply and normal Writing Tools branches.
     val listWritesByField = linkedMapOf<String, MutableList<Pair<Int, FieldReference>>>()
@@ -462,11 +471,11 @@ private fun installMainPanelHooks(
     }
     val normalBranchWrite = listWritesByField.values
         .firstOrNull { it.size >= 2 }
-        ?.lastOrNull() ?: return false to defaults
+        ?.lastOrNull() ?: return mainPanelNotResolved(10) to defaults
     val stylesWriteIdx = normalBranchWrite.first
     val stylesListField = normalBranchWrite.second
     val immutableListType = stylesListField.type
-    val stylesWriteInsn = ctorInsns[stylesWriteIdx] as? TwoRegisterInstruction ?: return false to defaults
+    val stylesWriteInsn = ctorInsns[stylesWriteIdx] as? TwoRegisterInstruction ?: return mainPanelNotResolved(11) to defaults
     val thisReg = stylesWriteInsn.registerB
     val listReg = stylesWriteInsn.registerA
     val ctorInRegs = 1 + ctor.parameterTypes.sumOf { p ->
@@ -474,7 +483,7 @@ private fun installMainPanelHooks(
         if (t == "J" || t == "D") 2 else 1
     }
     val contextRegNum = (ctorImpl.registerCount - ctorInRegs) + 1 + contextParamIdx
-    if (thisReg > 15 || listReg > 15 || contextRegNum > 15) return false to defaults
+    if (thisReg > 15 || listReg > 15 || contextRegNum > 15) return mainPanelNotResolved(12) to defaults
 
     val immutableListCopyMethod = lookup.classDefOrNull(immutableListType)?.methods
         ?.firstOrNull { m ->
@@ -490,7 +499,7 @@ private fun installMainPanelHooks(
             method.parameterTypes.size == 1 &&
             method.parameterTypes[0].toString().startsWith("L") &&
             method.implementation != null
-    } ?: return false to defaults
+    } ?: return mainPanelNotResolved(13) to defaults
     val triggerInfoType = defaultStyleMethod.parameterTypes[0].toString()
 
     val selectedPosMethod = adapterClass.methods.firstOrNull { method ->
@@ -504,7 +513,7 @@ private fun installMainPanelHooks(
                     ref.parameterTypes[0].toString() == "Ljava/lang/Object;" &&
                     ref.returnType == "I"
             } == true
-    } ?: return false to defaults
+    } ?: return mainPanelNotResolved(14) to defaults
 
     val bindMethod = adapterClass.methods.firstOrNull { method ->
         !AccessFlags.PRIVATE.isSet(method.accessFlags) &&
@@ -516,10 +525,10 @@ private fun installMainPanelHooks(
                 val ref = insn.ref<MethodReference>()
                 ref != null && ref.definingClass == MATERIAL_BUTTON_TYPE && ref.name == "setText"
             } == true
-    } ?: return false to defaults
+    } ?: return mainPanelNotResolved(15) to defaults
     val holderType = bindMethod.parameterTypes[0].toString()
     val holderButtonField = lookup.classDefOrNull(holderType)?.fields
-        ?.firstOrNull { it.type == MATERIAL_BUTTON_TYPE }?.name ?: return false to defaults
+        ?.firstOrNull { it.type == MATERIAL_BUTTON_TYPE }?.name ?: return mainPanelNotResolved(16) to defaults
 
     val chipIconMethod = bindMethod.implementation?.instructions?.firstNotNullOfOrNull { insn ->
         if (insn.opcode != Opcode.INVOKE_VIRTUAL && insn.opcode != Opcode.INVOKE_VIRTUAL_RANGE) {
@@ -546,7 +555,7 @@ private fun installMainPanelHooks(
             method.parameterTypes[2].toString() == "Z" &&
             method.parameterTypes[3].toString() == "Z" &&
             method.implementation != null
-    } ?: return false to defaults
+    } ?: return mainPanelNotResolved(17) to defaults
 
     // 3. Locate WritingToolsPanelInnerControllerV2 (hsn) fields & methods
     val mainAdapterField = panelClass.fields
@@ -559,9 +568,9 @@ private fun installMainPanelHooks(
             method.parameterTypes.size == 1 &&
             method.parameterTypes[0].toString() == styleEnumType &&
             (method.hasString("triggerInfo") || method.hasString("style"))
-    } ?: return false to defaults
+    } ?: return mainPanelNotResolved(18) to defaults
 
-    val requestInsns = requestStyleMethod.implementation?.instructions ?: return false to defaults
+    val requestInsns = requestStyleMethod.implementation?.instructions ?: return mainPanelNotResolved(19) to defaults
     val firstDelegateGet = requestInsns.firstNotNullOfOrNull { insn ->
         if (insn.opcode != Opcode.IGET_OBJECT) return@firstNotNullOfOrNull null
         val field = insn.ref<FieldReference>() ?: return@firstNotNullOfOrNull null
@@ -950,6 +959,11 @@ internal fun installCommunityWriting(context: BytecodePatchContext) {
         sb.appendLine("sput-object v0, ${configClass.type}->$fieldName:Ljava/lang/String;")
     }
     putBool("FEATURE_WRITING_TOOLS", true)
+    putBool("HOOK_MAIN_PANEL", writingTools?.mainPanelHooked == true)
+    putBool("HOOK_PROMPT_PANEL", writingTools?.panelUiHooked == true)
+    putBool("HOOK_SERVER_PROMPT", writingTools?.serverPromptHooked == true)
+    sb.appendLine("const/16 v0, ${writingTools?.draftRecoveryHookCount ?: 0}")
+    sb.appendLine("sput v0, ${configClass.type}->HOOK_DRAFT_RECOVERY:I")
     val wtMain = writingTools?.mainPanelBindings ?: WritingToolsMainPanelBindings()
     putStr("WRITING_TOOLS_SUBMIT_PROMPT_METHOD", writingTools?.submitPromptMethodName ?: "m")
     putStr("WRITING_TOOLS_IMMUTABLE_LIST_COPY_METHOD", wtMain.immutableListCopyMethod)
