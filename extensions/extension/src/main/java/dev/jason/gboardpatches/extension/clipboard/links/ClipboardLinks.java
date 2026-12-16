@@ -2,7 +2,7 @@ package dev.jason.gboardpatches.extension.clipboard.links;
 
 import android.content.Context;
 import android.widget.TextView;
-import dev.jason.gboardpatches.extension.clipboard.settings.GboardClipboardSettings;
+import dev.jason.gboardpatches.extension.clipboard.GboardClipboardSettings;
 import dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext;
 import java.lang.reflect.Field;
 
