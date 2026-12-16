@@ -77,12 +77,17 @@ public final class GboardEditingAccessPointsSettingsFeature
         addToggle(typing, owner, preferences, "Backspace repeat haptics",
                 "One haptic tick per native backspace repeat.",
                 TypingAssist.PREF_BACKSPACE_HAPTIC);
+        List<GboardPatchesSettingsContract.Row> appearance = new ArrayList<>();
+        addToggle(appearance, owner, preferences, "AMOLED Gboard settings",
+                "Pure-black Gboard settings rows in dark mode. Reopen settings to apply.",
+                dev.jason.gboardpatches.extension.amoled.AmoledSettingsRuntime.PREF_ENABLED);
         return new GboardPatchesSettingsContract.Screen(
                 getEntryTitle(), text(R.string.gboard_patches_header_badge), getEntryTitle(),
                 getEntrySummary(), List.of(),
                 List.of(new GboardPatchesSettingsContract.Section(
                         text(R.string.gboard_edit_ap_section_feature), rows),
-                        new GboardPatchesSettingsContract.Section("Typing", typing)),
+                        new GboardPatchesSettingsContract.Section("Typing", typing),
+                        new GboardPatchesSettingsContract.Section("Appearance", appearance)),
                 GboardPatchesSettingsContract.RefreshPolicy.none(),
                 GboardPatchesSettingsContract.PanelStyle.FLAT);
     }
