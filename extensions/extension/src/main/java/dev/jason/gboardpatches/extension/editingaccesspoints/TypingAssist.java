@@ -26,15 +26,18 @@ final class TypingAssist {
     private static final String PUNCTUATION = ".,…;:!?";
     private static final String OPENERS = "([{\"`";
     private static final String CLOSERS = ")]}\"`";
-    private static final long REPEAT_GAP_MS = 140;
+    /** A deletion within this window after a native repeat dispatch belongs to that repeat tick. */
+    private static final long REPEAT_TICK_WINDOW_MS = 80;
 
     /** Closers inserted by auto-close and not yet typed over or deleted; innermost last. */
     private static final StringBuilder PENDING = new StringBuilder();
-    private static long lastDelete;
+    private static volatile long nativeRepeatAt;
 
     private TypingAssist() {}
 
-    static void reset() { PENDING.setLength(0); lastDelete = 0; }
+    static void reset() { PENDING.setLength(0); nativeRepeatAt = 0; }
+
+    static void markNativeRepeat() { nativeRepeatAt = SystemClock.uptimeMillis(); }
 
     // ---------------------------------------------------------------- commit
 
@@ -168,11 +171,11 @@ final class TypingAssist {
     }
 
     /** One pulse per native repeat tick (no timer of our own); nothing to delete means no pulse. */
-    private static void repeatHaptic(InputMethodService ime, JournalingInputConnection ic, boolean knownRepeat) {
-        long now = SystemClock.uptimeMillis();
-        boolean repeat = knownRepeat || (lastDelete != 0 && now - lastDelete < REPEAT_GAP_MS);
-        lastDelete = now;
+    private static void repeatHaptic(InputMethodService ime, JournalingInputConnection ic, boolean keyRepeat) {
+        long mark = nativeRepeatAt;
+        boolean repeat = keyRepeat || (mark != 0 && SystemClock.uptimeMillis() - mark <= REPEAT_TICK_WINDOW_MS);
         if (!repeat) return;
+        nativeRepeatAt = 0; // one pulse per tick
         CharSequence before = ic.getTextBeforeCursor(1, 0);
         CharSequence selected = ic.getSelectedText(0);
         if ((before == null || before.length() == 0) && (selected == null || selected.length() == 0)) return;

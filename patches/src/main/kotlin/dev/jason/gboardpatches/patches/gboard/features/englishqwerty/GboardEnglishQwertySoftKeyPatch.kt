@@ -25,6 +25,7 @@ internal val gboardEnglishQwertySoftKeyPatch = gboardSoftKeyFamilyFeaturePatch(
 
 internal val GBOARD_ENGLISH_SOFT_KEY_HELPER_NAMES = setOf(
     "jasondevToggleAsciiCase",
+    "jasondevToLowerAscii",
     "jasondevResolvePrimaryLabel",
     "jasondevResolvePressPayload",
     "jasondevIsEnglishQwertyKeyId",
@@ -39,6 +40,14 @@ internal fun MutableClass.installGboardEnglishQwertySoftKeyHelpers() {
         accessFlags = AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
         registerCount = 3,
         body = TOGGLE_ASCII_CASE_BODY
+    )
+    addHelperMethodIfMissing(
+        name = "jasondevToLowerAscii",
+        parameterTypes = listOf("Ljava/lang/String;"),
+        returnType = "Ljava/lang/String;",
+        accessFlags = AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+        registerCount = 3,
+        body = TO_LOWER_ASCII_BODY
     )
     addHelperMethodIfMissing(
         name = "jasondevResolvePrimaryLabel",
@@ -132,6 +141,92 @@ private val TOGGLE_ASCII_CASE_BODY = """
     const/4 p0, 0x0
 
     return-object p0
+""".trimIndent()
+
+private val TO_LOWER_ASCII_BODY = """
+    if-eqz p0, :cond_invalid
+
+    invoke-virtual {p0}, Ljava/lang/String;->length()I
+
+    move-result v0
+
+    const/4 v1, 0x1
+
+    if-ne v0, v1, :cond_invalid
+
+    const/4 v0, 0x0
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->charAt(I)C
+
+    move-result v0
+
+    const/16 v1, 0x41
+
+    if-lt v0, v1, :cond_check_lower
+
+    const/16 v1, 0x5a
+
+    if-gt v0, v1, :cond_check_lower
+
+    add-int/lit8 v0, v0, 0x20
+
+    int-to-char v0, v0
+
+    invoke-static {v0}, Ljava/lang/String;->valueOf(C)Ljava/lang/String;
+
+    move-result-object p0
+
+    return-object p0
+
+    :cond_check_lower
+    const/16 v1, 0x61
+
+    if-lt v0, v1, :cond_invalid
+
+    const/16 v1, 0x7a
+
+    if-gt v0, v1, :cond_invalid
+
+    return-object p0
+
+    :cond_invalid
+    const/4 p0, 0x0
+
+    return-object p0
+""".trimIndent()
+
+private fun actionBlock(event: String, payload: String, a: String, s1: String, arr: String, par: String, skip: String): String = """
+    new-instance $a, Lqea;
+
+    invoke-direct {$a}, Lqea;-><init>()V
+
+    sget-object $s1, Lqdz;->$event:Lqdz;
+
+    iput-object $s1, $a, Lqea;->a:Lqdz;
+
+    const/4 $s1, 0x1
+
+    new-array $arr, $s1, [Ljava/lang/String;
+
+    const/4 $s1, 0x0
+
+    aput-object $payload, $arr, $s1
+
+    invoke-virtual {$a, $arr}, Lqea;->v([Ljava/lang/String;)V
+
+    const $arr, -0x2719
+
+    sget-object $par, Lqex;->c:Lqex;
+
+    invoke-virtual {$a, $arr, $par, $payload}, Lqea;->n(ILqex;Ljava/lang/Object;)V
+
+    invoke-virtual {$a}, Lqea;->b()Lcom/google/android/libraries/inputmethod/metadata/ActionDef;
+
+    move-result-object $a
+
+    if-eqz $a, :$skip
+
+    invoke-virtual {v4, $a}, Lqgs;->v(Lcom/google/android/libraries/inputmethod/metadata/ActionDef;)V
 """.trimIndent()
 
 private val RESOLVE_PRIMARY_LABEL_BODY = """
@@ -382,7 +477,27 @@ private val PATCH_INCOMING_METADATA_BODY = """
 
     move-result-object v3
 
-    if-eqz v3, :cond_return_original_safe
+    invoke-static {v1}, $SOFT_KEY_VIEW_CLASS->jasondevToLowerAscii(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v9
+
+    sget-object v0, Lqdz;->d:Lqdz;
+
+    invoke-virtual {p1, v0}, Lcom/google/android/libraries/inputmethod/metadata/SoftKeyDef;->a(Lqdz;)Lcom/google/android/libraries/inputmethod/metadata/ActionDef;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_down_free
+
+    const/4 v9, 0x0
+
+    :cond_down_free
+    if-nez v3, :cond_have_any
+
+    if-eqz v9, :cond_return_original_safe
+
+    :cond_have_any
+    if-eqz v3, :cond_build_action
 
     if-eqz v2, :cond_build_action
 
@@ -390,7 +505,9 @@ private val PATCH_INCOMING_METADATA_BODY = """
 
     move-result-object v0
 
-    if-eqz v0, :cond_return_original_safe
+    if-nez v0, :cond_build_action
+
+    const/4 v3, 0x0
 
     :cond_build_action
     new-instance v4, Lqgs;
@@ -399,38 +516,16 @@ private val PATCH_INCOMING_METADATA_BODY = """
 
     invoke-virtual {v4, p1}, Lqgs;->m(Lcom/google/android/libraries/inputmethod/metadata/SoftKeyDef;)V
 
-    new-instance v5, Lqea;
+    if-eqz v3, :cond_skip_slide_up
 
-    invoke-direct {v5}, Lqea;-><init>()V
+    ${actionBlock("c", "v3", "v5", "v6", "v7", "v8", "cond_skip_slide_up")}
 
-    sget-object v6, Lqdz;->c:Lqdz;
+    :cond_skip_slide_up
+    if-eqz v9, :cond_skip_slide_down
 
-    iput-object v6, v5, Lqea;->a:Lqdz;
+    ${actionBlock("d", "v9", "v10", "v11", "v12", "v13", "cond_skip_slide_down")}
 
-    const/4 v6, 0x1
-
-    new-array v7, v6, [Ljava/lang/String;
-
-    const/4 v6, 0x0
-
-    aput-object v3, v7, v6
-
-    invoke-virtual {v5, v7}, Lqea;->v([Ljava/lang/String;)V
-
-    const v7, -0x2719
-
-    sget-object v8, Lqex;->c:Lqex;
-
-    invoke-virtual {v5, v7, v8, v3}, Lqea;->n(ILqex;Ljava/lang/Object;)V
-
-    invoke-virtual {v5}, Lqea;->b()Lcom/google/android/libraries/inputmethod/metadata/ActionDef;
-
-    move-result-object v5
-
-    if-eqz v5, :cond_return_original_safe
-
-    invoke-virtual {v4, v5}, Lqgs;->v(Lcom/google/android/libraries/inputmethod/metadata/ActionDef;)V
-
+    :cond_skip_slide_down
     invoke-virtual {v4}, Lqgs;->b()Lcom/google/android/libraries/inputmethod/metadata/SoftKeyDef;
 
     move-result-object v0
