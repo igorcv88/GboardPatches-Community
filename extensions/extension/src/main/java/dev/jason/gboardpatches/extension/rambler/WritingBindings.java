@@ -2,6 +2,10 @@ package dev.jason.gboardpatches.extension.rambler;
 
 final class WritingBindings {
     public static boolean FEATURE_WRITING_TOOLS = false;
+    public static boolean HOOK_MAIN_PANEL = false;
+    public static boolean HOOK_PROMPT_PANEL = false;
+    public static boolean HOOK_SERVER_PROMPT = false;
+    public static int HOOK_DRAFT_RECOVERY = 0;
     public static String WRITING_TOOLS_SUBMIT_PROMPT_METHOD = "m";
     public static String WRITING_TOOLS_IMMUTABLE_LIST_COPY_METHOD = "n";
     public static String WRITING_TOOLS_CHIP_ICON_METHOD = "p";

@@ -259,7 +259,7 @@ public final class GboardAdvancedVoiceSettingsFeature
                     value -> saveZhTwPunctuationEnabled(context, value)));
             behaviorRows.add(new GboardPatchesSettingsContract.SelectorRow(
                     "Rambler • Produtividade", "Histórico, dicionário, comandos e edição", "Abrir", true,
-                    () -> dev.jason.gboardpatches.extension.rambler.VoiceTools.open(context)));
+                    () -> dev.jason.gboardpatches.extension.rambler.RamblerSettingsPages.open(host)));
             behaviorRows.add(new GboardPatchesSettingsContract.SelectorRow(
                     ramblerAutoStopTitle,
                     ramblerAutoStopSummary,
