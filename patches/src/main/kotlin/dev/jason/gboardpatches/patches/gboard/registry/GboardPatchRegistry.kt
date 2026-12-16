@@ -4,6 +4,10 @@ import dev.jason.gboardpatches.patches.gboard.features.emojikitchenbrowse.gboard
 import dev.jason.gboardpatches.patches.gboard.features.emojikitchenbrowse.gboardEmojiKitchenBrowseFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.hidelongpressaccents.gboardHideLongPressAccentsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.hidelongpressaccents.gboardHideLongPressAccentsSoftKeyPatch
+import dev.jason.gboardpatches.patches.gboard.features.atmention.gboardAtMentionSuggestionStripPatch
+import dev.jason.gboardpatches.patches.gboard.features.cleanlinks.gboardCleanLinksPastePatch
+import dev.jason.gboardpatches.patches.gboard.features.learntypedwords.gboardLearnTypedWordsPatch
+import dev.jason.gboardpatches.patches.gboard.features.translatelimit.gboardTranslateLimitPatch
 import dev.jason.gboardpatches.patches.gboard.features.swipedismiss.gboardSwipeDismissBytecodePatch
 import dev.jason.gboardpatches.patches.gboard.features.swipedismiss.gboardSwipeDismissFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.shiftdelete.gboardShiftDeleteBytecodePatch
@@ -222,6 +226,9 @@ val gboardEditingAccessPointsPatch = gboardPublicResourcePatch(
         gboardTermuxClipboardDiagnosticsPatch,
         gboardTermuxClipboardSuggestionPatch,
         gboardQuickToolbar1803Patch,
+        gboardTranslateLimitPatch,
+        gboardAtMentionSuggestionStripPatch,
+        gboardLearnTypedWordsPatch,
         gboardAccessPointContributions1803Patch,
     )
 }
@@ -555,7 +562,8 @@ val gboardClipboardEnhancementsPatch = gboardPublicResourcePatch(
         gboardClipboardPrunePatch,
         gboardClipboardColumnCountPatch,
         gboardClipboardAdapterTrimPatch,
-        gboardClipboardItemBindPatch
+        gboardClipboardItemBindPatch,
+        gboardCleanLinksPastePatch
     )
 }
 
