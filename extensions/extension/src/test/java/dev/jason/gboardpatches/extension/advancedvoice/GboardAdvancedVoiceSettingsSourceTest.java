@@ -40,7 +40,7 @@ public final class GboardAdvancedVoiceSettingsSourceTest {
                 "new GboardPatchesSettingsContract.ToggleRow("));
         Assert.assertEquals(2, count(feature,
                 "new GboardPatchesSettingsContract.SelectorRow("));
-        Assert.assertTrue(feature.contains("VoiceTools.open(context)"));
+        Assert.assertTrue(feature.contains("RamblerSettingsPages.open(host)"));
         Assert.assertEquals(1, count(feature,
                 "GboardPatchesSettingsContract.showChoiceDialog(host"));
         Assert.assertTrue(feature.contains("GboardRamblerAutoStopSettings.readSeconds(preferences)"));

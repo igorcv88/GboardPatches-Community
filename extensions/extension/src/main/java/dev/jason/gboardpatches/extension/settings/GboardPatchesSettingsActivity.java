@@ -85,6 +85,8 @@ public final class GboardPatchesSettingsActivity extends Activity
     private static final String TAG = "GboardPatches";
     public static final String EXTRA_NAVIGATION_PATH =
             "dev.jason.gboardpatches.extension.extra.PATCHES_NAVIGATION_PATH";
+    public static final String EXTRA_OPEN_RAMBLER_PROMPTS =
+            "dev.jason.gboardpatches.extension.extra.OPEN_RAMBLER_PROMPTS";
     private static final String ENTER_PREF_HEADER_EXTRA = "ENTER_PREF_HEADER";
     private static final String GBOARD_SETTINGS_ACTIVITY_CLASS =
             "com.google.android.apps.inputmethod.latin.preference.SettingsActivity";
@@ -2763,6 +2765,12 @@ public final class GboardPatchesSettingsActivity extends Activity
             return false;
         }
         if (restoreNavigationPathFromIntent(intent)) {
+            return true;
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_RAMBLER_PROMPTS, false)) {
+            intent.removeExtra(EXTRA_OPEN_RAMBLER_PROMPTS);
+            runOnUiThread(() -> openFeature(
+                    dev.jason.gboardpatches.extension.rambler.RamblerSettingsPages.promptsFeature()));
             return true;
         }
         return false;

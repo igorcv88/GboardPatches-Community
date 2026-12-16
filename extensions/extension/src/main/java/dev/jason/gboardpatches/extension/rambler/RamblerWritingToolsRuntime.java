@@ -1363,7 +1363,11 @@ public final class RamblerWritingToolsRuntime {
 
     private static void openWritingToolsManager(Context context) {
         try {
-            VoiceTools.prompts(context);
+            android.content.Intent intent = new android.content.Intent(context,
+                    dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsActivity.class)
+                    .putExtra(dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsActivity.EXTRA_OPEN_RAMBLER_PROMPTS, true)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
         } catch (Throwable err) {
             Log.w(TAG, "Failed to open AI Write prompt manager", err);
         }
