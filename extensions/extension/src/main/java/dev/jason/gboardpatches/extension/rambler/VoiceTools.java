@@ -116,19 +116,52 @@ public final class VoiceTools {
             }
         });
     }
+    /** Multi-select of launcher apps (readable name + package); manual entry stays as fallback. */
+    private static void pickApps(Context c, Set<String> selected, String title, java.util.function.Consumer<Set<String>> done) {
+        android.content.pm.PackageManager pm=c.getPackageManager();
+        android.content.Intent main=new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        java.util.TreeMap<String,String> byLabel=new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        try {
+            for(android.content.pm.ResolveInfo r:pm.queryIntentActivities(main,0)) {
+                String pkg=r.activityInfo.packageName;
+                byLabel.put(String.valueOf(r.loadLabel(pm))+" ("+pkg+")",pkg);
+            }
+        } catch(Throwable ignored) { }
+        for(String pkg:selected) if(!byLabel.containsValue(pkg)) byLabel.put(pkg,pkg);
+        final List<String> labels=new ArrayList<>(byLabel.keySet());
+        final List<String> pkgs=new ArrayList<>();
+        for(String l:labels) pkgs.add(byLabel.get(l));
+        final boolean[] on=new boolean[pkgs.size()];
+        for(int j=0;j<on.length;j++) on[j]=selected.contains(pkgs.get(j));
+        new android.app.AlertDialog.Builder(c).setTitle(title)
+                .setMultiChoiceItems(labels.toArray(new String[0]),on,(d,j,v)->on[j]=v)
+                .setPositiveButton("Salvar",(d,k)->{
+                    Set<String> out=new java.util.LinkedHashSet<>();
+                    for(int j=0;j<on.length;j++) if(on[j]) out.add(pkgs.get(j));
+                    done.accept(out);
+                })
+                .setNeutralButton("Digitar pacote",(d,k)->edit(c,"Pacotes separados por vírgula",String.join(",",selected),v->{
+                    Set<String> out=new java.util.LinkedHashSet<>();
+                    for(String part:v.split(",")) if(!part.trim().isEmpty()) out.add(part.trim());
+                    done.accept(out);
+                }))
+                .setNegativeButton("Cancelar",null).show();
+    }
     private static void instructions(Context c) {
         List<String> names=new ArrayList<>(Arrays.asList("Nova regra","Excluir pacotes da instrução global"));
         var rules=RamblerCustomInstructionRules.readRules(c);
         for(var r:rules) names.add(r.name+" • "+r.instruction);
         menu(c,"Instruções",names,i->{
-            if(i==0) edit(c,"Pacote do aplicativo","",app->{
-                if(app.isEmpty()) return;
-                menu(c,app,Arrays.asList("Combinar","Substituir"),j->edit(c,"Instrução","",v->
+            if(i==0) pickApps(c,Collections.emptySet(),"Aplicativos da regra",apps->{
+                if(apps.isEmpty()) return;
+                String app=apps.iterator().next();
+                menu(c,apps.size()==1?app:apps.size()+" aplicativos",Arrays.asList("Combinar","Substituir"),j->edit(c,"Instrução","",v->
                     RamblerCustomInstructionRules.upsertRule(c,new RamblerCustomInstructionRules.Rule(
-                        app,app,v,Collections.singleton(app),j==0))));
+                        apps.size()==1?app:null,apps.size()==1?app:apps.size()+" aplicativos",v,apps,j==0))));
             });
-            else if(i==1) edit(c,"Pacotes separados por vírgula",String.join(",",RamblerCustomInstructionRules.readDisabledApps(c)),
-                    v->RamblerCustomInstructionRules.writeDisabledApps(c,Arrays.asList(v.split(","))));
+            else if(i==1) pickApps(c,new HashSet<>(RamblerCustomInstructionRules.readDisabledApps(c)),
+                    "Excluir da instrução global",apps->RamblerCustomInstructionRules.writeDisabledApps(c,new ArrayList<>(apps)));
             else menu(c,names.get(i),Collections.singletonList("Excluir"),j->RamblerCustomInstructionRules.deleteRule(c,rules.get(i-2).id));
         });
     }
