@@ -46,7 +46,7 @@ public final class VoiceTools {
     public static void open(Context c) {
         menu(c,"Produtividade • Rambler",Arrays.asList("Histórico e correções","Dicionário pessoal","Estatísticas",
                 "Atalhos de voz","Localizar e substituir","Comandos por aplicativo","Instruções por aplicativo",
-                "Instrução global","Contexto • excluir aplicativos","Edição e reconhecimento",
+                "Instrução global","Contexto • excluir aplicativos","Edição e reconhecimento","Modo de ditado • "+mode(),
                 "Duração máxima • "+(number("minutes",0)==0?"nativa":number("minutes",0)+" min"),
                 "Histórico • "+number("days",1)+" dia(s)","Writing Tools"),i -> {
             switch(i) {
@@ -70,14 +70,16 @@ public final class VoiceTools {
                 }); break;
                 case 8: field(c,"Pacotes separados por vírgula","exclude"); break;
                 case 9: options(c,"Edição e reconhecimento",
-                    new String[]{"Histórico local","Estatísticas","Considerar cursor e seleção","Somente acrescentar",
-                    "Resselecionar edição","Recuperar áudio em falha de rede","Contexto do aplicativo",
+                    new String[]{"Histórico local","Estatísticas","Resselecionar edição","Recuperar áudio em falha de rede","Contexto do aplicativo",
+                    "Menu extra na barra do Rambler","Preservar texto reescrito ao reverter",
                     "Remover ponto final","Remover ponto em buscas","Prompts nos painéis"},
-                    new String[]{"history","stats","cursor","append","reselect","retry","context","period","smart","prompts"},
-                    new boolean[]{true,true,true,false,false,true,false,false,true,true}); break;
-                case 10: field(c,"Minutos • 0 usa a duração nativa","minutes"); break;
-                case 11: field(c,"Retenção em dias","days"); break;
-                case 12: prompts(c); break;
+                    new String[]{"history","stats","reselect","retry","context","overflow","preserve","period","smart","prompts"},
+                    new boolean[]{true,true,false,true,false,false,false,false,true,true}); break;
+                case 10: menu(c,"Modo de ditado",Arrays.asList("Cursor e seleção","Somente acrescentar","Nativo"),j ->
+                    preferencesOrNull(c).edit().putString(key("mode"),new String[]{"cursor","append","native"}[j]).apply()); break;
+                case 11: field(c,"Minutos • 0 usa a duração nativa","minutes"); break;
+                case 12: field(c,"Retenção em dias","days"); break;
+                case 13: prompts(c); break;
             }
         });
     }

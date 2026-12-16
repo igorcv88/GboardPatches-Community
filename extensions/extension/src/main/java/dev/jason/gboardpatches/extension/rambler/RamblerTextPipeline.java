@@ -169,8 +169,17 @@ public final class RamblerTextPipeline {
 
     public static boolean canAppend(Object connection) {
         EditorInfo start = session;
-        return !cancelled && (start == null || (start == activeEditorInfo
-                && start == resolveEditorInfo(connection)));
+        return !cancelled && (start == null || (sameEditor(start, activeEditorInfo)
+                && sameEditor(start, resolveEditorInfo(connection))));
+    }
+
+    /** Editor identity by content: Gboard may recreate EditorInfo objects for the same field. */
+    private static boolean sameEditor(EditorInfo a, EditorInfo b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        return a.fieldId == b.fieldId && a.inputType == b.inputType && a.imeOptions == b.imeOptions
+                && java.util.Objects.equals(a.packageName, b.packageName)
+                && java.util.Objects.equals(a.fieldName, b.fieldName);
     }
 
     public static String processCommitText(Object pcn, String rawText) {

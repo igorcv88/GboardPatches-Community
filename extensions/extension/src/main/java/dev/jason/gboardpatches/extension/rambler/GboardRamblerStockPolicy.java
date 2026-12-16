@@ -76,6 +76,8 @@ public final class GboardRamblerStockPolicy {
             "jetson_enable_cursor_awareness",
             "jetson_send_only_selected_text_if_present",
             "jetson_reselect_after_edit",
+            "enable_rambler_al_toolbar_overflow_menu",
+            "rambler_preserve_rewritten_text_on_revert",
             "agentic_dictation_enable_app_info_context"));
 
     private GboardRamblerStockPolicy() {

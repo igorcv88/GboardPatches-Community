@@ -51,6 +51,9 @@ public final class GboardPatchesBackupManager {
     private static final ModuleValueAdapter LATIN_GLOBE_VALUE_ADAPTER =
             new LatinGlobeValueAdapter();
 
+    /** Local usage statistics are never exported nor overwritten by a restore. */
+    private static final Set<String> LOCAL_ONLY_KEYS = Set.of("pref_rambler_stats_v1");
+
     /** The only registration point for dedicated Patches settings stores. */
     private static final List<BackupModuleDescriptor> MODULE_CATALOG = validatedCatalog(List.of(
             new BackupModuleDescriptor("gboard-patches.core", "Core Patches settings",
@@ -217,6 +220,7 @@ public final class GboardPatchesBackupManager {
             SharedPreferences preferences = requiredStore(stores, descriptor.physicalName);
             Map<String, PreferenceValue> previousStore = capturePhysicalStore(preferences);
             Set<String> previousKeys = new LinkedHashSet<>(preferences.getAll().keySet());
+            previousKeys.removeAll(LOCAL_ONLY_KEYS);
             try {
                 if (!replaceModule(descriptor, preferences, values)) {
                     throw new RestoreOperationException(descriptor.logicalId, null,
@@ -407,6 +411,7 @@ public final class GboardPatchesBackupManager {
             BackupModuleDescriptor descriptor, SharedPreferences preferences) {
         Map<String, PreferenceValue> captured = new LinkedHashMap<>();
         for (Map.Entry<String, ?> entry : preferences.getAll().entrySet()) {
+            if (LOCAL_ONLY_KEYS.contains(entry.getKey())) continue;
             captured.put(entry.getKey(), descriptor.valueAdapter.toPortable(
                     entry.getKey(), PreferenceValue.fromStoredValue(entry.getValue())));
         }
@@ -425,7 +430,16 @@ public final class GboardPatchesBackupManager {
 
     private static boolean replaceModule(BackupModuleDescriptor descriptor,
             SharedPreferences preferences, Map<String, PreferenceValue> values) {
+        Map<String, PreferenceValue> local = new LinkedHashMap<>();
+        for (Map.Entry<String, ?> entry : preferences.getAll().entrySet()) {
+            if (LOCAL_ONLY_KEYS.contains(entry.getKey())) {
+                local.put(entry.getKey(), PreferenceValue.fromStoredValue(entry.getValue()));
+            }
+        }
         SharedPreferences.Editor editor = preferences.edit().clear();
+        for (Map.Entry<String, PreferenceValue> entry : local.entrySet()) {
+            if (!values.containsKey(entry.getKey())) entry.getValue().put(editor, entry.getKey());
+        }
         for (Map.Entry<String, PreferenceValue> entry : values.entrySet()) {
             descriptor.valueAdapter.putPhysical(editor, entry.getKey(), entry.getValue());
         }

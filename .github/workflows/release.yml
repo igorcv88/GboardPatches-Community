@@ -130,7 +130,8 @@ jobs:
           } > release-notes.md
           python3 tools/release_bundle.py metadata --repository "$GITHUB_REPOSITORY" \
             --version "$VERSION" --notes release-notes.md --output release/patches-bundle.json
-          (cd release && sha256sum "patches-$VERSION.mpp" patches-bundle.json > SHA256SUMS.txt)
+          cp patches-list.json release/patches-list.json
+          (cd release && sha256sum "patches-$VERSION.mpp" patches-bundle.json patches-list.json > SHA256SUMS.txt)
           git diff --check
 
       - name: Publish only to GitHub Releases
