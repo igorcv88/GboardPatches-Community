@@ -33,7 +33,7 @@ jobs:
           test -n "$GITHUB_TOKEN" || { echo 'MORPHE_PACKAGES_TOKEN is required for the Morphe registry.'; exit 1; }
           bash gradlew --continue --build-cache -Pversion=0.0.0-review.${{ github.run_number }} \
             :extensions:extension:testDebugUnitTest :extensions:calculator:testDebugUnitTest \
-            :patches:check :patches:buildAndroid :patches:verifyReleaseBundleImport
+            :patches:check :patches:buildAndroid :patches:verifyReleaseBundleImport :patches:generatePatchesList
       - name: Print failed unit test details
         if: failure()
         run: |
