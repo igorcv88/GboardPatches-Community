@@ -75,6 +75,7 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
 
     /** New input session: no history may cross editors or sessions. */
     public static void resetAll() {
+        TypingAssist.reset();
         synchronized (WRAPPERS) {
             for (JournalingInputConnection wrapper : WRAPPERS.values()) wrapper.reset();
         }
@@ -168,6 +169,14 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
     }
 
     @Override public boolean commitText(CharSequence text, int newCursorPosition) {
+        boolean wasComposing;
+        synchronized (this) { wasComposing = composing; }
+        Boolean handled = TypingAssist.commit(this, text, newCursorPosition, wasComposing);
+        return handled != null ? handled : journaledCommit(text, newCursorPosition);
+    }
+
+    /** The journaled native commit; also used by {@link TypingAssist} for its own edits. */
+    boolean journaledCommit(CharSequence text, int newCursorPosition) {
         COUNTS.incrementAndGet(COMMIT);
         // Clipboard suggestions, voice input and other multi-character commits can arrive
         // directly as commitText, without a clipboard-card callback. Keep their insertion
@@ -211,6 +220,11 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
     }
 
     @Override public boolean deleteSurroundingText(int beforeLength, int afterLength) {
+        Boolean handled = TypingAssist.delete(this, beforeLength, afterLength);
+        return handled != null ? handled : journaledDelete(beforeLength, afterLength);
+    }
+
+    boolean journaledDelete(int beforeLength, int afterLength) {
         COUNTS.incrementAndGet(DELETE);
         beforeFinal();
         try { return super.deleteSurroundingText(beforeLength, afterLength); } finally { after(); }
@@ -237,6 +251,8 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
         // DEL/FORWARD_DEL/ENTER key events edit text on ACTION_DOWN in apps that ignore
         // deleteSurroundingText. Bracket the down event; the up event never edits.
         if (event == null || event.getAction() != KeyEvent.ACTION_DOWN) return super.sendKeyEvent(event);
+        Boolean handled = TypingAssist.key(this, event);
+        if (handled != null) return handled;
         COUNTS.incrementAndGet(KEY);
         boolean clipboardShortcut = (event.isCtrlPressed()
                 && (event.getKeyCode() == KeyEvent.KEYCODE_V || event.getKeyCode() == KeyEvent.KEYCODE_X))

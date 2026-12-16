@@ -61,13 +61,36 @@ public final class GboardEditingAccessPointsSettingsFeature
                     GboardEditingAccessPointsSettings.read(preferences, key),
                     value -> write(owner, key, value)));
         }
+        List<GboardPatchesSettingsContract.Row> typing = new ArrayList<>();
+        addToggle(typing, owner, preferences, "Punctuation spacing",
+                "Removes spaces before . , \u2026 ; : ! ? (PT/EN keyboards only).",
+                TypingAssist.PREF_PUNCTUATION);
+        addToggle(typing, owner, preferences, "Smart pairs: auto-close",
+                "Typing ( [ { \" ` inserts the closer; typing it again skips over it.",
+                TypingAssist.PREF_PAIR_CLOSE);
+        addToggle(typing, owner, preferences, "Smart pairs: wrap selection",
+                "Typing an opener with text selected wraps the selection.",
+                TypingAssist.PREF_PAIR_WRAP);
+        addToggle(typing, owner, preferences, "Smart pairs: symmetric backspace",
+                "Backspace inside an auto-inserted empty pair removes both characters.",
+                TypingAssist.PREF_PAIR_BACKSPACE);
+        addToggle(typing, owner, preferences, "Backspace repeat haptics",
+                "One haptic tick per native backspace repeat.",
+                TypingAssist.PREF_BACKSPACE_HAPTIC);
         return new GboardPatchesSettingsContract.Screen(
                 getEntryTitle(), text(R.string.gboard_patches_header_badge), getEntryTitle(),
                 getEntrySummary(), List.of(),
                 List.of(new GboardPatchesSettingsContract.Section(
-                        text(R.string.gboard_edit_ap_section_feature), rows)),
+                        text(R.string.gboard_edit_ap_section_feature), rows),
+                        new GboardPatchesSettingsContract.Section("Typing", typing)),
                 GboardPatchesSettingsContract.RefreshPolicy.none(),
                 GboardPatchesSettingsContract.PanelStyle.FLAT);
+    }
+
+    private static void addToggle(List<GboardPatchesSettingsContract.Row> target, Context owner,
+            SharedPreferences preferences, String title, String summary, String key) {
+        target.add(new GboardPatchesSettingsContract.ToggleRow(title, summary, true,
+                preferences.getBoolean(key, false), value -> write(owner, key, value)));
     }
 
     @SuppressLint("ApplySharedPref")
