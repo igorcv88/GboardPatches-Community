@@ -262,7 +262,7 @@ public final class RamblerSettingsPages {
                                 })),
                         new DangerRow("Excluir este texto", "Remove apenas este item.", true,
                                 () -> { VoiceHistory.remove(c, e.id); historyRows = Collections.emptyList(); GboardPatchesSettingsContract.refresh(host); },
-                                "Excluir?", "O texto será removido do histórico.")));
+                                "Excluir?", "O texto será removido do histórico."))));
     }
 
     // ------------------------------------------------------------- dictionary
