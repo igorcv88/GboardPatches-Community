@@ -222,10 +222,8 @@ public final class LearnWordsRuntime {
             if (injectedSet.contains(candidate)) {
                 String word = textOf(candidate);
                 clearInjected();
-                if (word != null) {
-                    accept(word);
-                }
-                return true;
+                // Only consume the native selection when the word was really committed.
+                return word != null && accept(word);
             }
             observeOriginalSpellingTap(candidate);
             // Some builds clone or wrap candidates before dispatching the tap; fall back to the
@@ -233,8 +231,7 @@ public final class LearnWordsRuntime {
             String tapped = textOf(candidate);
             if (tapped != null && injectedTexts.contains(tapped)) {
                 clearInjected();
-                accept(tapped);
-                return true;
+                return accept(tapped);
             }
         } catch (Throwable ignored) {
             // Fall through to Gboard's own handling.
@@ -373,28 +370,31 @@ public final class LearnWordsRuntime {
         }
     }
 
-    private static void accept(String word) {
+    private static boolean accept(String word) {
         try {
             InputMethodService ime = service.get();
             InputConnection connection = ime == null ? null : ime.getCurrentInputConnection();
             if (connection == null) {
-                return;
+                return false;
             }
             CharSequence before = connection.getTextBeforeCursor(TEXT_WINDOW, 0);
             String prefix = before == null ? null : WordText.currentPrefix(before);
             if (prefix == null) {
-                return;
+                return false;
             }
+            boolean committed;
             connection.beginBatchEdit();
             try {
                 connection.finishComposingText();
-                connection.deleteSurroundingText(prefix.length(), 0);
-                connection.commitText(word + " ", 1);
+                committed = connection.deleteSurroundingText(prefix.length(), 0)
+                        && connection.commitText(word + " ", 1);
             } finally {
                 connection.endBatchEdit();
             }
+            return committed;
         } catch (Throwable ignored) {
-            // The editor keeps whatever it had; the next tap can retry.
+            // Not committed: the native selection proceeds.
+            return false;
         }
     }
 
