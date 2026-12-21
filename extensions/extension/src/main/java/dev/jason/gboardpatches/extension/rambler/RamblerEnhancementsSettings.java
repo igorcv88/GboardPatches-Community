@@ -62,6 +62,9 @@ final class RamblerEnhancementsSettings {
             case "agentic_dictation_ignore_start_of_speech":
                 return (enabled("retry", true) && RamblerCaptureMonitor.shouldIgnoreSosForCurrentSession())
                         ? Boolean.TRUE : raw;
+            case "agentic_dictation_cancel_dictation_on_voice_unavailable_field":
+                return (enabled("retry", true) && RamblerCaptureMonitor.isActive())
+                        ? Boolean.FALSE : raw;
             case "jetson_enable_cursor_awareness": return "cursor".equals(mode());
             case "jetson_send_only_selected_text_if_present": return !"native".equals(mode());
             case "enable_rambler_al_toolbar_overflow_menu": return enabled("overflow", false) ? Boolean.TRUE : raw;

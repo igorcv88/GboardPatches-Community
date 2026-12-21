@@ -150,6 +150,8 @@ public final class RamblerTextPipeline {
     private static volatile RamblerEditorSession.Identity session;
     /** Effective cancellation only: native abortVoiceSession (ABORT_COMPOSING). */
     private static volatile boolean cancelled;
+    /** Explicit user cancel (e.g. close button X), distinct from transient RELOAD/deactivate. */
+    private static volatile boolean userCancelled;
     /** Normal end of recognition. The final result may still arrive and must be committed. */
     private static volatile boolean recognitionStopped;
     private static volatile ProcessedCommit pending;
@@ -157,12 +159,36 @@ public final class RamblerTextPipeline {
     private static volatile long generation;
     private static volatile long notifiedGeneration = -1;
 
+    private static final long LATE_TRANSCRIPT_TTL_MS = 60_000L;
+    private static volatile RamblerEditorSession.Identity lateSession;
+    private static volatile String lateText;
+    private static volatile long lateTimestampMs;
+
+    enum AbortReason {
+        USER_EXPLICIT_CANCEL,
+        TRANSIENT_RELOAD_UNAVAILABLE,
+        SYSTEM_DEACTIVATE,
+        NO_SPEECH_DETECTED
+    }
+
+    static AbortReason classifyAbort(String via) {
+        if (via == null) return AbortReason.USER_EXPLICIT_CANCEL;
+        if (via.contains("fnm.j")) return AbortReason.TRANSIENT_RELOAD_UNAVAILABLE;
+        if (via.contains("fiu.z")) return AbortReason.SYSTEM_DEACTIVATE;
+        if (via.contains("feu.") || via.contains("fmf.")) return AbortReason.NO_SPEECH_DETECTED;
+        return AbortReason.USER_EXPLICIT_CANCEL;
+    }
+
     public static void onVoiceStart() {
         generation++;
         session = RamblerEditorSession.current();
         cancelled = false;
+        userCancelled = false;
         recognitionStopped = false;
         pending = null;
+        lateSession = null;
+        lateText = null;
+        lateTimestampMs = 0L;
         historySaved = false;
         RamblerEditorSession.Identity id = session;
         if (id != null) RamblerEnhancementsSettings.activePackage = id.packageName;
@@ -189,20 +215,32 @@ public final class RamblerTextPipeline {
                 + " " + RamblerCaptureMonitor.summary());
     }
 
-    /** Hook: abortVoiceSession. The native session discards composing text: effective cancel. */
+    /** Hook: abortVoiceSession. Classifies system vs explicit user cancel. */
     public static void cancel() {
         boolean wasActive = RamblerCaptureMonitor.isActive();
+        boolean hadSpeech = RamblerCaptureMonitor.shouldIgnoreSosForCurrentSession();
         String via = callerSummary();
-        String silenceMsg = (wasActive && (via.contains("feu.") || via.contains("fmf.")))
+        AbortReason reason = classifyAbort(via);
+        String silenceMsg = (wasActive && reason == AbortReason.NO_SPEECH_DETECTED)
                 ? RamblerCaptureMonitor.actionableSilenceMessage() : null;
         String captureSummary = RamblerCaptureMonitor.summary();
         cancelled = true;
+        if (reason == AbortReason.USER_EXPLICIT_CANCEL || !hadSpeech) {
+            if (reason == AbortReason.USER_EXPLICIT_CANCEL) {
+                userCancelled = true;
+                lateSession = null;
+                lateText = null;
+                lateTimestampMs = 0L;
+            }
+        }
         pending = null;
         generation++;
         RamblerDurationNotice.onSessionEnd();
         RamblerCaptureMonitor.onSessionEnd();
-        RamblerEditorSession.log("voice abort gen=" + generation + " active=" + wasActive + " "
-                + captureSummary + " via=" + via);
+        RamblerEditorSession.log("voice abort gen=" + generation + " active=" + wasActive
+                + " abortReason=" + reason.name() + " userCancelled=" + userCancelled
+                + " hasAudio=" + RamblerCacheProbe.hasBufferedAudio()
+                + " " + captureSummary + " via=" + via);
         if (silenceMsg != null) {
             showToastSafe(silenceMsg);
         }
@@ -252,9 +290,139 @@ public final class RamblerTextPipeline {
     public static void onVoiceText() {
         try {
             RamblerEditorSession.log("voice text gen=" + generation + " cancelled=" + cancelled
+                    + " userCancelled=" + userCancelled
                     + " stopped=" + recognitionStopped + " " + RamblerCaptureMonitor.summary());
         } catch (Throwable ignored) {
             // Diagnostics only.
+        }
+    }
+
+    /**
+     * Hook invoked on the inactive-extension branch of {@code Lfiu;->j(Labhx;Lsmg;Ljava/lang/String;)V}
+     * right before native {@code "Extension is not activated, skipping onVoiceText"} returns.
+     * Preserves finalized transcripts for the same editor when the session was not explicitly
+     * cancelled by the user. Never logs user text.
+     */
+    public static void onInactiveVoiceText(Object extension, Object voiceTextProto) {
+        try {
+            if (userCancelled) {
+                RamblerEditorSession.log("lateDelivery=skipped reason=user-cancelled gen=" + generation);
+                return;
+            }
+            String finalized = extractFinalVoiceText(voiceTextProto);
+            if (finalized == null || finalized.trim().isEmpty()) {
+                return;
+            }
+            RamblerEditorSession.Identity start = session;
+            if (start == null) {
+                RamblerEditorSession.log("lateDelivery=skipped reason=no-session gen=" + generation);
+                return;
+            }
+            Context ctx = RamblerEnhancementsSettings.context();
+            if (ctx != null && start.info != null && !isSensitiveOrIncognitoField(start.info)
+                    && RamblerEnhancementsSettings.enabled("history", true)
+                    && !dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoRuntime
+                            .isManualIncognitoActive()
+                    && !historySaved) {
+                VoiceHistory.add(ctx, start.packageName, finalized);
+                historySaved = true;
+            }
+            RamblerEditorSession.Identity current = RamblerEditorSession.current();
+            boolean same = current != null && start.sameEditor(current);
+            android.inputmethodservice.InputMethodService ims = RamblerEditorSession.currentService();
+            if (same && ims != null) {
+                android.view.inputmethod.InputConnection ic = ims.getCurrentInputConnection();
+                if (ic != null) {
+                    String toCommit = transformForLateCommit(ctx, finalized, start);
+                    if (ic.commitText(toCommit, 1)) {
+                        RamblerEditorSession.log("lateDelivery=immediate sameEditor=true gen=" + generation);
+                        return;
+                    }
+                }
+            }
+            lateSession = start;
+            lateText = finalized;
+            lateTimestampMs = android.os.SystemClock.elapsedRealtime();
+            RamblerEditorSession.log("lateDelivery=queued sameEditor=" + same + " gen=" + generation);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Called from {@link RamblerEditorSession#onInputViewStarted(Object)} when an editor connects. */
+    static void onEditorReturned(
+            android.inputmethodservice.InputMethodService ims,
+            RamblerEditorSession.Identity returnedEditor) {
+        String text = lateText;
+        RamblerEditorSession.Identity target = lateSession;
+        long ts = lateTimestampMs;
+        if (text == null || target == null || returnedEditor == null || ims == null) {
+            return;
+        }
+        long age = android.os.SystemClock.elapsedRealtime() - ts;
+        if (age < 0 || age > LATE_TRANSCRIPT_TTL_MS || userCancelled) {
+            lateSession = null;
+            lateText = null;
+            lateTimestampMs = 0L;
+            return;
+        }
+        if (!target.sameEditor(returnedEditor)) {
+            RamblerEditorSession.log("lateDelivery=blocked reason=editor-changed");
+            return;
+        }
+        lateSession = null;
+        lateText = null;
+        lateTimestampMs = 0L;
+        try {
+            android.view.inputmethod.InputConnection ic = ims.getCurrentInputConnection();
+            if (ic != null) {
+                String toCommit = transformForLateCommit(RamblerEnhancementsSettings.context(), text, target);
+                boolean ok = ic.commitText(toCommit, 1);
+                RamblerEditorSession.log("lateDelivery=on-return sameEditor=true ok=" + ok + " ageMs=" + age);
+                if (ok) {
+                    showToastSafe("Ditado recuperado no mesmo campo.");
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static String transformForLateCommit(
+            Context ctx, String rawText, RamblerEditorSession.Identity id) {
+        if (ctx == null || id == null || id.info == null || isSensitiveOrIncognitoField(id.info)) {
+            return rawText;
+        }
+        try {
+            ProcessedCommit processed = transformText(ctx, rawText, id.info, id.packageName);
+            return processed.text.trim().isEmpty() ? rawText : processed.text;
+        } catch (Throwable ignored) {
+            return rawText;
+        }
+    }
+
+    /** Extracts finalized text from {@code Labhx} (field {@code b}: list of {@code Labib} with {@code c}=text, {@code d}=isFinal). */
+    static String extractFinalVoiceText(Object voiceTextProto) {
+        if (voiceTextProto == null) return null;
+        try {
+            java.lang.reflect.Field listField = voiceTextProto.getClass().getField("b");
+            Object listObj = listField.get(voiceTextProto);
+            if (!(listObj instanceof java.util.List<?> spans) || spans.isEmpty()) {
+                return null;
+            }
+            StringBuilder out = new StringBuilder();
+            for (Object span : spans) {
+                if (span == null) continue;
+                java.lang.reflect.Field finalField = span.getClass().getField("d");
+                boolean isFinal = finalField.getBoolean(span);
+                if (!isFinal) continue;
+                java.lang.reflect.Field textField = span.getClass().getField("c");
+                Object t = textField.get(span);
+                if (t instanceof String s && !s.isEmpty()) {
+                    out.append(s);
+                }
+            }
+            return out.length() > 0 ? out.toString() : null;
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -360,14 +528,22 @@ public final class RamblerTextPipeline {
     static void resetForTesting() {
         session = null;
         cancelled = false;
+        userCancelled = false;
         recognitionStopped = false;
         pending = null;
+        lateSession = null;
+        lateText = null;
+        lateTimestampMs = 0L;
         historySaved = false;
         generation = 0;
         notifiedGeneration = -1;
         cachedPcnClass = null;
         cachedPcnEditorInfoMethod = null;
         cachedPcnPerformActionMethod = null;
+    }
+
+    static String pendingLateTextForTesting() {
+        return lateText;
     }
 
     /** Fail-closed guard: never run processing in password or incognito fields. */

@@ -89,7 +89,10 @@ public final class RamblerEditorSession {
             if (receiver instanceof InputMethodService ims) {
                 service = new WeakReference<>(ims);
                 lastStarted = Identity.of(ims.getCurrentInputEditorInfo());
-                if (lastStarted != null) RamblerEnhancementsSettings.activePackage = lastStarted.packageName;
+                if (lastStarted != null) {
+                    RamblerEnhancementsSettings.activePackage = lastStarted.packageName;
+                    RamblerTextPipeline.onEditorReturned(ims, lastStarted);
+                }
             }
         } catch (Throwable throwable) {
             log("onInputViewStarted failed: " + throwable.getClass().getSimpleName());
@@ -114,6 +117,10 @@ public final class RamblerEditorSession {
         }
         Identity started = lastStarted;
         return started != null ? started : lastActivated;
+    }
+
+    static InputMethodService currentService() {
+        return service.get();
     }
 
     public static String currentPackage() {

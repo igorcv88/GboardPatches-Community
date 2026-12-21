@@ -177,11 +177,36 @@ internal fun installVoiceLifecycleStatsHooks(targets: VoiceLifecycleTargets) {
         0,
         "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_VOICE_ERROR, "")}",
     )
-    // Phase 0 diagnostic: does a transcript still reach the extension after stop/abort?
-    targets.onVoiceTextMethod?.addInstructions(
-        0,
-        "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_VOICE_TEXT, "")}",
-    ) ?: println("[Rambler] WARNING: onVoiceText target not found; late-result diagnostics off.")
+    // Phase 0 diagnostic + late-transcript preservation when extension deactivated during RELOAD.
+    val onVoiceText = targets.onVoiceTextMethod
+    if (onVoiceText != null) {
+        onVoiceText.addInstructions(
+            0,
+            "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_VOICE_TEXT, "")}",
+        )
+        runCatching {
+            val insns = onVoiceText.implementation!!.instructions
+            val skipMsgIdx = insns.indexOfFirst { insn ->
+                (insn as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)
+                    ?.reference?.toString()?.contains("Extension is not activated, skipping onVoiceText") == true
+            }
+            if (skipMsgIdx >= 0) {
+                val retIdx = ((skipMsgIdx + 1) until insns.size).firstOrNull { idx ->
+                    insns[idx].opcode == com.android.tools.smali.dexlib2.Opcode.RETURN_VOID
+                }
+                if (retIdx != null) {
+                    onVoiceText.addInstructions(
+                        retIdx,
+                        RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_INACTIVE_VOICE_TEXT, "p0 .. p1"),
+                    )
+                }
+            }
+        }.onFailure {
+            println("[Rambler] WARNING: late onVoiceText hook skipped: ${it.message}")
+        }
+    } else {
+        println("[Rambler] WARNING: onVoiceText target not found; late-result diagnostics off.")
+    }
     targets.abortVoiceSessionMethod.addInstructions(
         0,
         "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CANCEL, "")}",

@@ -7,12 +7,17 @@ import android.os.Process;
 import java.io.ByteArrayOutputStream;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Direct ABI probe on Gboard's native AudioCache ({@code Lslz;} in 18.8.3).
  *
- * <p>Replaces the previous bounded BFS walk (which failed with {@code streams=not-found}) by
- * hooking {@code Lslz;->d(Z)V} (reset) and {@code Lslz;->c()V} (clear) directly. Reads
+ * <p>Tracks multiple simultaneous {@code Lslz} instances (e.g. {@code Lfkk.m} for JetsonLite and
+ * {@code Lkun.r} for NewS3) via a synchronized {@link WeakHashMap} and reads
  * {@code ByteArrayOutputStream.size()} on fields {@code b} (encoded/server) and {@code c} (PCM)
  * in place without copying audio or allocating buffers.</p>
  */
@@ -21,8 +26,10 @@ public final class RamblerCacheProbe {
     private static final long LATE_AFTER_DEACTIVATE_MS = 6000L;
     private static final long RETURN_WINDOW_MS = 10L * 60L * 1000L;
 
+    private static final Object LOCK = new Object();
+    private static final Map<Object, Boolean> CACHE_OWNERS = new WeakHashMap<>();
+
     private static volatile WeakReference<Object> extension = new WeakReference<>(null);
-    private static volatile WeakReference<Object> cacheOwner = new WeakReference<>(null);
     private static volatile Field serverField;
     private static volatile Field pcmField;
     private static volatile long lastAbortOrDeactivateMs;
@@ -73,7 +80,9 @@ public final class RamblerCacheProbe {
     }
 
     static void registerCache(Object cache) {
-        cacheOwner = new WeakReference<>(cache);
+        synchronized (LOCK) {
+            CACHE_OWNERS.put(cache, Boolean.TRUE);
+        }
         Class<?> cls = cache.getClass();
         if (serverField == null || serverField.getDeclaringClass() != cls) {
             try {
@@ -90,6 +99,24 @@ public final class RamblerCacheProbe {
         }
     }
 
+    static List<Object> snapshotCaches() {
+        synchronized (LOCK) {
+            if (CACHE_OWNERS.isEmpty()) {
+                return Collections.emptyList();
+            }
+            return new ArrayList<>(CACHE_OWNERS.keySet());
+        }
+    }
+
+    static boolean hasBufferedAudio() {
+        for (Object owner : snapshotCaches()) {
+            if (streamSize(owner, serverField) > 0 || streamSize(owner, pcmField) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void remember(Object ext) {
         if (ext != null) extension = new WeakReference<>(ext);
         lastAbortOrDeactivateMs = System.currentTimeMillis();
@@ -101,17 +128,28 @@ public final class RamblerCacheProbe {
             int pid = Process.myPid();
             boolean active = RamblerCaptureMonitor.isActive();
             long gen = RamblerCaptureMonitor.currentGeneration();
-            Object owner = cacheOwner.get();
-            if (owner == null) {
+            List<Object> owners = snapshotCaches();
+            if (owners.isEmpty()) {
                 RamblerEditorSession.log("cache " + moment + " pid=" + pid + " gen=" + gen
                         + " active=" + active + " cache=unregistered");
                 return;
             }
-            int serverBytes = streamSize(owner, serverField);
-            int pcmBytes = streamSize(owner, pcmField);
-            RamblerEditorSession.log("cache " + moment + " pid=" + pid + " gen=" + gen
-                    + " active=" + active + " id=" + Integer.toHexString(System.identityHashCode(owner))
-                    + " serverBytes=" + serverBytes + " pcmBytes=" + pcmBytes);
+            StringBuilder sb = new StringBuilder();
+            sb.append("cache ").append(moment)
+                    .append(" pid=").append(pid)
+                    .append(" gen=").append(gen)
+                    .append(" active=").append(active)
+                    .append(" count=").append(owners.size());
+            for (Object owner : owners) {
+                if (owner == null) continue;
+                int serverBytes = streamSize(owner, serverField);
+                int pcmBytes = streamSize(owner, pcmField);
+                sb.append(" [id=").append(Integer.toHexString(System.identityHashCode(owner)))
+                        .append(" serverBytes=").append(serverBytes)
+                        .append(" pcmBytes=").append(pcmBytes)
+                        .append(']');
+            }
+            RamblerEditorSession.log(sb.toString());
         } catch (Throwable failure) {
             RamblerEditorSession.log("cache " + moment + " unreadable: " + failure.getClass().getSimpleName());
         }
@@ -131,8 +169,10 @@ public final class RamblerCacheProbe {
     }
 
     static void resetForTesting() {
+        synchronized (LOCK) {
+            CACHE_OWNERS.clear();
+        }
         extension = new WeakReference<>(null);
-        cacheOwner = new WeakReference<>(null);
         serverField = null;
         pcmField = null;
         lastAbortOrDeactivateMs = 0;
