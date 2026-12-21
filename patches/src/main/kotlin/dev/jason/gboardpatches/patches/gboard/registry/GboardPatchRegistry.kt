@@ -10,6 +10,7 @@ import dev.jason.gboardpatches.patches.gboard.features.amoledsettings.gboardAmol
 import dev.jason.gboardpatches.patches.gboard.features.expressivelook.gboardExpressiveLookPatch
 import dev.jason.gboardpatches.patches.gboard.features.expressivekeyboard.gboardExpressiveKeyboardFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.expressivekeyboard.gboardExpressiveKeyboardSoftKeyPatch
+import dev.jason.gboardpatches.patches.gboard.features.glasspress.gboardGlassPressEffectPatch
 import dev.jason.gboardpatches.patches.gboard.features.backspacehaptics.gboardBackspaceRepeatHapticsPatch
 import dev.jason.gboardpatches.patches.gboard.features.learntypedwords.gboardLearnTypedWordsPatch
 import dev.jason.gboardpatches.patches.gboard.features.translatelimit.gboardTranslateLimitPatch
@@ -238,6 +239,7 @@ val gboardEditingAccessPointsPatch = gboardPublicResourcePatch(
         gboardExpressiveLookPatch,
         gboardExpressiveKeyboardFeatureMarkerPatch,
         gboardExpressiveKeyboardSoftKeyPatch,
+        gboardGlassPressEffectPatch,
         gboardBackspaceRepeatHapticsPatch,
         gboardAccessPointContributions1803Patch,
     )

@@ -81,6 +81,9 @@ public final class GboardEditingAccessPointsSettingsFeature
         addToggle(appearance, owner, preferences, "AMOLED Gboard settings",
                 "Pure-black Gboard settings rows in dark mode. Reopen settings to apply.",
                 dev.jason.gboardpatches.extension.amoled.AmoledSettingsRuntime.PREF_ENABLED);
+        addToggle(appearance, owner, preferences, "Glass press effect",
+                "Soft light bloom and subtle key dip under your finger (independent of keyboard style).",
+                dev.jason.gboardpatches.extension.glasspress.PressEffect.PREF_ENABLED);
         List<GboardPatchesSettingsContract.Row> suggestions = new ArrayList<>();
         suggestions.add(new GboardPatchesSettingsContract.ToggleRow("Learn typed words",
                 "Learns a word after two explicit taps on its original spelling.", true,

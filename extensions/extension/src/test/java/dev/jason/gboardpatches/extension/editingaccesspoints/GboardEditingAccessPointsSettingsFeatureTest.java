@@ -46,7 +46,7 @@ public class GboardEditingAccessPointsSettingsFeatureTest {
         GboardPatchesSettingsContract.Screen screen = feature.buildScreen(host);
         assertEquals("Feature", screen.getSections().get(0).getTitle());
         assertEquals("Add Select All, Copy, Cut, Paste, Undo and Redo to the menu. Local undo covers captured toolbar Paste/Cut and verified native clipboard text in eligible fields up to 32,768 UTF-16 units. One verified external plain-text paste can be recovered in a complete field up to 262,144 UTF-16 units.", screen.getHeaderSummary());
-        assertEquals(16, screen.getRows().size());
+        assertEquals(17, screen.getRows().size());
         GboardPatchesSettingsContract.ToggleRow overall =
                 (GboardPatchesSettingsContract.ToggleRow) screen.getRows().get(0);
         assertTrue(overall.isChecked());

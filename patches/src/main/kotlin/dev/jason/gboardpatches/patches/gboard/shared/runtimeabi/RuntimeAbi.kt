@@ -80,6 +80,8 @@ internal enum class RuntimeCallId(internal val encodedAbi: String) {
     EXPRESSIVE_LOOK_ON_COMPANION_WIDGET("Ldev/jason/gboardpatches/extension/expressivelook/GboardExpressiveLookRuntime;->onCompanionWidget(Landroid/view/View;)V"),
     EXPRESSIVE_LOOK_ON_SOFT_KEY_PRESSED("Ldev/jason/gboardpatches/extension/expressivelook/GboardExpressiveLookRuntime;->onSoftKeyPressed(Landroid/view/View;Z)V"),
     EXPRESSIVE_KEYBOARD_RUNTIME_AFTER_SOFT_KEY_BOUND("Ldev/jason/gboardpatches/extension/expressive/ExpressiveKeyboardRuntime;->afterSoftKeyBound(Ljava/lang/Object;Ljava/lang/Object;)V"),
+    GLASS_PRESS_ON_TOUCH("Ldev/jason/gboardpatches/extension/glasspress/PressEffect;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)V"),
+    GLASS_PRESS_DRAW("Ldev/jason/gboardpatches/extension/glasspress/PressEffect;->draw(Landroid/view/View;Landroid/graphics/Canvas;)V"),
     TRANSLATE_LIMIT_REMOVE("Ldev/jason/gboardpatches/extension/translatelimit/GboardTranslateLimitRuntime;->removeTranslateLimit(Landroid/widget/EditText;)V"),
     RAMBLER_AUTO_STOP_RUNTIME_ON_SPEECH_LEVEL("Ldev/jason/gboardpatches/extension/rambler/GboardRamblerAutoStopRuntime;->onSpeechLevel(ZI)Z"),
     RAMBLER_AUTO_STOP_RUNTIME_ON_SESSION_START("Ldev/jason/gboardpatches/extension/rambler/GboardRamblerAutoStopRuntime;->onSessionStart(Landroid/content/Context;ZLjava/lang/Object;)Ljava/lang/Object;"),
