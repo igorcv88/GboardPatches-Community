@@ -95,6 +95,8 @@ public final class GboardPatchesBackupManager {
             new BackupModuleDescriptor("gboard-patches.learned-words", "Learned words",
                     dev.jason.gboardpatches.extension.learnwords.LearnWordsBackup.PREF_FILE,
                     dev.jason.gboardpatches.extension.learnwords.LearnWordsBackup::restoreStaged),
+            new BackupModuleDescriptor("gboard-patches.theme-builder", "Theme Builder",
+                    dev.jason.gboardpatches.extension.themebuilder.KeyboardThemeRuntime.PREFS, null),
             new BackupModuleDescriptor("gboard-patches.custom-symbol-recents",
                     "Custom symbol recents", "gboardpatches_gboard_symbol_recents", null)));
 

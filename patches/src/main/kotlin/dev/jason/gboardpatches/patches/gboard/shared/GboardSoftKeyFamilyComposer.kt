@@ -108,6 +108,13 @@ internal enum class GboardSoftKeyFamilyFeature(
             RuntimeCallId.EXPRESSIVE_KEYBOARD_RUNTIME_AFTER_SOFT_KEY_BOUND,
         ),
     ),
+    THEME_BUILDER(
+        beforeOrder = null,
+        afterOrder = 600,
+        afterRuntimeCalls = listOf(
+            RuntimeCallId.THEME_BUILDER_AFTER_SOFT_KEY_BOUND,
+        ),
+    ),
     ;
 
     val runtimeCalls: List<RuntimeCallId>
@@ -365,12 +372,14 @@ internal fun GboardSoftKeyFamilyFeature.beforeDelegate(): String = when (this) {
     """.trimIndent().replace("->\n            ", "->")
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,
     GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
+    GboardSoftKeyFamilyFeature.THEME_BUILDER,
     -> error("$this has no before-stock contribution")
 }
 
 internal fun GboardSoftKeyFamilyFeature.afterDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.SPACEBAR_LOGO,
     GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
+    GboardSoftKeyFamilyFeature.THEME_BUILDER,
     -> emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0, p1")
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,

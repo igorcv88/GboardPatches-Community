@@ -9,7 +9,8 @@ public enum KeyboardStyle {
     NATIVE("native", "Native Gboard"),
     FROSTED_GLASS("frosted", "Frosted Glass"),
     MATERIAL3_EXPRESSIVE("material3_expressive", "Material 3 Expressive"),
-    EXPRESSIVE_KEYBOARD("expressive_keyboard", "Expressive Keyboard");
+    EXPRESSIVE_KEYBOARD("expressive_keyboard", "Expressive Keyboard"),
+    THEME_BUILDER("theme_builder", "Theme Builder");
 
     public final String id;
     public final String title;

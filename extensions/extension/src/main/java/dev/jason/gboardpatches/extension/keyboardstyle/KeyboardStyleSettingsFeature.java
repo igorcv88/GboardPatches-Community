@@ -55,6 +55,10 @@ public final class KeyboardStyleSettingsFeature implements GboardPatchesSettings
                 context, GboardPatchesFeatureAvailability.FEATURE_EXPRESSIVE_KEYBOARD)) {
             styles.add(KeyboardStyle.EXPRESSIVE_KEYBOARD);
         }
+        if (GboardPatchesFeatureAvailability.hasFeature(
+                context, GboardPatchesFeatureAvailability.FEATURE_THEME_BUILDER)) {
+            styles.add(KeyboardStyle.THEME_BUILDER);
+        }
         return styles.size() > 1 ? styles : Collections.emptyList();
     }
 
@@ -97,6 +101,9 @@ public final class KeyboardStyleSettingsFeature implements GboardPatchesSettings
         } else if (style == KeyboardStyle.EXPRESSIVE_KEYBOARD) {
             dev.jason.gboardpatches.extension.expressive.ExpressiveSettings.setEnabled(
                     GboardPatchesSettings.preferences(context), true);
+            saved = true;
+        } else if (style == KeyboardStyle.THEME_BUILDER) {
+            dev.jason.gboardpatches.extension.themebuilder.KeyboardThemeRuntime.setEnabled(context, true);
             saved = true;
         } else {
             saved = KeyboardStyleSettings.write(GboardPatchesSettings.preferences(context).edit(), style);
