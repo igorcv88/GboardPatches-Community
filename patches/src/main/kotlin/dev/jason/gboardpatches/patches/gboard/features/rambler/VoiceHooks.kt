@@ -17,6 +17,9 @@ import dev.jason.gboardpatches.patches.gboard.features.manualincognito.GboardMan
 import dev.jason.gboardpatches.patches.gboard.shared.applyVoidExitLifecycleDelegate
 import dev.jason.gboardpatches.patches.gboard.shared.findMutableMethodOrThrow
 
+/** Name of the extension's cached-audio reader, written to RamblerDynamicConfig (Phase 0). */
+private var cacheReadName: String = "O"
+
 internal fun installVoiceTools(context: BytecodePatchContext) = with(RamblerDynamicResolver) {
     val agentic = resolveAgenticExtension(context)
     val ext = agentic.extensionClass
@@ -91,6 +94,7 @@ internal fun installVoiceTools(context: BytecodePatchContext) = with(RamblerDyna
     putStr("AGENTIC_EDITOR_INFO_FIELD", bundle.editorInfoField)
     putStr("PCN_GET_EDITOR_INFO_METHOD", pipeline.pcnGetEditorInfoMethod)
     putStr("PCN_PERFORM_ACTION_METHOD", pipeline.pcnPerformActionMethod)
+    putStr("CACHE_READ_METHOD", cacheReadName)
     putStr("BUILD_VERSION", dev.jason.gboardpatches.patches.shared.Constants.GBOARD_PATCH_VERSION)
     putStr("PCN_INTERFACE_CLASS", spacing.pcnType.removePrefix("L").removeSuffix(";").replace('/', '.'))
     sb.appendLine("return-void")
@@ -159,6 +163,23 @@ internal fun installVoiceLifecycleStatsHooks(targets: VoiceLifecycleTargets) {
         0,
         "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CANCEL, "")}",
     )
+    // Phase 0 cache-size probes (before abort, deactivation, return to the editor). All three
+    // need the reader's name, so they are installed together or not at all.
+    val cacheRead = targets.cacheReadMethod
+    val deactivate = targets.onDeactivateMethod
+    if (cacheRead != null && deactivate != null) {
+        cacheReadName = cacheRead.name
+        targets.abortVoiceSessionMethod.addInstructions(
+            0,
+            RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CACHE_PROBE_ABORT, "p0 .. p0"),
+        )
+        deactivate.addInstructions(
+            0,
+            RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CACHE_PROBE_DEACTIVATE, "p0 .. p0"),
+        )
+    } else {
+        println("[Rambler] WARNING: cache reader/onDeactivate not found; cache-size diagnostics off.")
+    }
 }
 
 internal fun installPerAppCustomInstructionHook(targets: SessionBundleTargets) {

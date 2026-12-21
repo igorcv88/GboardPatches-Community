@@ -104,6 +104,9 @@ internal data class VoiceLifecycleTargets(
     val abortVoiceSessionMethod: MutableMethod,
     /** Phase 0 diagnostics only; null when the shape is not exactly one onVoiceText method. */
     val onVoiceTextMethod: MutableMethod? = null,
+    /** Phase 0 cache-size probes: onDeactivate()V and the private cached-audio reader (Z)[B. */
+    val onDeactivateMethod: MutableMethod? = null,
+    val cacheReadMethod: MutableMethod? = null,
 )
 
 internal object RamblerDynamicResolver {
@@ -470,7 +473,16 @@ internal object RamblerDynamicResolver {
             method.returnType == "V" && method.parameterTypes.size == 3 &&
                 method.containsString("onVoiceText")
         }.singleOrNull()
+        val onDeactivate = extensionClass.methods.filter { method ->
+            method.returnType == "V" && method.parameterTypes.isEmpty() &&
+                method.containsString("onDeactivate")
+        }.singleOrNull()
+        val cacheRead = extensionClass.methods.filter { method ->
+            method.returnType == "[B" && method.parameterTypes.map { it.toString() } == listOf("Z")
+        }.singleOrNull()
         return VoiceLifecycleTargets(
+            onDeactivateMethod = onDeactivate,
+            cacheReadMethod = cacheRead,
             onVoiceTextMethod = onVoiceText,
             onVoiceStartMethod = onVoiceStart,
             onListeningStopMethod = onListeningStop,

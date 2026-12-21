@@ -134,6 +134,7 @@ public final class RamblerTextPipeline {
     public static void onExtensionActivate(Object agenticExtension, EditorInfo editorInfo) {
         try {
             RamblerEditorSession.onExtensionActivate(editorInfo);
+            RamblerCacheProbe.onActivate(agenticExtension);
             String pkg = RamblerEditorSession.currentPackage();
             RamblerEnhancementsSettings.activePackage = pkg != null ? pkg
                     : editorInfo == null ? null : editorInfo.packageName;

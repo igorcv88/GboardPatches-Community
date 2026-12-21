@@ -52,6 +52,8 @@ internal enum class RuntimeCallId(internal val encodedAbi: String) {
     RAMBLER_CANCEL("Ldev/jason/gboardpatches/extension/rambler/RamblerTextPipeline;->cancel()V"),
     RAMBLER_ON_VOICE_STOP("Ldev/jason/gboardpatches/extension/rambler/RamblerTextPipeline;->onVoiceStop()V"),
     RAMBLER_ON_VOICE_TEXT("Ldev/jason/gboardpatches/extension/rambler/RamblerTextPipeline;->onVoiceText()V"),
+    RAMBLER_CACHE_PROBE_ABORT("Ldev/jason/gboardpatches/extension/rambler/RamblerCacheProbe;->onAbort(Ljava/lang/Object;)V"),
+    RAMBLER_CACHE_PROBE_DEACTIVATE("Ldev/jason/gboardpatches/extension/rambler/RamblerCacheProbe;->onDeactivate(Ljava/lang/Object;)V"),
     RAMBLER_ON_VOICE_ERROR("Ldev/jason/gboardpatches/extension/rambler/RamblerTextPipeline;->onVoiceError()V"),
     RAMBLER_ON_INPUT_VIEW_STARTED("Ldev/jason/gboardpatches/extension/rambler/RamblerEditorSession;->onInputViewStarted(Ljava/lang/Object;)V"),
     RAMBLER_APPLY_PER_APP_CUSTOM_INSTRUCTION("Ldev/jason/gboardpatches/extension/rambler/RamblerCustomInstructionRules;->applyPerAppCustomInstruction(Landroid/os/Bundle;)V"),

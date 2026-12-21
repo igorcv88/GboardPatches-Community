@@ -36,6 +36,8 @@ final class RamblerDynamicConfig {
     public static String PCN_PERFORM_ACTION_METHOD = "y";
     /** Binary name of the connection interface that declares the EditorInfo getter. */
     public static String PCN_INTERFACE_CLASS = "";
+    /** Name of the extension's private cached-audio reader {@code (Z)[B}; set by the patch. */
+    public static String CACHE_READ_METHOD = "O";
     /** Patch bundle version (includes the commit SHA in review builds); set by the patch. */
     public static String BUILD_VERSION = "dev";
 }
