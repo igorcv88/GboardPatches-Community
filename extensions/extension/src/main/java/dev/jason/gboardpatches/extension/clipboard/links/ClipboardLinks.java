@@ -29,6 +29,9 @@ public final class ClipboardLinks {
 
     /** Native paste dispatch: returns the text to insert (clean URL, or the unchanged text). */
     public static String forPaste(String text) {
+        if (text == null || text.startsWith("content://") || text.startsWith("file://")) {
+            return text;
+        }
         try {
             return enabled() ? ClipboardLinkCleaner.clean(text) : text;
         } catch (Throwable ignored) {

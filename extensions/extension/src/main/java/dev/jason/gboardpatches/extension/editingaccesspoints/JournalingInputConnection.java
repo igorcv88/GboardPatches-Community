@@ -241,6 +241,14 @@ public final class JournalingInputConnection extends InputConnectionWrapper {
         try { return super.commitCompletion(text); } finally { after(); }
     }
 
+    @Override public boolean commitContent(android.view.inputmethod.InputContentInfo inputContentInfo,
+            int flags, android.os.Bundle opts) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N_MR1) {
+            return ClipboardRichContentHelper.commitContentWithGrant(raw, inputContentInfo, flags, opts);
+        }
+        return super.commitContent(inputContentInfo, flags, opts);
+    }
+
     @Override public boolean commitCorrection(CorrectionInfo info) {
         COUNTS.incrementAndGet(CORRECTION);
         beforeFinal();

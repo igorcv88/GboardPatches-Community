@@ -116,7 +116,7 @@ public final class RamblerEditorSession {
         return started != null ? started : lastActivated;
     }
 
-    static String currentPackage() {
+    public static String currentPackage() {
         Identity id = current();
         return id == null ? null : id.packageName;
     }
