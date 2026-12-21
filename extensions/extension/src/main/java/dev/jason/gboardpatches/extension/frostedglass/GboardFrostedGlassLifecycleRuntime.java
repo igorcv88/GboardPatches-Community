@@ -14,6 +14,10 @@ public final class GboardFrostedGlassLifecycleRuntime {
         } catch (Throwable ignored) {
             // Leave the stock IME lifecycle in effect.
         }
+        try {
+            dev.jason.gboardpatches.extension.expressive.ExpressiveKeyboardRuntime.afterConfigureWindow(window);
+        } catch (Throwable ignored) {
+        }
     }
     public static void onInputViewStarted(Object receiver) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
@@ -22,6 +26,10 @@ public final class GboardFrostedGlassLifecycleRuntime {
         } catch (Throwable ignored) {
             // Leave the stock IME lifecycle in effect.
         }
+        try {
+            dev.jason.gboardpatches.extension.expressive.ExpressiveKeyboardRuntime.onStartInputView(receiver);
+        } catch (Throwable ignored) {
+        }
     }
     public static void onInputWindowHidden(Object receiver) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
@@ -29,6 +37,16 @@ public final class GboardFrostedGlassLifecycleRuntime {
             GboardFrostedGlassRuntime.onWindowHidden(receiver);
         } catch (Throwable ignored) {
             // Leave the stock IME lifecycle in effect.
+        }
+        try {
+            if (receiver instanceof android.inputmethodservice.InputMethodService) {
+                android.app.Dialog dialog = ((android.inputmethodservice.InputMethodService) receiver).getWindow();
+                if (dialog != null) {
+                    dev.jason.gboardpatches.extension.expressive.ExpressiveKeyboardRuntime
+                            .onInputWindowHidden(dialog.getWindow());
+                }
+            }
+        } catch (Throwable ignored) {
         }
     }
     /** Entry of the nav-bar styling method; returns the model to apply. */

@@ -52,6 +52,7 @@ public final class GboardKeyboardLayoutSettingsGroupFeature
                         new GboardAccessPointCountSettingsFeature(context),
                         new GboardCustomThemeSettingsFeature(context),
                         new dev.jason.gboardpatches.extension.keyboardstyle.KeyboardStyleSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.expressive.GboardExpressiveKeyboardFeature(context),
                         new GboardFrostedGlassSettingsFeature(context)));
     }
 

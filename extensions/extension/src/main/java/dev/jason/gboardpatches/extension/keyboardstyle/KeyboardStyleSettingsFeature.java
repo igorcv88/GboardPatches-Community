@@ -51,6 +51,10 @@ public final class KeyboardStyleSettingsFeature implements GboardPatchesSettings
                 context, GboardPatchesFeatureAvailability.FEATURE_EXPRESSIVE_LOOK)) {
             styles.add(KeyboardStyle.MATERIAL3_EXPRESSIVE);
         }
+        if (GboardPatchesFeatureAvailability.hasFeature(
+                context, GboardPatchesFeatureAvailability.FEATURE_EXPRESSIVE_KEYBOARD)) {
+            styles.add(KeyboardStyle.EXPRESSIVE_KEYBOARD);
+        }
         return styles.size() > 1 ? styles : Collections.emptyList();
     }
 
@@ -87,9 +91,16 @@ public final class KeyboardStyleSettingsFeature implements GboardPatchesSettings
         if (style == null) {
             return;
         }
-        boolean saved = style == KeyboardStyle.FROSTED_GLASS
-                ? GboardFrostedGlassSettings.writeEnabled(context, true)
-                : KeyboardStyleSettings.write(GboardPatchesSettings.preferences(context).edit(), style);
+        boolean saved;
+        if (style == KeyboardStyle.FROSTED_GLASS) {
+            saved = GboardFrostedGlassSettings.writeEnabled(context, true);
+        } else if (style == KeyboardStyle.EXPRESSIVE_KEYBOARD) {
+            dev.jason.gboardpatches.extension.expressive.ExpressiveSettings.setEnabled(
+                    GboardPatchesSettings.preferences(context), true);
+            saved = true;
+        } else {
+            saved = KeyboardStyleSettings.write(GboardPatchesSettings.preferences(context).edit(), style);
+        }
         if (!saved) {
             GboardPatchesSettingsContract.showMessage(host, "Could not save the keyboard style");
             return;

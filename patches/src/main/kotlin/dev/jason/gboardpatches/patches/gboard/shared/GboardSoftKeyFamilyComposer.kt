@@ -101,6 +101,13 @@ internal enum class GboardSoftKeyFamilyFeature(
             RuntimeCallId.ZHUYIN_BOTTOM_ROW_WEIGHT_RUNTIME_AFTER_SOFT_KEY_BOUND,
         ),
     ),
+    EXPRESSIVE_KEYBOARD(
+        beforeOrder = null,
+        afterOrder = 550,
+        afterRuntimeCalls = listOf(
+            RuntimeCallId.EXPRESSIVE_KEYBOARD_RUNTIME_AFTER_SOFT_KEY_BOUND,
+        ),
+    ),
     ;
 
     val runtimeCalls: List<RuntimeCallId>
@@ -356,13 +363,15 @@ internal fun GboardSoftKeyFamilyFeature.beforeDelegate(): String = when (this) {
 
         move-result-object p1
     """.trimIndent().replace("->\n            ", "->")
-    GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW ->
-        error("$this has no before-stock contribution")
+    GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,
+    GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
+    -> error("$this has no before-stock contribution")
 }
 
 internal fun GboardSoftKeyFamilyFeature.afterDelegate(): String = when (this) {
-    GboardSoftKeyFamilyFeature.SPACEBAR_LOGO ->
-        emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0, p1")
+    GboardSoftKeyFamilyFeature.SPACEBAR_LOGO,
+    GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
+    -> emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0, p1")
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,
     GboardSoftKeyFamilyFeature.ZHUYIN_TOGGLE,
