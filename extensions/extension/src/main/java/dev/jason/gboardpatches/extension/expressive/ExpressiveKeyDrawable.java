@@ -474,120 +474,48 @@ public final class ExpressiveKeyDrawable extends Drawable {
 
     private void drawGlassFill(Canvas canvas, Path path, float cornerPx,
             ExpressiveSkinModel.SkinFill activeFill) {
-        ExpressiveSkinModel.GlassSpec g = style.glass != null
-                ? style.glass
-                : new ExpressiveSkinModel.GlassSpec(16f, 0.5f, 0.08f, 0.75f, 0.8f, 0.2f, 0.06f, 0.65f, 0.85f, null);
-
-        boolean drewShader = false;
-        if (Build.VERSION.SDK_INT >= 33 && backdropBitmap != null && !backdropBitmap.isRecycled()) {
-            drewShader = drawLiquidAgsl(canvas, path, cornerPx, g);
-        }
-
-        // Tint overlay (always applied cleanly above backdrop refraction or as glass body on API < 33)
-        if (style.fill != null) {
-            applyFillPaint(fillPaint, style.fill, keyRect);
-            if (drewShader) {
-                fillPaint.setAlpha(Math.min(255, Math.round(fillPaint.getAlpha() * 0.55f)));
-            }
-            canvas.drawPath(path, fillPaint);
-            fillPaint.setAlpha(255);
+        // Two-layer continuous glass model: the shared compositor blur provides true background
+        // refraction behind the whole panel, while each key is rendered as a crisp recessed/etched
+        // pane with a subtle hairline bevel rather than a thick convex bubble.
+        int baseColor;
+        if (isActionKey) {
+            int accent = style.fill != null ? style.fill.primaryColor() : skin.accentColor;
+            baseColor = ExpressiveConfig.Snapshot.withAlpha(accent, darkMode ? 0.58f : 0.72f);
+        } else if (isFuncKey) {
+            baseColor = darkMode ? 0x1FFFFFFF : 0x52FFFFFF;
         } else {
-            int defaultTint = darkMode ? 0x20FFFFFF : 0x66FFFFFF;
-            int tint = g.tint != null ? g.tint : defaultTint;
-            if (drewShader) {
-                tint = ExpressiveConfig.Snapshot.withAlpha(tint, 0.55f);
-            }
-            fillPaint.setShader(null);
-            fillPaint.setColor(tint);
-            canvas.drawPath(path, fillPaint);
-        }
-
-        // Frost vertical haze
-        float effectiveFrost = backdropBitmap == null ? Math.max(g.frost, 0.32f) : g.frost;
-        if (effectiveFrost > 0.02f) {
-            float k = darkMode ? 0.55f : 1f;
-            fillPaint.setShader(new LinearGradient(
-                    keyRect.left, keyRect.top, keyRect.left, keyRect.bottom,
-                    ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.26f * effectiveFrost * k),
-                    ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.10f * effectiveFrost * k),
-                    Shader.TileMode.CLAMP));
-            canvas.drawPath(path, fillPaint);
-        }
-
-        // Grain texture
-        if (g.grain > 0.02f) {
-            Bitmap grain = getGrainTile();
-            BitmapShader gs = new BitmapShader(grain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
-            fillPaint.setShader(gs);
-            fillPaint.setAlpha(Math.min(255, Math.round(255 * g.grain * (darkMode ? 0.45f : 0.65f))));
-            canvas.drawPath(path, fillPaint);
-            fillPaint.setAlpha(255);
+            baseColor = darkMode ? 0x12FFFFFF : 0x3DFFFFFF;
         }
         fillPaint.setShader(null);
+        fillPaint.setColor(baseColor);
+        canvas.drawPath(path, fillPaint);
 
-        // Press highlight / pressed fill blend
+        // Localized press illumination inside the etched key well.
         float t = Math.max(0f, Math.min(1f, pressProgress));
-        if (t > 0.01f && style.pressedFill != null) {
-            applyFillPaint(fillPaint, style.pressedFill, keyRect);
-            fillPaint.setAlpha(Math.min(255, Math.round(255 * 0.5f * t)));
-            canvas.drawPath(path, fillPaint);
-            fillPaint.setAlpha(255);
-        }
-
-        // Lens refraction inner rim (gives visible optical bevel even on solid/blur backgrounds)
-        if (g.refraction > 0.02f) {
-            float lensWidth = Math.min(keyRect.width(), keyRect.height()) * 0.18f * g.refraction;
-            canvas.save();
-            canvas.clipPath(path);
-            strokePaint.setPathEffect(null);
-            strokePaint.setStrokeWidth(Math.max(1.5f, lensWidth));
-            strokePaint.setShader(new LinearGradient(
-                    keyRect.left, keyRect.top, keyRect.right, keyRect.bottom,
-                    new int[]{
-                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.36f * g.refraction),
-                            Color.TRANSPARENT,
-                            ExpressiveConfig.Snapshot.withAlpha(Color.BLACK,
-                                    (darkMode ? 0.35f : 0.18f) * g.refraction)
-                    },
-                    null, Shader.TileMode.CLAMP));
-            canvas.drawPath(path, strokePaint);
-            strokePaint.setShader(null);
-            canvas.restore();
-        }
-
-        // Top specular highlight sheen
-        if (g.highlight > 0.02f) {
-            fillPaint.setShader(new LinearGradient(
-                    keyRect.left, keyRect.top, keyRect.left, keyRect.bottom,
-                    new int[]{
-                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE,
-                                    (darkMode ? 0.22f : 0.38f) * g.highlight),
-                            Color.TRANSPARENT,
-                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE,
-                                    (darkMode ? 0.08f : 0.14f) * g.highlight)
-                    },
-                    new float[]{0f, 0.45f, 1f},
-                    Shader.TileMode.CLAMP));
-            canvas.drawPath(path, fillPaint);
+        if (t > 0.01f) {
             fillPaint.setShader(null);
+            fillPaint.setColor(ExpressiveConfig.Snapshot.withAlpha(
+                    darkMode ? Color.WHITE : skin.accentColor, (darkMode ? 0.14f : 0.16f) * t));
+            canvas.drawPath(path, fillPaint);
         }
 
-        // Specular outer rim highlight
-        if (g.rim > 0.02f) {
-            strokePaint.setPathEffect(null);
-            strokePaint.setStrokeWidth(Math.max(1f, density));
-            strokePaint.setShader(new LinearGradient(
-                    keyRect.left, keyRect.top, keyRect.right, keyRect.bottom,
-                    new int[]{
-                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.78f * g.rim),
-                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.10f),
-                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.45f * g.rim)
-                    },
-                    null,
-                    Shader.TileMode.CLAMP));
-            canvas.drawPath(path, strokePaint);
-            strokePaint.setShader(null);
-        }
+        // Single hairline engraved contour (0.75dp): subtle top inner shadow + faint bottom rim.
+        canvas.save();
+        canvas.clipPath(path);
+        strokePaint.setPathEffect(null);
+        strokePaint.setStrokeWidth(Math.max(1f, 0.75f * density));
+        strokePaint.setShader(new LinearGradient(
+                keyRect.left, keyRect.top, keyRect.left, keyRect.bottom,
+                new int[]{
+                        darkMode ? 0x29000000 : 0x1F000000,
+                        Color.TRANSPARENT,
+                        darkMode ? 0x33FFFFFF : 0x55FFFFFF
+                },
+                new float[]{0f, 0.48f, 1f},
+                Shader.TileMode.CLAMP));
+        canvas.drawPath(path, strokePaint);
+        strokePaint.setShader(null);
+        canvas.restore();
     }
 
     private boolean drawLiquidAgsl(Canvas canvas, Path path, float cornerPx,

@@ -256,32 +256,16 @@ public final class ExpressiveKeyboardRuntime {
                 && new File(snap.photoPath).isFile();
         boolean hasVideo = snap.videoPath != null && !snap.videoPath.isEmpty()
                 && new File(snap.videoPath).isFile();
-        boolean useWindowBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        boolean wantBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 && snap.windowBlurRadiusPx > 0
-                && canUseBackgroundBlur(context)
-                && isBoundedSurface(window, decor)
                 && !hasPhoto && !hasVideo;
-
-        if (useWindowBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                window.setBackgroundBlurRadius(snap.windowBlurRadiusPx);
-                state.windowBgModified = true;
-                state.windowBlurApplied = true;
-            } catch (Throwable ignored) {
-                useWindowBlur = false;
-            }
+        boolean useWindowBlur = false;
+        if (wantBlur) {
+            useWindowBlur = dev.jason.gboardpatches.extension.frostedglass.ImeBlurSurfaceController.apply(
+                    window, context, root, snap.windowBlurRadiusPx, 18f * density);
+            state.windowBlurApplied = useWindowBlur;
         } else if (state.windowBlurApplied) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    window.setBackgroundBlurRadius(0);
-                } catch (Throwable ignored) {
-                }
-            }
-            if (state.windowBgModified) {
-                decor.setBackground(state.originalWindowBg);
-                state.windowBgModified = false;
-            }
+            dev.jason.gboardpatches.extension.frostedglass.ImeBlurSurfaceController.release(window);
             state.windowBlurApplied = false;
         }
 
@@ -429,11 +413,8 @@ public final class ExpressiveKeyboardRuntime {
             decor.setBackground(state.originalWindowBg);
             state.windowBgModified = false;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && state.windowBlurApplied) {
-            try {
-                window.setBackgroundBlurRadius(0);
-            } catch (Throwable ignored) {
-            }
+        if (state.windowBlurApplied) {
+            dev.jason.gboardpatches.extension.frostedglass.ImeBlurSurfaceController.release(window);
             state.windowBlurApplied = false;
         }
         state.applied = false;
@@ -1282,13 +1263,17 @@ public final class ExpressiveKeyboardRuntime {
             if (b.width() <= 0 || b.height() <= 0) return;
 
             if (overWindowBlur) {
-                float bgFactor = snap.keyboardOpacityPercent / 100f;
-                int tint = skin.blurTint != null
-                        ? ExpressiveConfig.Snapshot.withAlpha(skin.blurTint, bgFactor)
-                        : ExpressiveConfig.Snapshot.withAlpha(skin.backgroundColor, 0.55f * bgFactor);
+                float bgFactor = Math.max(0.25f, Math.min(1f, snap.keyboardOpacityPercent / 100f));
+                boolean darkSurface = Color.luminance(skin.backgroundColor) < 0.45f;
+                int baseVeil = darkSurface
+                        ? Color.argb(Math.round(108 * bgFactor), 20, 24, 32)
+                        : Color.argb(Math.round(132 * bgFactor), 245, 248, 255);
                 paint.setShader(null);
-                paint.setColor(tint);
+                paint.setColor(baseVeil);
                 canvas.drawRect(b, paint);
+                // Continuous top hairline specular edge across the entire glass panel (1 pass).
+                paint.setColor(darkSurface ? 0x2EFFFFFF : 0x55FFFFFF);
+                canvas.drawRect(b.left, b.top, b.right, b.top + Math.max(1f, density), paint);
             } else {
                 ExpressiveSkinModel.SkinFill bg = skin.keyboardBackground;
                 if (bg.kind == ExpressiveSkinModel.SkinFill.Kind.GRADIENT && bg.colors.length >= 2) {
