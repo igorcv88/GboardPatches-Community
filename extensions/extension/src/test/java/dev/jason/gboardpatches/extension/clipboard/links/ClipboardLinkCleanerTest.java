@@ -33,4 +33,19 @@ public class ClipboardLinkCleanerTest {
     @Test public void plainTextIsUntouched() {
         assertEquals("compre aqui https://x.com/?utm_source=a", ClipboardLinkCleaner.clean("compre aqui https://x.com/?utm_source=a"));
     }
+
+    @Test
+    public void unwrapsReportedSamsungAdClick() {
+        assertEquals("https://shop.samsung.com/br/desconto-samsung?keepLink=true",
+                ClipboardLinkCleaner.clean("https://www.google.com/aclk?sa=L&gclid=teste&adurl="
+                        + "https%3A%2F%2Fshop.samsung.com%2Fbr%2Fdesconto-samsung%3Futm_source%3Dgoogle%26keepLink%3Dtrue"));
+    }
+
+    @Test
+    public void unwrapsDoublyEncodedAndNonTrailingDestination() {
+        assertEquals("https://shop.samsung.com/br?k=1", ClipboardLinkCleaner.clean(
+                "https://www.google.com/aclk?sa=L&adurl=https%253A%252F%252Fshop.samsung.com%252Fbr%253Futm_source%253Dgoogle%2526k%253D1&ved=0"));
+        assertEquals("https://shop.samsung.com/a?k=1", ClipboardLinkCleaner.clean(
+                "https://www.google.com/aclk?adurl=https%3A%2F%2Fshop.samsung.com%2Fa%3Futm_source%3Dx%26k%3D1&sa=L&gclid=1"));
+    }
 }

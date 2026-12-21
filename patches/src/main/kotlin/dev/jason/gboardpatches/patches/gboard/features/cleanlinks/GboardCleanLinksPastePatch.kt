@@ -3,7 +3,9 @@ package dev.jason.gboardpatches.patches.gboard.features.cleanlinks
 import dev.jason.gboardpatches.patches.gboard.shared.generated.GboardVersionBindings as Profile
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
+import dev.jason.gboardpatches.patches.gboard.shared.findMutableMethodOrThrow
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import dev.jason.gboardpatches.patches.gboard.features.editingaccesspoints.gboardNativeClipboardPastePatch
 import dev.jason.gboardpatches.patches.gboard.shared.isMethodReference
@@ -25,6 +27,7 @@ internal val gboardCleanLinksPastePatch = bytecodePatch(
     dependsOn(gboardPatchesExtensionCarrierPatch, gboardNativeClipboardPastePatch)
 
     execute {
+        installDispatcherEntryCleaner()
         val method = runCatching { Profile.communityNativePaste.resolve(this) }.getOrNull()
         val before = RuntimeCallId.EDITING_NATIVE_CLIPBOARD_BEFORE_TEXT
         val clean = RuntimeCallId.CLEAN_LINKS_FOR_PASTE
@@ -44,4 +47,26 @@ internal val gboardCleanLinksPastePatch = bytecodePatch(
             )
         }
     }
+}
+
+/**
+ * The toolbar clipboard pill inserts through the same stock text dispatcher as the clipboard
+ * keyboard but never passes through the keyboard's paste method, so the clean URL has to be
+ * applied where both routes meet: the dispatcher's text argument (4th parameter). Cleaning is
+ * idempotent, so the clipboard keyboard route (cleaned earlier for the Undo/Redo journal) is
+ * unaffected. The clipboard and Gboard's record keep the original text.
+ */
+private fun BytecodePatchContext.installDispatcherEntryCleaner() {
+    val clean = RuntimeCallId.CLEAN_LINKS_FOR_PASTE
+    val dispatcher = runCatching { findMutableMethodOrThrow(Profile.communityPasteDispatch) }.getOrNull()
+    val first = dispatcher?.implementation?.instructions?.firstOrNull()
+    if (dispatcher == null || dispatcher.parameterTypes.getOrNull(3)?.toString() != "Ljava/lang/String;") {
+        println("[Clean Links] WARNING: paste dispatcher not found; pill route stays stock.")
+        return
+    }
+    if (first != null && first.isMethodReference(clean.encodedAbi)) return
+    dispatcher.addInstructions(
+        0,
+        RuntimeCallEmitter.invoke(clean, "p3 .. p3") + "\nmove-result-object p3",
+    )
 }

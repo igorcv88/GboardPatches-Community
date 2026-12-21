@@ -99,6 +99,9 @@ public final class ClipboardLinkCleaner {
         if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
             int amp = value.indexOf('&');
             value = decode(amp >= 0 ? value.substring(0, amp) : value);
+            // Some redirectors encode the destination twice.
+            String again = value.toLowerCase(Locale.ROOT);
+            if (!again.startsWith("http://") && !again.startsWith("https://")) value = decode(value);
         }
         if (value.length() > 4096) return null;
         try {
