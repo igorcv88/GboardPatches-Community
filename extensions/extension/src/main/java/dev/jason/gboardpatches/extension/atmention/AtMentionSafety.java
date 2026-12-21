@@ -3,12 +3,17 @@ package dev.jason.gboardpatches.extension.atmention;
 import android.text.InputType;
 import android.view.inputmethod.EditorInfo;
 
+import dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoRuntime;
+
 /** Decides whether a field must never see learned suggestions or learned handles. */
 public final class AtMentionSafety {
     private AtMentionSafety() {
     }
 
     public static boolean isSensitiveOrIncognitoField(EditorInfo editorInfo) {
+        if (GboardManualIncognitoRuntime.isManualIncognitoActive()) {
+            return true;
+        }
         if (editorInfo == null) {
             return false;
         }

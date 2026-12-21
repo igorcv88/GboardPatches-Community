@@ -228,7 +228,9 @@ public final class RamblerTextPipeline {
             if (id == null) id = RamblerEditorSession.current();
             EditorInfo info = id == null ? null : id.info;
             if (ctx == null || info == null || isSensitiveOrIncognitoField(info)) return rawText;
-            if (RamblerEnhancementsSettings.enabled("history", true)) {
+            if (RamblerEnhancementsSettings.enabled("history", true)
+                    && !dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoRuntime
+                            .isManualIncognitoActive()) {
                 VoiceHistory.add(ctx, id.packageName, rawText);
                 historySaved = true;
             }

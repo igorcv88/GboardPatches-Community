@@ -1,5 +1,7 @@
 package dev.jason.gboardpatches.extension.learnwords;
 
+import dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoRuntime;
+
 import android.content.Context;
 import android.inputmethodservice.InputMethodService;
 import android.text.InputType;
@@ -61,6 +63,7 @@ public final class LearnWordsRuntime {
 
     public static void onInputWindowHidden() {
         try {
+            restoreShiftedSlots();
             fieldAllowed = false;
             service = new WeakReference<>(null);
         } catch (Throwable ignored) {
@@ -120,8 +123,11 @@ public final class LearnWordsRuntime {
      */
     public static List<Object> mergeCandidates(List<Object> original) {
         try {
+            // Undo the previous merge's slot shifts before anything else (including early
+            // returns), so native candidates are not left modified and the lists stay bounded.
+            restoreShiftedSlots();
             clearInjected();
-            if (original == null || original.isEmpty() || !fieldAllowed || reflectFailed) {
+            if (original == null || original.isEmpty() || !learningAllowed() || reflectFailed) {
                 return original;
             }
             InputMethodService ime = service.get();
@@ -246,7 +252,7 @@ public final class LearnWordsRuntime {
      * repeated callbacks for the same tap never count. The tap itself is not consumed.
      */
     private static void observeOriginalSpellingTap(Object candidate) {
-        if (!fieldAllowed || candidateClass == null && !ensureReflection(candidate)) {
+        if (!learningAllowed() || candidateClass == null && !ensureReflection(candidate)) {
             return;
         }
         String tapped = textOf(candidate);
@@ -409,6 +415,11 @@ public final class LearnWordsRuntime {
     }
 
     /** Plain text fields only: no passwords, e-mail or URL fields, nothing the app marks private. */
+    /** Field allowed at input start, and the manual incognito toggle is not on right now. */
+    private static boolean learningAllowed() {
+        return fieldAllowed && !GboardManualIncognitoRuntime.isManualIncognitoActive();
+    }
+
     private static boolean isLearnableField(EditorInfo info) {
         if (info == null) {
             return false;

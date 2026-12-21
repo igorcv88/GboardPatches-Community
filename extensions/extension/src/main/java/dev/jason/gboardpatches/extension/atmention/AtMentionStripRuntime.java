@@ -53,6 +53,13 @@ public final class AtMentionStripRuntime {
     private static WeakReference<InputMethodService> activeService = new WeakReference<>(null);
     private static WeakReference<Object> activeInputBundle = new WeakReference<>(null);
     private static boolean sensitiveSession;
+
+    /** Field flags captured at input start, plus the manual incognito toggle read live. */
+    private static boolean sensitiveNow() {
+        return sensitiveSession
+                || dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoRuntime
+                        .isManualIncognitoActive();
+    }
     private static boolean nativeSuggestionsActive;
     private static String lastNativeRenderKey;
     private static final Set<String> sessionLearnedKeys = new HashSet<String>();
@@ -106,7 +113,7 @@ public final class AtMentionStripRuntime {
             boolean collapsed = selectionStart >= 0 && selectionStart == selectionEnd;
             synchronized (LOCK) {
                 activeService = new WeakReference<>(service);
-                if (sensitiveSession || !collapsed) {
+                if (sensitiveNow() || !collapsed) {
                     boolean wasShowing = nativeSuggestionsActive;
                     nativeSuggestionsActive = false;
                     lastNativeRenderKey = null;
@@ -168,7 +175,7 @@ public final class AtMentionStripRuntime {
             synchronized (LOCK) {
                 activeInputBundle = new WeakReference<>(inputBundle);
                 service = activeService.get();
-                sensitive = sensitiveSession;
+                sensitive = sensitiveNow();
             }
             if (hasCandidates || sensitive || service == null
                     || !AtMentionStore.isEnabled(service)) {
@@ -203,7 +210,7 @@ public final class AtMentionStripRuntime {
             synchronized (LOCK) {
                 activeInputBundle = new WeakReference<>(inputBundle);
                 service = activeService.get();
-                sensitive = sensitiveSession;
+                sensitive = sensitiveNow();
             }
             if (sensitive || service == null || !AtMentionStore.isEnabled(service)) {
                 return false;
@@ -370,7 +377,7 @@ public final class AtMentionStripRuntime {
     private static void refreshNativeStrip(InputMethodService service) {
         try {
             synchronized (LOCK) {
-                if (sensitiveSession || activeService.get() != service) {
+                if (sensitiveNow() || activeService.get() != service) {
                     return;
                 }
             }
@@ -659,7 +666,7 @@ public final class AtMentionStripRuntime {
         String toLearn;
         boolean emailCtx;
         synchronized (LOCK) {
-            if (sensitiveSession) {
+            if (sensitiveNow()) {
                 clearPendingLocked();
                 return;
             }
