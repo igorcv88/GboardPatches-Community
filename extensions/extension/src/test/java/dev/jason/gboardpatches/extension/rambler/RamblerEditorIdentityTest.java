@@ -59,6 +59,7 @@ public final class RamblerEditorIdentityTest {
 
     @After
     public void tearDown() {
+        dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext.resetForTesting();
         RamblerDynamicConfig.PCN_INTERFACE_CLASS = oldInterface;
         RamblerDynamicConfig.PCN_GET_EDITOR_INFO_METHOD = oldGetter;
         RamblerEditorSession.resetForTesting();

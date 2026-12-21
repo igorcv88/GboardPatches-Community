@@ -52,6 +52,11 @@ public final class GboardFlagRuntimeContext {
         }
     }
 
+    /** Test seam: the first resolved Application is cached for the process; tests must not leak it. */
+    public static void resetForTesting() {
+        applicationContext = null;
+    }
+
     public static Context resolveContext() {
         Context cached = applicationContext;
         if (cached != null) {

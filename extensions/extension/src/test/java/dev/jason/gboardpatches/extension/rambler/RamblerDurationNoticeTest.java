@@ -42,6 +42,7 @@ public final class RamblerDurationNoticeTest {
 
     @After
     public void tearDown() {
+        dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext.resetForTesting();
         RamblerDurationNotice.resetForTesting();
     }
 
@@ -57,9 +58,26 @@ public final class RamblerDurationNoticeTest {
 
     @Test
     public void nativeDefaultNeverSchedules() {
-        // No Community override configured: native 300 s, nothing to arm.
+        RamblerDurationNotice.setMaxSecondsForTesting(() -> 0L);   // native default 300 s
         RamblerDurationNotice.onSessionStart(1);
+        RamblerDurationNotice.setMaxSecondsForTesting(() -> 600L);
+        RamblerDurationNotice.onSessionStart(2);
         Assert.assertEquals(0, poster.posts);
+    }
+
+    @Test
+    public void fifteenMinutesArmsOnceAndFiresOncePerGeneration() {
+        RamblerDurationNotice.setMaxSecondsForTesting(() -> 900L);
+        RamblerDurationNotice.onSessionStart(5);
+        Assert.assertEquals(1, poster.posts);
+        Assert.assertEquals(600_000L, poster.delay);
+        RamblerDurationNotice.onSessionEnd();
+        Assert.assertNull(poster.action);          // stop/abort/error cancels it
+        RamblerDurationNotice.onSessionStart(5);   // same generation restarted (retry)
+        Assert.assertEquals(2, poster.posts);
+        poster.action.run();                        // fires: shown for generation 5
+        RamblerDurationNotice.onSessionStart(5);
+        Assert.assertEquals(2, poster.posts);       // never a second notice for generation 5
     }
 
     @Test

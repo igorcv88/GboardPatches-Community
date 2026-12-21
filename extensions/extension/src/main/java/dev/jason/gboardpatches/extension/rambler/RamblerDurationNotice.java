@@ -38,6 +38,8 @@ final class RamblerDurationNotice {
         }
     }
 
+    private static volatile java.util.function.LongSupplier maxSeconds =
+            RamblerDurationNotice::configuredMaxSeconds;
     private static volatile Poster poster;
     private static Runnable pending;
     private static long shownGeneration = -1;
@@ -61,7 +63,7 @@ final class RamblerDurationNotice {
     static synchronized void onSessionStart(long generation) {
         cancelLocked();
         try {
-            if (!appliesTo(configuredMaxSeconds()) || shownGeneration == generation) return;
+            if (!appliesTo(maxSeconds.getAsLong()) || shownGeneration == generation) return;
             armedGeneration = generation;
             Runnable action = () -> fire(generation);
             pending = action;
@@ -120,7 +122,12 @@ final class RamblerDurationNotice {
         poster = testPoster;
     }
 
+    static void setMaxSecondsForTesting(java.util.function.LongSupplier supplier) {
+        maxSeconds = supplier;
+    }
+
     static synchronized void resetForTesting() {
+        maxSeconds = RamblerDurationNotice::configuredMaxSeconds;
         pending = null;
         shownGeneration = -1;
         armedGeneration = -1;
