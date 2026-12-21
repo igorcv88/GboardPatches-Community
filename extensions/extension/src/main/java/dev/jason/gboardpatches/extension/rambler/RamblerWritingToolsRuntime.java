@@ -143,9 +143,26 @@ public final class RamblerWritingToolsRuntime {
     private RamblerWritingToolsRuntime() {
     }
 
+    // A4 diagnostics (metadata only: style key, lengths, counts, booleans; never prompt or text).
+    private static final String TRACE_TAG = "WritingToolsTrace";
+    private static volatile int traceSeq;
+    private static volatile String traceStyle = "?";
+
+    private static void trace(String message) {
+        try {
+            Log.i(TRACE_TAG, "req=" + traceSeq + " style=" + traceStyle + " " + message);
+        } catch (Throwable ignored) {
+            // Diagnostics only.
+        }
+    }
+
     public static String prepareServerPrompt(String prompt) {
         try {
-            return RamblerWritingToolsPrompts.prepareServerPrompt(prompt);
+            String prepared = RamblerWritingToolsPrompts.prepareServerPrompt(prompt);
+            trace("send promptLen=" + (prompt == null ? -1 : prompt.length())
+                    + " preparedLen=" + (prepared == null ? -1 : prepared.length())
+                    + " modified=" + !java.util.Objects.equals(prompt, prepared));
+            return prepared;
         } catch (Throwable err) {
             Log.w(TAG, "prepareServerPrompt failed", err);
             return prompt;
@@ -154,7 +171,9 @@ public final class RamblerWritingToolsRuntime {
 
     public static String normalizeServerPromptModel(String modelVersion) {
         try {
-            return RamblerWritingToolsPrompts.normalizeServerPromptModel(modelVersion);
+            String normalized = RamblerWritingToolsPrompts.normalizeServerPromptModel(modelVersion);
+            trace("model in=" + modelVersion + " out=" + normalized);
+            return normalized;
         } catch (Throwable err) {
             Log.w(TAG, "normalizeServerPromptModel failed", err);
             return modelVersion;
@@ -163,7 +182,12 @@ public final class RamblerWritingToolsRuntime {
 
     public static String[] recoverParsedDrafts(String rawResponse, String[] parsedDrafts) {
         try {
-            return RamblerWritingToolsPrompts.recoverParsedDrafts(rawResponse, parsedDrafts);
+            String[] recovered = RamblerWritingToolsPrompts.recoverParsedDrafts(rawResponse, parsedDrafts);
+            trace("response rawLen=" + (rawResponse == null ? -1 : rawResponse.length())
+                    + " parsedDrafts=" + (parsedDrafts == null ? -1 : parsedDrafts.length)
+                    + " recoveredDrafts=" + (recovered == null ? -1 : recovered.length)
+                    + " recoveryChangedDrafts=" + (recovered != parsedDrafts));
+            return recovered;
         } catch (Throwable err) {
             Log.w(TAG, "recoverParsedDrafts failed", err);
             return parsedDrafts;
@@ -453,6 +477,9 @@ public final class RamblerWritingToolsRuntime {
             String key = styleEnum == null
                     ? ""
                     : RamblerWritingToolsPrompts.normalizeStyleKey(styleEnum.toString());
+            traceSeq++;
+            traceStyle = key.isEmpty() ? "?" : key;
+            trace("style requested saved=" + "suggest".equals(key));
             if (!"suggest".equals(key)) {
                 if (plan != null) {
                     plan.selectedSlotIndex = -1;
