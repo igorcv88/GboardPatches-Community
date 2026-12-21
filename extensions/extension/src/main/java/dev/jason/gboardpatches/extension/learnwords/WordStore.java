@@ -196,6 +196,86 @@ final class WordStore {
         return out;
     }
 
+    /** Backup: every saved word read straight from the file (no dependency on the live store). */
+    static List<WordIndex.Entry> readAllFromDisk(Context context) {
+        if (!context.getDatabasePath(DB_NAME).exists()) {
+            return new ArrayList<>();
+        }
+        SQLiteDatabase database = new Helper(context).getReadableDatabase();
+        try {
+            return readAll(database);
+        } finally {
+            database.close();
+        }
+    }
+
+    /**
+     * Backup restore: merges words into the file with the same rule as {@link WordIndex#merge}
+     * (higher count, newer time; importing twice changes nothing). Returns how many rows were
+     * added or changed. The caller refreshes the live index with {@link #mergeIntoMemory}.
+     */
+    static int mergeIntoDisk(Context context, List<WordIndex.Entry> incoming) {
+        SQLiteDatabase database = new Helper(context).getWritableDatabase();
+        int changed = 0;
+        database.beginTransaction();
+        try {
+            for (WordIndex.Entry entry : incoming) {
+                int count = entry.count;
+                long last = entry.last;
+                String display = entry.display;
+                boolean write = true;
+                Cursor cursor = database.rawQuery("SELECT disp, cnt, ts FROM words WHERE k = ?",
+                        new String[] {entry.key});
+                try {
+                    if (cursor.moveToFirst()) {
+                        display = cursor.getString(0);
+                        write = false;
+                        if (entry.count > cursor.getInt(1)) {
+                            write = true;
+                        } else {
+                            count = cursor.getInt(1);
+                        }
+                        if (entry.last > cursor.getLong(2)) {
+                            write = true;
+                        } else {
+                            last = cursor.getLong(2);
+                        }
+                    }
+                } finally {
+                    cursor.close();
+                }
+                if (!write) {
+                    continue;
+                }
+                ContentValues values = new ContentValues();
+                values.put("k", entry.key);
+                values.put("disp", display);
+                values.put("cnt", count);
+                values.put("ts", last);
+                database.insertWithOnConflict("words", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+                changed++;
+            }
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+            database.close();
+        }
+        return changed;
+    }
+
+    /** Refreshes the live index after {@link #mergeIntoDisk}; no-op when the store is not loaded. */
+    void mergeIntoMemory(List<WordIndex.Entry> incoming) {
+        if (!ready) {
+            return;
+        }
+        synchronized (lock) {
+            List<String> evicted = new ArrayList<>();
+            for (WordIndex.Entry entry : incoming) {
+                index.merge(entry.key, entry.display, entry.count, entry.last, evicted);
+            }
+        }
+    }
+
     private static List<WordIndex.Entry> readAll(SQLiteDatabase database) {
         List<WordIndex.Entry> rows = new ArrayList<>();
         Cursor cursor = database.rawQuery("SELECT k, disp, cnt, ts FROM words", null);

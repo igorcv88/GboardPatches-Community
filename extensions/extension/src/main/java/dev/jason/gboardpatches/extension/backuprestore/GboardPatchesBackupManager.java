@@ -92,6 +92,9 @@ public final class GboardPatchesBackupManager {
                     null),
             new BackupModuleDescriptor("gboard-patches.at-mention", "@ mentions",
                     dev.jason.gboardpatches.extension.atmention.AtMentionPrefs.PREF_FILE, null),
+            new BackupModuleDescriptor("gboard-patches.learned-words", "Learned words",
+                    dev.jason.gboardpatches.extension.learnwords.LearnWordsBackup.PREF_FILE,
+                    dev.jason.gboardpatches.extension.learnwords.LearnWordsBackup::restoreStaged),
             new BackupModuleDescriptor("gboard-patches.custom-symbol-recents",
                     "Custom symbol recents", "gboardpatches_gboard_symbol_recents", null)));
 
@@ -99,7 +102,12 @@ public final class GboardPatchesBackupManager {
     }
 
     public static String exportBackup(Context context) {
-        return exportBackup(openStores(context));
+        dev.jason.gboardpatches.extension.learnwords.LearnWordsBackup.stage(context);
+        try {
+            return exportBackup(openStores(context));
+        } finally {
+            dev.jason.gboardpatches.extension.learnwords.LearnWordsBackup.clearStaged(context);
+        }
     }
 
     public static BackupPlan inspectBackup(String jsonText) {

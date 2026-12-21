@@ -80,6 +80,11 @@ public final class LearnWordsRuntime {
         return out;
     }
 
+    /** Backup restore: words already merged into the file are folded into the live index. */
+    static void mergeIntoLiveIndex(List<WordIndex.Entry> entries) {
+        STORE.mergeIntoMemory(entries);
+    }
+
     // ---- Injection into Gboard's own suggestion strip (Gboard 18.8.1 class names). ----
 
     /** Gboard's candidate class (Laegy; or Lozm;) and its builder, resolved once. */
