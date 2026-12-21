@@ -161,16 +161,42 @@ resultado. Não há causa conhecida.
    mesmo texto controlado.
 3. Corrigir só com base na coleta. Não atribuir a causa à rede/modelo/parser sem evidência.
 
-### A6. Rambler — aviso de duração aos 600 segundos (pendência recuperada)
-Recuperar a especificação exata no handoff 00–02 antes de codificar. Pontos de código no smali
-176125038: `smali/fiu.smali` (switch que monta o aviso com a string
-`agentic_dictation_session_limit_reminder`, quantity string `0x7f120002`, duração `Lfiu;->B`,
-por volta da linha 10700, e o reset em `fX()`/`onVoiceStop`, linha ~10096);
-`smali_classes2/fep.smali` (listener do aviso). A Community sobrescreve
-`jetson_max_session_duration_seconds` em `RamblerEnhancementsSettings.override()` (opção
-"Duração máxima"). Objetivo: o aviso precisa aparecer de forma coerente com a duração
-configurada (não fixo nem ausente) e uma única vez por sessão. Teste: sessão com duração
-"Nativa" e com 15 min.
+### A6. Rambler — aviso informativo aos 600 s (especificação definitiva do usuário, 21/12)
+**Requisito:** quando a duração máxima configurada do Rambler for **> 600 s**, mostrar um aviso
+informativo ao completar 600 s de ditado. O aviso não interrompe o reconhecimento, não cancela a
+sessão e não inicia contagem regressiva. O aviso nativo de aproximação do limite real continua
+separado e intacto. Duração máxima e Auto Stop por silêncio continuam independentes; **não**
+impor limite de 10 min. 600 s é requisito nosso (não existe constante nativa).
+
+**Mecanismo nativo (smali 176125038, confirmado):**
+- `Lndf;->ag` = `jetson_max_session_duration_seconds` (padrão 300 = `0x12c`);
+  `Lndf;->ah` = `jetson_timeout_warning_seconds` (padrão 20).
+- `Lkrw;->g()V` ("onStartSuccess", `smali_classes2/krw.smali:618`): `delay = ag - ah`; se `> 0`,
+  agenda `Leqf(krx, ah, 4)` em `Lkrx;->c:Lycf` via `Lycf;->a(Runnable,J,TimeUnit)` e guarda o
+  future em `Lkrx;->n:Lycd` (linha 767). O callback chega em `Lfiu;->fZ(Duration)`
+  (onTimeoutApproaching, toast nativo).
+- Cancelamento nativo: `Lkrx;->e()V` (cancela `n`), chamado em `krx.f()` (pause), `krx.q(Lsna;)`
+  (stopListeningVoice), `krx.s(Lsna;)` e no início de `krw.g()`.
+- Atenção: `Lkrw;` já é patchada pelo Auto Stop (`GboardRamblerAutoStopPatch.kt`,
+  `RAMBLER_AUTO_STOP_CALLBACK = "Lkrw;"`): inserir o hook novo sem quebrar o helper existente.
+
+**Implementação:**
+1. Runtime novo `rambler/RamblerDurationNotice.java`:
+   `onTimersArmed(Object krx)` e `onTimersCancelled(Object krx)`.
+2. Hook na saída de `Lkrw;->g()V` (depois do `iput ... Lkrx;->n`): passar `iget-object Lkrw;->a`
+   (o `krx`). O runtime só age se houver sessão Rambler ativa
+   (`RamblerTextPipeline`, geração corrente) e `ag` efetivo `> 600` (ler pelo mesmo
+   override de `RamblerEnhancementsSettings`; sem override = padrão nativo 300 → nada a fazer).
+   Delay = `600 s − (agora − início da geração)`; se `≤ 0` ou se já foi mostrado nesta geração,
+   não agenda. Agenda **no mesmo scheduler** `Lkrx;->c:Lycf` (reflexão no método
+   `a(Runnable,long,TimeUnit)` da interface) e guarda o future num campo do runtime.
+3. Hook na saída de `Lkrx;->e()V` → `onTimersCancelled`: cancela o future pendente. Também
+   cancelar em `RamblerTextPipeline.cancel()` (aborto) e no fim de sessão.
+4. O runnable posta na main thread um `Toast` PT-BR curto, uma vez por geração:
+   "Ditado em andamento há 10 minutos. A gravação continua." Sem polling, sem serviço, sem
+   gravador. Retry nativo (que rearma `krw.g`) não duplica o aviso (marca por geração).
+5. Testes: duração nativa (300) → nunca agenda; 15 min → agenda em 600 s; cancelamento em stop
+   e abort; retry não duplica; aviso nativo de `fZ` segue disparando em `max − ah`.
 
 ### A5. Writing Tools — Manage
 O stack (`BadTokenException` em `VoiceTools.menu`) é de build antigo; o HEAD usa
