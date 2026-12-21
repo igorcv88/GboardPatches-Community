@@ -2,8 +2,9 @@ package dev.jason.gboardpatches.extension.iosstyle;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
-import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
@@ -20,10 +21,10 @@ import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
 /**
  * Runtime for iOS Keyboard Style (C9 / ID 132).
  *
- * <p>Acts exclusively when {@link KeyboardStyle#IOS_STYLE} is selected in C0. Applies iOS key
- * proportions, 5dp corner radius with 1dp bottom drop shadow, light/dark iOS surface palette,
- * proportional body height scaling (respecting manual resize), and iOS press highlight feedback
- * without remapping keys or disturbing Gboard's native spatial touch-correction bounds.</p>
+ * <p>Acts exclusively when {@link KeyboardStyle#IOS_STYLE} is selected in C0. Preserves Gboard's
+ * asymmetric edge-key padding (A/L keys on the middle row) so visual keycaps stay symmetric and
+ * centered while keeping native hit-boxes and spatial touch-correction untouched. Restores stock
+ * backgrounds, colors, and elevation cleanly when deactivated or switched to another style.</p>
  */
 public final class IosStyleRuntime {
     public static final String PREF_KEY_BODY_HEIGHT_SCALE = "pref_ios_style_body_height_scale_pct";
@@ -44,6 +45,9 @@ public final class IosStyleRuntime {
     private static final int DARK_TEXT = 0xFFFFFFFF;
 
     private static final int TAG_IOS_APPLIED = 0x7f0b7901;
+    private static final int TAG_ORIG_BG = 0x7f0b7902;
+    private static final int TAG_ORIG_INSETS = 0x7f0b7903;
+    private static final int TAG_ORIG_TEXT_COLOR = 0x7f0b7904;
 
     private IosStyleRuntime() {
     }
@@ -101,17 +105,25 @@ public final class IosStyleRuntime {
         }
         View keyView = (View) keyViewObj;
         Context context = keyView.getContext();
-        if (context == null || !isActive(context)) {
+        if (context == null) {
+            return;
+        }
+        if (!isActive(context)) {
+            restoreIfStyled(keyView);
             return;
         }
         try {
             if (isHeaderArea(keyView)) {
                 return;
             }
+            captureOriginalState(keyView);
             boolean dark = isDarkMode(context);
             boolean modifier = isModifierKey(keyView);
             applyKeyVisual(keyView, context, dark, modifier, false);
-            applyProportionalHeight(keyView, context);
+            // Never mutate SoftKeyView.setScaleY (keeps native hit-boxes & spatial correction intact).
+            if (keyView.getScaleY() != 1f) {
+                keyView.setScaleY(1f);
+            }
             keyView.setTag(TAG_IOS_APPLIED, modifier ? Boolean.TRUE : Boolean.FALSE);
         } catch (Throwable ignored) {
             // Never disrupt typing or native spatial correction.
@@ -124,7 +136,11 @@ public final class IosStyleRuntime {
             return;
         }
         Context context = keyView.getContext();
-        if (context == null || !isActive(context)) {
+        if (context == null) {
+            return;
+        }
+        if (!isActive(context)) {
+            restoreIfStyled(keyView);
             return;
         }
         try {
@@ -135,8 +151,49 @@ public final class IosStyleRuntime {
             boolean dark = isDarkMode(context);
             boolean modifier = (Boolean) tag;
             applyKeyVisual(keyView, context, dark, modifier, pressed);
-            keyView.setElevation(pressed ? dp(context, 3f) : 0f);
+            keyView.setElevation(pressed ? dp(context, 2.5f) : 0f);
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static void captureOriginalState(View keyView) {
+        if (keyView.getTag(TAG_ORIG_INSETS) != null) {
+            return;
+        }
+        Drawable origBg = keyView.getBackground();
+        keyView.setTag(TAG_ORIG_BG, origBg);
+        Rect insets = new Rect(
+                keyView.getPaddingLeft(),
+                keyView.getPaddingTop(),
+                keyView.getPaddingRight(),
+                keyView.getPaddingBottom());
+        if (origBg != null) {
+            Rect bgPad = new Rect();
+            if (origBg.getPadding(bgPad)) {
+                insets.left = Math.max(insets.left, bgPad.left);
+                insets.top = Math.max(insets.top, bgPad.top);
+                insets.right = Math.max(insets.right, bgPad.right);
+                insets.bottom = Math.max(insets.bottom, bgPad.bottom);
+            }
+        }
+        keyView.setTag(TAG_ORIG_INSETS, insets);
+    }
+
+    private static void restoreIfStyled(View keyView) {
+        if (keyView.getTag(TAG_IOS_APPLIED) == null) {
+            return;
+        }
+        try {
+            Object origBg = keyView.getTag(TAG_ORIG_BG);
+            keyView.setBackground(origBg instanceof Drawable ? (Drawable) origBg : null);
+            keyView.setElevation(0f);
+            keyView.setScaleY(1f);
+            restoreLabels(keyView);
+        } catch (Throwable ignored) {
+        } finally {
+            keyView.setTag(TAG_IOS_APPLIED, null);
+            keyView.setTag(TAG_ORIG_BG, null);
+            keyView.setTag(TAG_ORIG_INSETS, null);
         }
     }
 
@@ -153,8 +210,26 @@ public final class IosStyleRuntime {
         int shadowColor = dark ? DARK_KEY_SHADOW : LIGHT_KEY_SHADOW;
         float cornerRadius = dp(context, 5.2f);
         int shadowOffset = Math.max(1, Math.round(dp(context, 1f)));
-        int insetH = Math.max(1, Math.round(dp(context, 2.5f)));
-        int insetV = Math.max(1, Math.round(dp(context, 4f)));
+        int baseInsetH = Math.max(1, Math.round(dp(context, 2.5f)));
+        int scalePct = readBodyHeightScalePct(context);
+        // Subtle visual vertical breathing room adjusted by preference without altering View scale.
+        float verticalDp = scalePct >= 108 ? 2.5f : (scalePct <= 92 ? 5.5f : 4.0f);
+        int baseInsetV = Math.max(1, Math.round(dp(context, verticalDp)));
+
+        // Preserve asymmetric edge-key insets (e.g. A and L on the 9-key middle row) so visual
+        // keycaps stay symmetric and centered over their glyphs while native hit-boxes stay intact.
+        int insetL = baseInsetH;
+        int insetT = baseInsetV;
+        int insetR = baseInsetH;
+        int insetB = baseInsetV;
+        Object saved = keyView.getTag(TAG_ORIG_INSETS);
+        if (saved instanceof Rect) {
+            Rect orig = (Rect) saved;
+            insetL = Math.max(baseInsetH, orig.left);
+            insetT = Math.max(baseInsetV, orig.top);
+            insetR = Math.max(baseInsetH, orig.right);
+            insetB = Math.max(baseInsetV, orig.bottom);
+        }
 
         GradientDrawable shadow = new GradientDrawable();
         shadow.setColor(shadowColor);
@@ -168,31 +243,41 @@ public final class IosStyleRuntime {
         layers.setLayerInset(0, 0, shadowOffset, 0, 0);
         layers.setLayerInset(1, 0, 0, 0, shadowOffset);
 
-        keyView.setBackground(new InsetDrawable(layers, insetH, insetV, insetH, insetV));
+        keyView.setBackground(new InsetDrawable(layers, insetL, insetT, insetR, insetB));
         tintLabels(keyView, dark ? DARK_TEXT : LIGHT_TEXT);
-    }
-
-    private static void applyProportionalHeight(View keyView, Context context) {
-        int scalePct = readBodyHeightScalePct(context);
-        if (scalePct == DEFAULT_BODY_HEIGHT_SCALE_PCT) {
-            return;
-        }
-        ViewGroup.LayoutParams lp = keyView.getLayoutParams();
-        if (lp != null && lp.height > 0) {
-            float scale = scalePct / 100f;
-            keyView.setScaleY(Math.max(0.88f, Math.min(1.16f, scale)));
-        }
     }
 
     private static void tintLabels(View view, int textColor) {
         if (view instanceof TextView) {
-            ((TextView) view).setTextColor(textColor);
+            TextView tv = (TextView) view;
+            if (tv.getTag(TAG_ORIG_TEXT_COLOR) == null) {
+                tv.setTag(TAG_ORIG_TEXT_COLOR, tv.getTextColors());
+            }
+            tv.setTextColor(textColor);
             return;
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) {
                 tintLabels(group.getChildAt(i), textColor);
+            }
+        }
+    }
+
+    private static void restoreLabels(View view) {
+        if (view instanceof TextView) {
+            TextView tv = (TextView) view;
+            Object orig = tv.getTag(TAG_ORIG_TEXT_COLOR);
+            if (orig instanceof ColorStateList) {
+                tv.setTextColor((ColorStateList) orig);
+                tv.setTag(TAG_ORIG_TEXT_COLOR, null);
+            }
+            return;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                restoreLabels(group.getChildAt(i));
             }
         }
     }

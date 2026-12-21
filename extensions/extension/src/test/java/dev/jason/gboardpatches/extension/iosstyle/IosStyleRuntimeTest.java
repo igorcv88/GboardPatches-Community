@@ -50,6 +50,22 @@ public class IosStyleRuntimeTest {
 
         KeyboardStyleSettings.write(prefs.edit(), KeyboardStyle.FROSTED_GLASS);
         assertFalse(IosStyleRuntime.isActive(context));
+        IosStyleRuntime.afterSoftKeyBound(key, null);
+        assertNull(key.getBackground());
+        assertEquals(1f, key.getScaleY(), 0.01f);
+    }
+
+    @Test
+    public void preservesAsymmetricEdgeKeyPaddingForAAndL() {
+        IosStyleRuntime.setEnabled(context, true);
+        View keyA = new View(context);
+        keyA.setPadding(24, 4, 6, 4);
+        IosStyleRuntime.afterSoftKeyBound(keyA, null);
+        assertNotNull(keyA.getBackground());
+        android.graphics.Rect pad = new android.graphics.Rect();
+        assertTrue(keyA.getBackground().getPadding(pad));
+        assertTrue(pad.left >= 24);
+        assertTrue(pad.left > pad.right);
     }
 
     @Test
