@@ -169,19 +169,22 @@ public final class RamblerTextPipeline {
                 + (id == null ? "<unknown>" : id.describe()));
         RamblerDictationStats.onVoiceStart();
         RamblerDurationNotice.onSessionStart(generation);
+        RamblerCaptureMonitor.onSessionStart(generation);
     }
 
     /** Hook: onVoiceStop. Recognition ended normally; this is NOT a cancellation. */
     public static void onVoiceStop() {
         recognitionStopped = true;
         RamblerDurationNotice.onSessionEnd();
-        RamblerEditorSession.log("voice stop gen=" + generation + " (final result still accepted)");
+        RamblerEditorSession.log("voice stop gen=" + generation + " (final result still accepted) "
+                + RamblerCaptureMonitor.summary());
     }
 
     /** Hook: onVoiceError. Logged only: native retry/cache may still deliver a final result. */
     public static void onVoiceError() {
         RamblerDurationNotice.onSessionEnd();
-        RamblerEditorSession.log("voice error gen=" + generation + " stopped=" + recognitionStopped);
+        RamblerEditorSession.log("voice error gen=" + generation + " stopped=" + recognitionStopped
+                + " " + RamblerCaptureMonitor.summary());
     }
 
     /** Hook: abortVoiceSession. The native session discards composing text: effective cancel. */
@@ -190,7 +193,43 @@ public final class RamblerTextPipeline {
         pending = null;
         generation++;
         RamblerDurationNotice.onSessionEnd();
-        RamblerEditorSession.log("voice abort gen=" + generation);
+        RamblerEditorSession.log("voice abort gen=" + generation + " " + RamblerCaptureMonitor.summary()
+                + " via=" + callerSummary());
+    }
+
+    /**
+     * Phase 0 diagnostic: which native path aborted the session (class.method of the first frames
+     * outside this runtime; obfuscated names, no arguments, no text).
+     */
+    private static String callerSummary() {
+        try {
+            StackTraceElement[] frames = new Throwable().getStackTrace();
+            StringBuilder out = new StringBuilder();
+            int taken = 0;
+            for (StackTraceElement frame : frames) {
+                String cls = frame.getClassName();
+                if (cls.startsWith("dev.jason.gboardpatches")) continue;
+                if (taken > 0) out.append('<');
+                out.append(cls.substring(cls.lastIndexOf('.') + 1)).append('.').append(frame.getMethodName());
+                if (++taken == 4) break;
+            }
+            return out.toString();
+        } catch (Throwable ignored) {
+            return "?";
+        }
+    }
+
+    /**
+     * Phase 0 hook: entry of AgenticDictationExtension.onVoiceText (a transcript arrived). Tells
+     * whether a result still reaches the extension after an abort or a stop; metadata only.
+     */
+    public static void onVoiceText() {
+        try {
+            RamblerEditorSession.log("voice text gen=" + generation + " cancelled=" + cancelled
+                    + " stopped=" + recognitionStopped + " " + RamblerCaptureMonitor.summary());
+        } catch (Throwable ignored) {
+            // Diagnostics only.
+        }
     }
 
     /**

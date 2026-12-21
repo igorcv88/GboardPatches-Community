@@ -83,7 +83,30 @@ public final class GboardRamblerStockPolicy {
     private GboardRamblerStockPolicy() {
     }
 
+    /** Phase 0 diagnostics: recovery-relevant flags whose effective value is logged once. */
+    private static final Set<String> OBSERVED = new HashSet<>(Arrays.asList(
+            "agentic_dictation_ignore_start_of_speech",
+            "agentic_dictation_max_server_retries",
+            "jetson_no_network_fallback_strategy",
+            "agentic_dictation_cancel_dictation_on_voice_unavailable_field",
+            "agentic_dictation_persist_ui_on_keyboard_switch",
+            "agentic_dictation_show_interrupt_error_message_upon_deactivation",
+            "jetson_lite_asr_completion_timeout_seconds",
+            "jetson_timeout_warning_seconds"));
+    private static final Set<String> LOGGED = Collections.synchronizedSet(new HashSet<String>());
+
     public static Object maybeForceStockRouteValue(String flagName, Object originalResult) {
+        Object result = forceStockRouteValue(flagName, originalResult);
+        if ((OBSERVED.contains(flagName) || TOOLS.contains(flagName)
+                || AGENTIC_DICTATION_DEACTIVATION_DELAY_MS_FLAG.equals(flagName))
+                && LOGGED.add(flagName)) {
+            RamblerEditorSession.log("flag " + flagName + " effective=" + result
+                    + (java.util.Objects.equals(result, originalResult) ? "" : " native=" + originalResult));
+        }
+        return result;
+    }
+
+    private static Object forceStockRouteValue(String flagName, Object originalResult) {
         if (TOOLS.contains(flagName)) return RamblerEnhancementsSettings.override(flagName, originalResult);
         if (ENABLE_AGENTIC_DICTATION_FLAG.equals(flagName)) {
             return originalResult instanceof Boolean

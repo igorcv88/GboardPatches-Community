@@ -102,6 +102,8 @@ internal data class VoiceLifecycleTargets(
     val onVoiceStopMethod: MutableMethod,
     val onVoiceErrorMethod: MutableMethod,
     val abortVoiceSessionMethod: MutableMethod,
+    /** Phase 0 diagnostics only; null when the shape is not exactly one onVoiceText method. */
+    val onVoiceTextMethod: MutableMethod? = null,
 )
 
 internal object RamblerDynamicResolver {
@@ -464,7 +466,12 @@ internal object RamblerDynamicResolver {
         } ?: throw PatchException(
             "Could not locate a void abortVoiceSession method on ${extensionClass.type}",
         )
+        val onVoiceText = extensionClass.methods.filter { method ->
+            method.returnType == "V" && method.parameterTypes.size == 3 &&
+                method.containsString("onVoiceText")
+        }.singleOrNull()
         return VoiceLifecycleTargets(
+            onVoiceTextMethod = onVoiceText,
             onVoiceStartMethod = onVoiceStart,
             onListeningStopMethod = onListeningStop,
             onVoiceStopMethod = onVoiceStop,

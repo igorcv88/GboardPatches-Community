@@ -150,6 +150,11 @@ internal fun installVoiceLifecycleStatsHooks(targets: VoiceLifecycleTargets) {
         0,
         "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_VOICE_ERROR, "")}",
     )
+    // Phase 0 diagnostic: does a transcript still reach the extension after stop/abort?
+    targets.onVoiceTextMethod?.addInstructions(
+        0,
+        "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_VOICE_TEXT, "")}",
+    ) ?: println("[Rambler] WARNING: onVoiceText target not found; late-result diagnostics off.")
     targets.abortVoiceSessionMethod.addInstructions(
         0,
         "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CANCEL, "")}",
