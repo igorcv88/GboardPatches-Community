@@ -9,6 +9,7 @@ import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
 import android.opengl.GLES20;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.TextureView;
 
 import java.nio.ByteBuffer;
@@ -55,8 +56,19 @@ public final class ExpressiveGlOverlayView extends TextureView
         setOpaque(false);
         setClickable(false);
         setFocusable(false);
+        setFocusableInTouchMode(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setSurfaceTextureListener(this);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        return false;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        return false;
     }
 
     public void configure(int fps, int color) {

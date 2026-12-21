@@ -70,10 +70,14 @@ public final class GboardCustomThemeOfficialImportRuntime {
                                 GboardCustomThemeTargetContract.deliverImportedTheme(
                                         peer, new Intent().putExtra(
                                                 NEW_THEME_FILE_EXTRA, fileName));
-                                Toast.makeText(activity,
-                                        text(activity,
-                                                R.string.gboard_patches_custom_theme_imported),
-                                        Toast.LENGTH_SHORT).show();
+                                String message = text(activity,
+                                        R.string.gboard_patches_custom_theme_imported);
+                                if (dev.jason.gboardpatches.extension.keyboardstyle.KeyboardStyleThemeCoordinator
+                                        .shouldNeutralizeNativeTheme(activity)) {
+                                    message = message
+                                            + " (Temas nativos/ZIP atuam nos estilos Nativo e Frosted Glass.)";
+                                }
+                                Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
                             } catch (Throwable failure) {
                                 showFailure(activity);
                             }

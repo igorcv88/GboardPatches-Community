@@ -1134,7 +1134,20 @@ public final class ExpressiveKeyboardRuntime {
             return;
         }
         if (existing != null) return;
-        TextureView tv = new TextureView(root.getContext());
+        TextureView tv = new TextureView(root.getContext()) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent event) {
+                return false;
+            }
+
+            @Override
+            public boolean onTouchEvent(MotionEvent event) {
+                return false;
+            }
+        };
+        tv.setClickable(false);
+        tv.setFocusable(false);
+        tv.setFocusableInTouchMode(false);
         tv.setId(VIDEO_VIEW_ID);
         tv.setAlpha(Math.max(0.1f, (100 - snap.videoDimPercent) / 100f));
         tv.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {

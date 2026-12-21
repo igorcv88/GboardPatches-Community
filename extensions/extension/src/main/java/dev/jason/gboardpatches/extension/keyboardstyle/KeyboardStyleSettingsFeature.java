@@ -123,6 +123,11 @@ public final class KeyboardStyleSettingsFeature implements GboardPatchesSettings
             return;
         }
         GboardPatchesSettingsContract.refresh(host);
+        if (dev.jason.gboardpatches.extension.rambler.RamblerCaptureMonitor.isActive()) {
+            GboardPatchesSettingsContract.showMessage(
+                    host, "Estilo salvo. Será aplicado assim que o ditado atual terminar.");
+            return;
+        }
         if (host instanceof GboardPatchesSettingsContract.Host) {
             try {
                 ((GboardPatchesSettingsContract.Host) host).requestTargetRestart();

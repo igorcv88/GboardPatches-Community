@@ -4,6 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import dev.jason.gboardpatches.patches.gboard.features.featureflags.applyFeatureMarker
+import dev.jason.gboardpatches.patches.gboard.features.keyboardstyle.installSoftKeySetPressedObserver
 import dev.jason.gboardpatches.patches.gboard.shared.gboardPatchesExtensionCarrierPatch
 import dev.jason.gboardpatches.patches.gboard.shared.isMethodReference
 import dev.jason.gboardpatches.patches.gboard.shared.mutableClass
@@ -17,8 +18,6 @@ private const val EXPRESSIVE_LOOK_FEATURE_MARKER =
 private const val TOP_ROUNDED_KEYBOARD = "Lrfo;"
 private const val WIDGET_SOFT_KEYBOARD_VIEW =
     "Lcom/google/android/libraries/inputmethod/companionwidget/widget/WidgetSoftKeyboardView;"
-private const val SOFT_KEY_VIEW =
-    "Lcom/google/android/libraries/inputmethod/widgets/SoftKeyView;"
 
 internal val gboardExpressiveLookFeatureMarkerPatch = resourcePatch(
     description = "Mark the Material 3 Expressive Look feature.",
@@ -83,23 +82,6 @@ internal val gboardExpressiveLookPatch = bytecodePatch(
             println("[ExpressiveLook] WARNING: failed to hook WidgetSoftKeyboardView: ${it.message}")
         }
 
-        runCatching {
-            val setPressed = mutableClass(SOFT_KEY_VIEW).methods.firstOrNull { method ->
-                (method.name == "m" || method.name == "setPressed") &&
-                    method.returnType == "V" &&
-                    method.parameterTypes.map { it.toString() } == listOf("Z") &&
-                    method.implementation != null
-            }
-            if (setPressed == null) {
-                println("[ExpressiveLook] WARNING: SoftKeyView.m/setPressed(Z)V not found.")
-            } else {
-                val call = RuntimeCallId.EXPRESSIVE_LOOK_ON_SOFT_KEY_PRESSED
-                if (setPressed.implementation!!.instructions.none { it.isMethodReference(call.encodedAbi) }) {
-                    setPressed.addInstructions(0, RuntimeCallEmitter.invoke(call, "p0, p1"))
-                }
-            }
-        }.onFailure {
-            println("[ExpressiveLook] WARNING: failed to hook SoftKeyView: ${it.message}")
-        }
+        installSoftKeySetPressedObserver()
     }
 }

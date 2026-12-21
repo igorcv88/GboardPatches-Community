@@ -20,6 +20,7 @@ import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardT
 import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardSmoothSuggestionsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardToolbarRoundChipsSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.iosstyle.gboardIosStylePressPatch
+import dev.jason.gboardpatches.patches.gboard.features.keyboardstyle.gboardKeyboardStyleThemePatch
 import dev.jason.gboardpatches.patches.gboard.features.backspacehaptics.gboardBackspaceRepeatHapticsPatch
 import dev.jason.gboardpatches.patches.gboard.features.learntypedwords.gboardLearnTypedWordsPatch
 import dev.jason.gboardpatches.patches.gboard.features.translatelimit.gboardTranslateLimitPatch
@@ -245,6 +246,7 @@ val gboardEditingAccessPointsPatch = gboardPublicResourcePatch(
         gboardAtMentionSuggestionStripPatch,
         gboardLearnTypedWordsPatch,
         gboardAmoledSettingsPatch,
+        gboardKeyboardStyleThemePatch,
         gboardExpressiveLookPatch,
         gboardExpressiveKeyboardFeatureMarkerPatch,
         gboardExpressiveKeyboardSoftKeyPatch,

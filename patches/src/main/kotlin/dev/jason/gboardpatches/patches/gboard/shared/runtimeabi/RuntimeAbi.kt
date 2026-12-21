@@ -94,6 +94,8 @@ internal enum class RuntimeCallId(internal val encodedAbi: String) {
     TOOLBAR_ROUND_CHIPS_RUNTIME_AFTER_SOFT_KEY_BIND("Ldev/jason/gboardpatches/extension/toolbarroundchips/GboardToolbarRoundChipsRuntime;->afterSoftKeyBind(Landroid/view/View;)V"),
     IOS_STYLE_AFTER_SOFT_KEY_BOUND("Ldev/jason/gboardpatches/extension/iosstyle/IosStyleRuntime;->afterSoftKeyBound(Ljava/lang/Object;Ljava/lang/Object;)V"),
     IOS_STYLE_ON_SOFT_KEY_PRESSED("Ldev/jason/gboardpatches/extension/iosstyle/IosStyleRuntime;->onSoftKeyPressed(Landroid/view/View;Z)V"),
+    KEYBOARD_STYLE_SHOULD_NEUTRALIZE_NATIVE_THEME("Ldev/jason/gboardpatches/extension/keyboardstyle/KeyboardStyleThemeCoordinator;->shouldNeutralizeNativeTheme(Landroid/content/Context;)Z"),
+    SOFT_KEY_PRESS_DISPATCHER_ON_PRESSED("Ldev/jason/gboardpatches/extension/keyboardstyle/SoftKeyPressDispatcher;->onSoftKeyPressed(Landroid/view/View;Z)V"),
     TRANSLATE_LIMIT_REMOVE("Ldev/jason/gboardpatches/extension/translatelimit/GboardTranslateLimitRuntime;->removeTranslateLimit(Landroid/widget/EditText;)V"),
     RAMBLER_AUTO_STOP_RUNTIME_ON_SPEECH_LEVEL("Ldev/jason/gboardpatches/extension/rambler/GboardRamblerAutoStopRuntime;->onSpeechLevel(ZI)Z"),
     RAMBLER_AUTO_STOP_RUNTIME_ON_SESSION_START("Ldev/jason/gboardpatches/extension/rambler/GboardRamblerAutoStopRuntime;->onSessionStart(Landroid/content/Context;ZLjava/lang/Object;)Ljava/lang/Object;"),

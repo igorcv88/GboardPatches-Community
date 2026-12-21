@@ -10,7 +10,7 @@ import android.os.SystemClock;
  * real speech energy above threshold was observed in the active session (never globally and never
  * fabricating {@code onStartOfSpeech}).</p>
  */
-final class RamblerCaptureMonitor {
+public final class RamblerCaptureMonitor {
     private static final Object LOCK = new Object();
     private static long generation = -1;
     private static boolean active;
@@ -41,7 +41,7 @@ final class RamblerCaptureMonitor {
         }
     }
 
-    static boolean isActive() {
+    public static boolean isActive() {
         synchronized (LOCK) {
             return active;
         }

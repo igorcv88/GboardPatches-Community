@@ -3,6 +3,7 @@ package dev.jason.gboardpatches.extension.expressivelook;
 import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
@@ -32,6 +33,8 @@ public final class GboardExpressiveLookRuntime {
     private static final float KEY_PRESS_SCALE_MIN = 0.92f;
     private static final float KEY_PRESS_SCALE_MAX = 1.0f;
     private static final long KEY_PRESS_DURATION_MS = 110L;
+    private static final int TAG_ORIG_TOOLBAR_BG = 0x7f0b7780;
+    private static final Object SENTINEL_NULL_BG = new Object();
 
     private static WeakReference<View> toolbarViewRef = new WeakReference<>(null);
     private static ObjectAnimator activeWaveAnimator = null;
@@ -152,6 +155,10 @@ public final class GboardExpressiveLookRuntime {
         stopWaveAnimator();
         // Do not translate the toolbar View itself (translating interactive header views shifts
         // touch hit-testing and burns battery). Apply the M3 Expressive gradient surface only.
+        if (toolbar.getTag(TAG_ORIG_TOOLBAR_BG) == null) {
+            Drawable orig = toolbar.getBackground();
+            toolbar.setTag(TAG_ORIG_TOOLBAR_BG, orig != null ? orig : SENTINEL_NULL_BG);
+        }
         GradientDrawable gradient = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT, SUNBURST_COLORS);
         gradient.setCornerRadius(24f);
@@ -172,6 +179,11 @@ public final class GboardExpressiveLookRuntime {
         View view = toolbarViewRef.get();
         if (view != null) {
             view.setTranslationY(0f);
+            Object saved = view.getTag(TAG_ORIG_TOOLBAR_BG);
+            if (saved != null) {
+                view.setBackground(saved == SENTINEL_NULL_BG ? null : (Drawable) saved);
+                view.setTag(TAG_ORIG_TOOLBAR_BG, null);
+            }
         }
     }
 
