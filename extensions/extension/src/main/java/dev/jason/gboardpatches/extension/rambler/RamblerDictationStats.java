@@ -215,6 +215,12 @@ public final class RamblerDictationStats {
      * Uses 0 parameters so bytecode injection needs zero extra registers.
      */
     public static void onListeningStop() {
+        // A6: capture has ended; the 600 s notice must not fire while the transcript is processed.
+        try {
+            RamblerDurationNotice.onSessionEnd();
+        } catch (Throwable ignored) {
+            // Informational notice only.
+        }
         try {
             long now = clock.elapsedRealtime();
             synchronized (STATS_LOCK) {
