@@ -168,16 +168,19 @@ public final class RamblerTextPipeline {
         RamblerEditorSession.log("voice start gen=" + generation + " editor="
                 + (id == null ? "<unknown>" : id.describe()));
         RamblerDictationStats.onVoiceStart();
+        RamblerDurationNotice.onSessionStart(generation);
     }
 
     /** Hook: onVoiceStop. Recognition ended normally; this is NOT a cancellation. */
     public static void onVoiceStop() {
         recognitionStopped = true;
+        RamblerDurationNotice.onSessionEnd();
         RamblerEditorSession.log("voice stop gen=" + generation + " (final result still accepted)");
     }
 
     /** Hook: onVoiceError. Logged only: native retry/cache may still deliver a final result. */
     public static void onVoiceError() {
+        RamblerDurationNotice.onSessionEnd();
         RamblerEditorSession.log("voice error gen=" + generation + " stopped=" + recognitionStopped);
     }
 
@@ -186,6 +189,7 @@ public final class RamblerTextPipeline {
         cancelled = true;
         pending = null;
         generation++;
+        RamblerDurationNotice.onSessionEnd();
         RamblerEditorSession.log("voice abort gen=" + generation);
     }
 
