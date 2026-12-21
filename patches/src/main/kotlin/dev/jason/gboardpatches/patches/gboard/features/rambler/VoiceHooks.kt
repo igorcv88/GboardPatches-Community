@@ -121,6 +121,28 @@ internal fun installExtensionActivateHook(targets: ActivateHookTargets) {
 internal fun installEditorLifecycleHook(context: BytecodePatchContext) {
     context.findMutableMethodOrThrow(GboardManualIncognitoTargets.onStartInputView)
         .applyVoidExitLifecycleDelegate(RuntimeCallId.RAMBLER_ON_INPUT_VIEW_STARTED, "p0 .. p0")
+    // Direct ABI hooks on native AudioCache (Lslz; in 18.8.3) for zero-copy exact stream sizes.
+    runCatching {
+        val audioCache = context.mutableClass("Lslz;")
+        val resetMethod = audioCache.methods.firstOrNull {
+            it.name == "d" && it.returnType == "V" && it.parameterTypes.map { p -> p.toString() } == listOf("Z") &&
+                it.implementation != null
+        }
+        val clearMethod = audioCache.methods.firstOrNull {
+            it.name == "c" && it.returnType == "V" && it.parameterTypes.isEmpty() &&
+                it.implementation != null
+        }
+        resetMethod?.addInstructions(
+            0,
+            RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CACHE_PROBE_RESET, "p0, p1"),
+        ) ?: println("[Rambler] WARNING: Lslz;->d(Z)V not found.")
+        clearMethod?.addInstructions(
+            0,
+            RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CACHE_PROBE_CLEAR, "p0 .. p0"),
+        ) ?: println("[Rambler] WARNING: Lslz;->c()V not found.")
+    }.onFailure {
+        println("[Rambler] WARNING: AudioCache Lslz; hooks skipped: ${it.message}")
+    }
 }
 
 internal fun installCommitPipelineHook(targets: CommitPipelineTargets) {
@@ -180,28 +202,6 @@ internal fun installVoiceLifecycleStatsHooks(targets: VoiceLifecycleTargets) {
         )
     } else {
         println("[Rambler] WARNING: cache reader/onDeactivate not found; cache-size diagnostics off.")
-    }
-    // Direct ABI hooks on native AudioCache (Lslz; in 18.8.3) for zero-copy exact stream sizes.
-    runCatching {
-        val audioCache = mutableClass("Lslz;")
-        val resetMethod = audioCache.methods.firstOrNull {
-            it.name == "d" && it.returnType == "V" && it.parameterTypes.map { p -> p.toString() } == listOf("Z") &&
-                it.implementation != null
-        }
-        val clearMethod = audioCache.methods.firstOrNull {
-            it.name == "c" && it.returnType == "V" && it.parameterTypes.isEmpty() &&
-                it.implementation != null
-        }
-        resetMethod?.addInstructions(
-            0,
-            RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CACHE_PROBE_RESET, "p0, p1"),
-        ) ?: println("[Rambler] WARNING: Lslz;->d(Z)V not found.")
-        clearMethod?.addInstructions(
-            0,
-            RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CACHE_PROBE_CLEAR, "p0 .. p0"),
-        ) ?: println("[Rambler] WARNING: Lslz;->c()V not found.")
-    }.onFailure {
-        println("[Rambler] WARNING: AudioCache Lslz; hooks skipped: ${it.message}")
     }
 }
 
