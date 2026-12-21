@@ -803,33 +803,54 @@ public final class ExpressiveKeyboardRuntime {
                     cy);
         });
 
-        if (!Boolean.TRUE.equals(animTarget.getTag(TAG_PRESS_HOOKED))) {
-            animTarget.setTag(TAG_PRESS_HOOKED, Boolean.TRUE);
-            animTarget.setOnTouchListener((v, event) -> {
-                if (event.getActionMasked() == MotionEvent.ACTION_MOVE && overlay != null) {
-                    ExpressiveConfig.Snapshot liveSnap = loadSnapshot(v.getContext());
-                    if (liveSnap.enabled && liveSnap.touchTrailEnabled) {
-                        int[] pt = computeOriginInRoot(activeRootRef.get(), v);
-                        overlay.onTouchPoint(pt[0] + event.getX(), pt[1] + event.getY(), false);
-                    }
-                }
-                return false;
-            });
+        // Never install OnTouchListener on SoftKeyView (overwriting Gboard's own touch handling
+        // breaks single-finger key commits). Touch trails are observed passively from
+        // InputView.dispatchTouchEvent via onInputViewTouch().
+    }
+
+    /**
+     * Passive observer called from InputView.dispatchTouchEvent without consuming any event or
+     * installing listeners on SoftKeyView. Feeds touch trails when Expressive Keyboard is active.
+     */
+    public static void onInputViewTouch(View inputView, MotionEvent event) {
+        if (inputView == null || event == null || !isEnabled()) return;
+        try {
+            if (event.getActionMasked() != MotionEvent.ACTION_MOVE) return;
+            View root = activeRootRef.get();
+            if (!(root instanceof ViewGroup)) return;
+            ExpressiveOverlayView overlay = root.findViewById(OVERLAY_VIEW_ID);
+            if (overlay == null) return;
+            ExpressiveConfig.Snapshot liveSnap = loadSnapshot(inputView.getContext());
+            if (!liveSnap.enabled || !liveSnap.touchTrailEnabled) return;
+            int[] rootLoc = new int[2];
+            int[] inLoc = new int[2];
+            root.getLocationInWindow(rootLoc);
+            inputView.getLocationInWindow(inLoc);
+            float dx = inLoc[0] - rootLoc[0];
+            float dy = inLoc[1] - rootLoc[1];
+            for (int i = 0; i < event.getPointerCount(); i++) {
+                overlay.onTouchPoint(event.getX(i) + dx, event.getY(i) + dy, false);
+            }
+        } catch (Throwable ignored) {
         }
     }
 
     private static void animateKeyPress(View view, ExpressiveConfig.PressAnimPreset anim,
             int speedPercent, boolean down) {
         if (view == null || anim == ExpressiveConfig.PressAnimPreset.NONE) return;
+        // Animate only visual child content (label/icon), never the SoftKeyView itself, so
+        // Gboard's ViewGroup hit-test and spatial touch correction remain 100% untouched.
+        View visualTarget = findVisualContentChild(view);
+        if (visualTarget == null) return;
         float speedFactor = 100f / Math.max(25, speedPercent);
         long dur = Math.round((down ? 75f : 190f) * speedFactor);
-        float density = view.getResources().getDisplayMetrics().density;
-        if (view.getWidth() > 0 && view.getHeight() > 0) {
-            view.setPivotX(view.getWidth() * 0.5f);
-            view.setPivotY(view.getHeight() * 0.5f);
+        float density = visualTarget.getResources().getDisplayMetrics().density;
+        if (visualTarget.getWidth() > 0 && visualTarget.getHeight() > 0) {
+            visualTarget.setPivotX(visualTarget.getWidth() * 0.5f);
+            visualTarget.setPivotY(visualTarget.getHeight() * 0.5f);
         }
         if (down) {
-            view.animate()
+            visualTarget.animate()
                     .scaleX(anim.scaleX)
                     .scaleY(anim.scaleY)
                     .translationY(anim.liftDp * density)
@@ -838,7 +859,7 @@ public final class ExpressiveKeyboardRuntime {
                     .setDuration(dur)
                     .start();
         } else {
-            view.animate()
+            visualTarget.animate()
                     .scaleX(1f)
                     .scaleY(1f)
                     .translationY(0f)
@@ -848,6 +869,17 @@ public final class ExpressiveKeyboardRuntime {
                     .setDuration(dur)
                     .start();
         }
+    }
+
+    private static View findVisualContentChild(View softKeyView) {
+        if (!(softKeyView instanceof ViewGroup group)) return null;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof TextView || child instanceof ImageView) {
+                return child;
+            }
+        }
+        return group.getChildCount() > 0 ? group.getChildAt(0) : null;
     }
 
     private static final class SoftKeyRole {

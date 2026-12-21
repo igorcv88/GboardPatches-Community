@@ -63,12 +63,16 @@ public class GboardExpressiveLookRuntimeTest {
     }
 
     @Test
-    public void keyScaleResetsWhenStyleDeactivated() {
-        View key = new View(context);
-        key.setScaleX(0.9f);
-        key.setScaleY(0.9f);
+    public void keyScaleResetsWhenStyleDeactivatedAndNeverMutatesSoftKeyBounds() {
+        android.widget.FrameLayout key = new android.widget.FrameLayout(context);
+        View label = new View(context);
+        label.setScaleX(0.9f);
+        label.setScaleY(0.9f);
+        key.addView(label);
         GboardExpressiveLookRuntime.onSoftKeyPressed(key, true);
         assertEquals(1f, key.getScaleX(), 0.01f);
         assertEquals(1f, key.getScaleY(), 0.01f);
+        assertEquals(1f, label.getScaleX(), 0.01f);
+        assertEquals(1f, label.getScaleY(), 0.01f);
     }
 }

@@ -85,21 +85,25 @@ public final class GboardExpressiveLookRuntime {
         }
     }
 
-    /** Hook: SoftKeyView.m(Z)V (18.8.3) / setPressed(Z)V. */
+    /** Hook: SoftKeyView.m(Z)V (18.8.3) / setPressed(Z)V. Animates child content only, never SoftKeyView bounds. */
     public static void onSoftKeyPressed(View keyView, boolean pressed) {
         if (keyView == null) {
             return;
         }
         try {
+            View visualTarget = findVisualChild(keyView);
+            if (visualTarget == null) {
+                return;
+            }
             if (!isActive(keyView.getContext())) {
-                if (keyView.getScaleX() != 1f || keyView.getScaleY() != 1f) {
-                    keyView.setScaleX(1f);
-                    keyView.setScaleY(1f);
+                if (visualTarget.getScaleX() != 1f || visualTarget.getScaleY() != 1f) {
+                    visualTarget.setScaleX(1f);
+                    visualTarget.setScaleY(1f);
                 }
                 return;
             }
             float targetScale = pressed ? KEY_PRESS_SCALE_MIN : KEY_PRESS_SCALE_MAX;
-            keyView.animate()
+            visualTarget.animate()
                     .scaleX(targetScale)
                     .scaleY(targetScale)
                     .setDuration(KEY_PRESS_DURATION_MS)
@@ -107,6 +111,16 @@ public final class GboardExpressiveLookRuntime {
                     .start();
         } catch (Throwable ignored) {
         }
+    }
+
+    private static View findVisualChild(View view) {
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            if (group.getChildCount() > 0) {
+                return group.getChildAt(0);
+            }
+        }
+        return null;
     }
 
     private static View findToolbar(View root) {
@@ -136,27 +150,8 @@ public final class GboardExpressiveLookRuntime {
 
     private static void startToolbarWaveAnimation(View toolbar) {
         stopWaveAnimator();
-        ObjectAnimator animator = ObjectAnimator.ofFloat(
-                toolbar, "translationY", 0f, TOOLBAR_WAVE_AMPLITUDE, -TOOLBAR_WAVE_AMPLITUDE, 0f);
-        animator.setDuration(TOOLBAR_WAVE_DURATION_MS);
-        animator.setRepeatCount(ObjectAnimator.INFINITE);
-        animator.setInterpolator(new AccelerateDecelerateInterpolator());
-        toolbar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override
-            public void onViewAttachedToWindow(View v) {
-            }
-
-            @Override
-            public void onViewDetachedFromWindow(View v) {
-                v.removeOnAttachStateChangeListener(this);
-                if (toolbarViewRef.get() == v) {
-                    stopWaveAnimator();
-                }
-            }
-        });
-        activeWaveAnimator = animator;
-        animator.start();
-
+        // Do not translate the toolbar View itself (translating interactive header views shifts
+        // touch hit-testing and burns battery). Apply the M3 Expressive gradient surface only.
         GradientDrawable gradient = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT, SUNBURST_COLORS);
         gradient.setCornerRadius(24f);

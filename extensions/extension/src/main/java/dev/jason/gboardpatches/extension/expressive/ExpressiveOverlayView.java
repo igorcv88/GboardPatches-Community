@@ -59,7 +59,18 @@ public final class ExpressiveOverlayView extends View {
         appContext = application != null ? application : context;
         setClickable(false);
         setFocusable(false);
+        setFocusableInTouchMode(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        return false;
+    }
+
+    @Override
+    public boolean onTouchEvent(android.view.MotionEvent event) {
+        return false;
     }
 
     public void updateSnapshot(ExpressiveConfig.Snapshot snapshot, int resolvedTrailColor) {
