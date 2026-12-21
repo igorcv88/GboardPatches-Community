@@ -51,6 +51,24 @@ public final class GboardSmoothSuggestionsSettingsFeature
                     GboardPatchesSettingsContract.refresh(host);
                 }));
         if (enabled) {
+            int durationMs = GboardToolbarRoundChipsSettings.readSmoothSuggestionsDurationMs(context);
+            String[] durLabels = {"Rápida (180 ms)", "Ágil (240 ms)", "Padrão (300 ms)", "Suave (420 ms)", "Lenta (550 ms)"};
+            String[] durValues = {"180", "240", "300", "420", "550"};
+            rows.add(new GboardPatchesSettingsContract.SelectorRow(
+                    "Duração real da animação",
+                    "Independente da escala de animação do sistema (ex.: 0,33×).",
+                    durationMs + " ms",
+                    true,
+                    () -> GboardPatchesSettingsContract.showChoiceDialog(
+                            host, "Duração real da animação", durLabels, durValues, String.valueOf(durationMs),
+                            null, null, val -> {
+                                try {
+                                    GboardToolbarRoundChipsSettings.writeSmoothSuggestionsDurationMs(
+                                            context, Integer.parseInt(val));
+                                } catch (NumberFormatException ignored) {
+                                }
+                                GboardPatchesSettingsContract.refresh(host);
+                            })));
             rows.add(new GboardPatchesSettingsContract.CustomViewRow(
                     ctx -> GboardSmoothSuggestionsStudioView.create(host)));
         }

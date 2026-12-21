@@ -43,5 +43,13 @@ public class GboardToolbarRoundChipsTest {
             GboardToolbarRoundChipsSettings.writeSmoothSuggestionsStyle(context, style);
             assertEquals(style, GboardToolbarRoundChipsSettings.readSmoothSuggestionsStyle(context));
         }
+
+        assertEquals(GboardToolbarRoundChipsSettings.DEFAULT_SMOOTH_SUGGESTIONS_DURATION_MS,
+                GboardToolbarRoundChipsSettings.readSmoothSuggestionsDurationMs(context));
+        GboardToolbarRoundChipsSettings.writeSmoothSuggestionsDurationMs(context, 420);
+        assertEquals(420, GboardToolbarRoundChipsSettings.readSmoothSuggestionsDurationMs(context));
+        GboardToolbarRoundChipsSettings.writeSmoothSuggestionsDurationMs(context, 50);
+        assertEquals(GboardToolbarRoundChipsSettings.MIN_SMOOTH_SUGGESTIONS_DURATION_MS,
+                GboardToolbarRoundChipsSettings.readSmoothSuggestionsDurationMs(context));
     }
 }

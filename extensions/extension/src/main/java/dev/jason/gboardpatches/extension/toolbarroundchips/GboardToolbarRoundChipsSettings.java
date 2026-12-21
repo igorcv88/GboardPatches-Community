@@ -33,6 +33,11 @@ public final class GboardToolbarRoundChipsSettings {
     public static final int SUGGESTION_STYLE_TILT = 4;
     public static final int SUGGESTION_STYLE_SLIDE = 5;
     public static final int DEFAULT_SMOOTH_SUGGESTIONS_STYLE = SUGGESTION_STYLE_SOFT_WAVE;
+    public static final String PREF_KEY_SMOOTH_SUGGESTIONS_DURATION_MS =
+            "pref_toolbar_round_chips_smooth_suggestions_duration_ms";
+    public static final int MIN_SMOOTH_SUGGESTIONS_DURATION_MS = 120;
+    public static final int MAX_SMOOTH_SUGGESTIONS_DURATION_MS = 600;
+    public static final int DEFAULT_SMOOTH_SUGGESTIONS_DURATION_MS = 300;
 
     private static final long CACHE_TTL_MS = 1000L;
 
@@ -232,6 +237,30 @@ public final class GboardToolbarRoundChipsSettings {
             }
             return saved;
         } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    public static int readSmoothSuggestionsDurationMs(Context context) {
+        if (context == null) return DEFAULT_SMOOTH_SUGGESTIONS_DURATION_MS;
+        try {
+            int raw = GboardPatchesSettings.preferences(context).getInt(
+                    PREF_KEY_SMOOTH_SUGGESTIONS_DURATION_MS, DEFAULT_SMOOTH_SUGGESTIONS_DURATION_MS);
+            return Math.max(MIN_SMOOTH_SUGGESTIONS_DURATION_MS,
+                    Math.min(MAX_SMOOTH_SUGGESTIONS_DURATION_MS, raw));
+        } catch (Throwable ignored) {
+            return DEFAULT_SMOOTH_SUGGESTIONS_DURATION_MS;
+        }
+    }
+
+    public static boolean writeSmoothSuggestionsDurationMs(Context context, int durationMs) {
+        if (context == null) return false;
+        int clamped = Math.max(MIN_SMOOTH_SUGGESTIONS_DURATION_MS,
+                Math.min(MAX_SMOOTH_SUGGESTIONS_DURATION_MS, durationMs));
+        try {
+            return GboardPatchesSettings.preferences(context).edit()
+                    .putInt(PREF_KEY_SMOOTH_SUGGESTIONS_DURATION_MS, clamped).commit();
+        } catch (Throwable ignored) {
             return false;
         }
     }

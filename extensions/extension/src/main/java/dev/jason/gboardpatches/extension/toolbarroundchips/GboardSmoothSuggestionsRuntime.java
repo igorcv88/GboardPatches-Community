@@ -78,106 +78,136 @@ public final class GboardSmoothSuggestionsRuntime {
             float density = softKeyView.getResources().getDisplayMetrics().density;
 
             softKeyView.animate().cancel();
+            cancelRealTimeAnimation(softKeyView);
             softKeyView.setPivotX(softKeyView.getWidth() * 0.5f);
             softKeyView.setPivotY(softKeyView.getHeight() * 0.6f);
-            // Reset all transform channels cleanly before applying the chosen style
-            softKeyView.setAlpha(1f);
-            softKeyView.setScaleX(1f);
-            softKeyView.setScaleY(1f);
-            softKeyView.setTranslationX(0f);
-            softKeyView.setTranslationY(0f);
-            softKeyView.setRotation(0f);
+            resetTransforms(softKeyView);
+
+            long realDurationMs = GboardToolbarRoundChipsSettings.readSmoothSuggestionsDurationMs(softKeyView.getContext());
+            float startAlpha = 1f;
+            float startScale = 1f;
+            float startTx = 0f;
+            float startTy = 0f;
+            float startRot = 0f;
+            android.view.animation.Interpolator interp = iosSpring();
 
             switch (style) {
                 case GboardToolbarRoundChipsSettings.SUGGESTION_STYLE_BOUNCE:
-                    softKeyView.setAlpha(0.25f);
-                    softKeyView.setTranslationY(-8.5f * density);
-                    softKeyView.setScaleX(1.08f);
-                    softKeyView.setScaleY(1.08f);
-                    softKeyView.animate()
-                            .alpha(1f)
-                            .translationY(0f)
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setStartDelay(delayMs)
-                            .setDuration(300L)
-                            .setInterpolator(SPRING_BOUNCE)
-                            .start();
+                    startAlpha = 0.25f;
+                    startTy = -8.5f * density;
+                    startScale = 1.08f;
+                    interp = SPRING_BOUNCE;
                     break;
                 case GboardToolbarRoundChipsSettings.SUGGESTION_STYLE_SHRINK:
-                    softKeyView.setAlpha(0.20f);
-                    softKeyView.setScaleX(0.72f);
-                    softKeyView.setScaleY(0.72f);
-                    softKeyView.animate()
-                            .alpha(1f)
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setStartDelay(delayMs)
-                            .setDuration(290L)
-                            .setInterpolator(SPRING_POP)
-                            .start();
+                    startAlpha = 0.20f;
+                    startScale = 0.72f;
+                    interp = SPRING_POP;
                     break;
                 case GboardToolbarRoundChipsSettings.SUGGESTION_STYLE_GROW:
-                    softKeyView.setAlpha(0.20f);
-                    softKeyView.setScaleX(1.22f);
-                    softKeyView.setScaleY(1.22f);
-                    softKeyView.animate()
-                            .alpha(1f)
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setStartDelay(delayMs)
-                            .setDuration(290L)
-                            .setInterpolator(SPRING_BOUNCE)
-                            .start();
+                    startAlpha = 0.20f;
+                    startScale = 1.22f;
+                    interp = SPRING_BOUNCE;
                     break;
-                case GboardToolbarRoundChipsSettings.SUGGESTION_STYLE_TILT: {
-                    float angle = (slotIdx % 2 == 0) ? -9f : 9f;
-                    softKeyView.setAlpha(0.25f);
-                    softKeyView.setRotation(angle);
-                    softKeyView.setScaleX(0.88f);
-                    softKeyView.setScaleY(0.88f);
-                    softKeyView.animate()
-                            .alpha(1f)
-                            .rotation(0f)
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setStartDelay(delayMs)
-                            .setDuration(310L)
-                            .setInterpolator(SPRING_POP)
-                            .start();
+                case GboardToolbarRoundChipsSettings.SUGGESTION_STYLE_TILT:
+                    startAlpha = 0.25f;
+                    startRot = (slotIdx % 2 == 0) ? -9f : 9f;
+                    startScale = 0.88f;
+                    interp = SPRING_POP;
                     break;
-                }
                 case GboardToolbarRoundChipsSettings.SUGGESTION_STYLE_SLIDE:
-                    softKeyView.setAlpha(0f);
-                    softKeyView.setTranslationX(10f * density);
-                    softKeyView.animate()
-                            .alpha(1f)
-                            .translationX(0f)
-                            .setStartDelay(delayMs)
-                            .setDuration(290L)
-                            .setInterpolator(iosSpring())
-                            .start();
+                    startAlpha = 0f;
+                    startTx = 10f * density;
+                    interp = iosSpring();
                     break;
                 case GboardToolbarRoundChipsSettings.SUGGESTION_STYLE_SOFT_WAVE:
                 default:
-                    softKeyView.setAlpha(START_ALPHA);
-                    softKeyView.setScaleX(START_SCALE);
-                    softKeyView.setScaleY(START_SCALE);
-                    softKeyView.setTranslationY(SLIDE_DP * density);
-                    softKeyView.animate()
-                            .alpha(1f)
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .translationY(0f)
-                            .setStartDelay(delayMs)
-                            .setDuration(ANIMATION_DURATION_MS)
-                            .setInterpolator(iosSpring())
-                            .start();
+                    startAlpha = START_ALPHA;
+                    startScale = START_SCALE;
+                    startTy = SLIDE_DP * density;
+                    interp = iosSpring();
                     break;
             }
+            startRealTimeAnimation(softKeyView, delayMs, realDurationMs,
+                    startAlpha, startScale, startTx, startTy, startRot, interp);
         } catch (Throwable ignored) {
             // Never disrupt candidate binding or typing latency.
         }
+    }
+
+    private static final int TAG_RT_ANIM = 0x7f0b7912;
+
+    private static void resetTransforms(View view) {
+        view.setAlpha(1f);
+        view.setScaleX(1f);
+        view.setScaleY(1f);
+        view.setTranslationX(0f);
+        view.setTranslationY(0f);
+        view.setRotation(0f);
+    }
+
+    private static void cancelRealTimeAnimation(View view) {
+        Object tag = view.getTag(TAG_RT_ANIM);
+        if (tag instanceof Runnable) {
+            view.removeCallbacks((Runnable) tag);
+            view.setTag(TAG_RT_ANIM, null);
+        }
+    }
+
+    /**
+     * Wall-clock monotonic frame driver (SystemClock.uptimeMillis + postOnAnimation) so animation
+     * duration stays identical regardless of Android's global animator_duration_scale (e.g. 0.33x).
+     * Zero CPU/render cost once completed or when detached.
+     */
+    private static void startRealTimeAnimation(
+            View view,
+            long delayMs,
+            long durationMs,
+            float startAlpha,
+            float startScale,
+            float startTx,
+            float startTy,
+            float startRot,
+            android.view.animation.Interpolator interpolator) {
+        final long originMs = android.os.SystemClock.uptimeMillis() + Math.max(0L, delayMs);
+        final long dur = Math.max(1L, durationMs);
+        view.setAlpha(startAlpha);
+        view.setScaleX(startScale);
+        view.setScaleY(startScale);
+        view.setTranslationX(startTx);
+        view.setTranslationY(startTy);
+        view.setRotation(startRot);
+
+        final Runnable[] holder = new Runnable[1];
+        Runnable step = () -> {
+            if (!view.isAttachedToWindow()) {
+                resetTransforms(view);
+                view.setTag(TAG_RT_ANIM, null);
+                return;
+            }
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now < originMs) {
+                view.postOnAnimation(holder[0]);
+                return;
+            }
+            float rawT = Math.min(1f, (now - originMs) / (float) dur);
+            float t = interpolator.getInterpolation(rawT);
+            view.setAlpha(Math.max(0f, Math.min(1f, startAlpha + (1f - startAlpha) * t)));
+            float sc = startScale + (1f - startScale) * t;
+            view.setScaleX(sc);
+            view.setScaleY(sc);
+            view.setTranslationX(startTx * (1f - t));
+            view.setTranslationY(startTy * (1f - t));
+            view.setRotation(startRot * (1f - t));
+            if (rawT < 1f) {
+                view.postOnAnimation(holder[0]);
+            } else {
+                resetTransforms(view);
+                view.setTag(TAG_RT_ANIM, null);
+            }
+        };
+        holder[0] = step;
+        view.setTag(TAG_RT_ANIM, step);
+        view.postOnAnimation(step);
     }
 
     private static int resolveSlotIndex(View view) {

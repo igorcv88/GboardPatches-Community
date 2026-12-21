@@ -448,6 +448,16 @@ public final class GboardToolbarRoundChipsRuntime {
         if (diameter > minDim) {
             diameter = minDim;
         }
+        // Keep glyph-to-circle visual ratio (~55% of diameter, matching the native mic button)
+        // without changing touch hit targets or layout bounds.
+        ImageView iconView = findAccessPointIcon(softKeyView);
+        if (iconView != null) {
+            float targetScale = diameter < 34f * density ? 0.84f : 0.90f;
+            if (Math.abs(iconView.getScaleX() - targetScale) > 0.01f) {
+                iconView.setScaleX(targetScale);
+                iconView.setScaleY(targetScale);
+            }
+        }
 
         ChipAppearance appearance = resolveChipAppearance(softKeyView, density);
         return new ChipGeometry(
