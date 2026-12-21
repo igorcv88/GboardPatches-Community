@@ -46,6 +46,13 @@ internal enum class GboardSoftKeyFamilyFeature(
             RuntimeCallId.TOP_ROW_SWIPE_RUNTIME_AFTER_SOFT_KEY_BOUND,
         ),
     ),
+    CUSTOM_HOLD_POPUPS(
+        beforeOrder = 225,
+        afterOrder = null,
+        beforeRuntimeCalls = listOf(
+            RuntimeCallId.CUSTOM_HOLD_POPUPS_TRANSFORM_SOFT_KEY_DEF,
+        ),
+    ),
     HIDE_LONG_PRESS_ACCENTS(
         beforeOrder = 250,
         afterOrder = null,
@@ -363,6 +370,7 @@ internal fun MutableMethod.applySelectedSoftKeyFamily(
 internal fun GboardSoftKeyFamilyFeature.beforeDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.ZHUYIN_TOGGLE,
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
+    GboardSoftKeyFamilyFeature.CUSTOM_HOLD_POPUPS,
     GboardSoftKeyFamilyFeature.HIDE_LONG_PRESS_ACCENTS,
     GboardSoftKeyFamilyFeature.ZHUYIN_SLIDE,
     GboardSoftKeyFamilyFeature.CUSTOM_SYMBOLS,

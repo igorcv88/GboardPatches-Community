@@ -87,6 +87,18 @@ public final class GboardPatchesSettingsActivity extends Activity
             "dev.jason.gboardpatches.extension.extra.PATCHES_NAVIGATION_PATH";
     public static final String EXTRA_OPEN_RAMBLER_PROMPTS =
             "dev.jason.gboardpatches.extension.extra.OPEN_RAMBLER_PROMPTS";
+    public static final String EXTRA_HOLD_POPUP_EDITOR_MODE =
+            "dev.jason.gboardpatches.extension.extra.HOLD_POPUP_EDITOR_MODE";
+    public static final String EXTRA_HOLD_POPUP_BASE_KEY =
+            "dev.jason.gboardpatches.extension.extra.HOLD_POPUP_BASE_KEY";
+    public static final String EXTRA_HOLD_POPUP_CURRENT_SYMBOL =
+            "dev.jason.gboardpatches.extension.extra.HOLD_POPUP_CURRENT_SYMBOL";
+    public static final String EXTRA_HOLD_POPUP_ORIGINAL_SYMBOL =
+            "dev.jason.gboardpatches.extension.extra.HOLD_POPUP_ORIGINAL_SYMBOL";
+    public static final String EXTRA_HOLD_POPUP_IS_USER_ADDED =
+            "dev.jason.gboardpatches.extension.extra.HOLD_POPUP_IS_USER_ADDED";
+    public static final String EXTRA_HOLD_POPUP_ADDED_INDEX =
+            "dev.jason.gboardpatches.extension.extra.HOLD_POPUP_ADDED_INDEX";
     private static final String ENTER_PREF_HEADER_EXTRA = "ENTER_PREF_HEADER";
     private static final String GBOARD_SETTINGS_ACTIVITY_CLASS =
             "com.google.android.apps.inputmethod.latin.preference.SettingsActivity";
@@ -2771,6 +2783,19 @@ public final class GboardPatchesSettingsActivity extends Activity
             intent.removeExtra(EXTRA_OPEN_RAMBLER_PROMPTS);
             runOnUiThread(() -> openFeature(
                     dev.jason.gboardpatches.extension.rambler.RamblerSettingsPages.promptsFeature()));
+            return true;
+        }
+        String holdMode = intent.getStringExtra(EXTRA_HOLD_POPUP_EDITOR_MODE);
+        if (holdMode != null && !holdMode.isEmpty()) {
+            String baseKey = intent.getStringExtra(EXTRA_HOLD_POPUP_BASE_KEY);
+            String currentSymbol = intent.getStringExtra(EXTRA_HOLD_POPUP_CURRENT_SYMBOL);
+            String originalSymbol = intent.getStringExtra(EXTRA_HOLD_POPUP_ORIGINAL_SYMBOL);
+            boolean userAdded = intent.getBooleanExtra(EXTRA_HOLD_POPUP_IS_USER_ADDED, false);
+            int addedIndex = intent.getIntExtra(EXTRA_HOLD_POPUP_ADDED_INDEX, -1);
+            intent.removeExtra(EXTRA_HOLD_POPUP_EDITOR_MODE);
+            runOnUiThread(() -> dev.jason.gboardpatches.extension.customholdpopups.GboardCustomHoldPopupsEditorDialog.show(
+                    this, holdMode, baseKey, currentSymbol, originalSymbol, userAdded, addedIndex,
+                    null, this::finish));
             return true;
         }
         return false;

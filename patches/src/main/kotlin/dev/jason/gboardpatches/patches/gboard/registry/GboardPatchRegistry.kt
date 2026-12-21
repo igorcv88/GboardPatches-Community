@@ -15,6 +15,7 @@ import dev.jason.gboardpatches.patches.gboard.features.themebuilder.gboardThemeB
 import dev.jason.gboardpatches.patches.gboard.features.themebuilder.gboardThemeBuilderSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.iconpack.gboardIconPackFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.iconpack.gboardIconPackSoftKeyPatch
+import dev.jason.gboardpatches.patches.gboard.features.customholdpopups.gboardCustomHoldPopupsBytecodePatch
 import dev.jason.gboardpatches.patches.gboard.features.backspacehaptics.gboardBackspaceRepeatHapticsPatch
 import dev.jason.gboardpatches.patches.gboard.features.learntypedwords.gboardLearnTypedWordsPatch
 import dev.jason.gboardpatches.patches.gboard.features.translatelimit.gboardTranslateLimitPatch
@@ -248,6 +249,7 @@ val gboardEditingAccessPointsPatch = gboardPublicResourcePatch(
         gboardThemeBuilderSoftKeyPatch,
         gboardIconPackFeatureMarkerPatch,
         gboardIconPackSoftKeyPatch,
+        gboardCustomHoldPopupsBytecodePatch,
         gboardBackspaceRepeatHapticsPatch,
         gboardAccessPointContributions1803Patch,
     )

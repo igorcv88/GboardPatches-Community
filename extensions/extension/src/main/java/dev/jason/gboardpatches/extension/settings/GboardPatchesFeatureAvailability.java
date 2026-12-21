@@ -96,6 +96,8 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.theme_builder";
     public static final String FEATURE_ICON_PACKS =
             "dev.jason.gboardpatches.feature.icon_packs";
+    public static final String FEATURE_CUSTOM_HOLD_POPUPS =
+            "dev.jason.gboardpatches.feature.custom_hold_popups";
 
     private static final String TAG = "GboardPatches";
 
