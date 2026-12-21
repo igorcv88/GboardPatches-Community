@@ -93,6 +93,7 @@ public final class GboardSettingsGroupingTest {
                         + "GboardKeyboardLayoutSettingsGroupFeature.java");
 
         assertInOrder(registrySource,
+                "RamblerSettingsPages.rootFeature()",
                 "new GboardAiVoiceSettingsGroupFeature(context)",
                 "new GboardKeyboardToolsSettingsGroupFeature(context)",
                 "new GboardKeyboardLayoutSettingsGroupFeature(context)",
@@ -111,6 +112,10 @@ public final class GboardSettingsGroupingTest {
                 "new GboardOcrSettingsFeature(context)",
                 "new GboardFloatingWebSearchSettingsFeature(context)");
         assertInOrder(layoutGroupSource.substring(layoutGroupSource.indexOf("Arrays.asList(")),
+                "KeyboardStyleSettingsFeature(context)",
+                "new GboardFrostedGlassSettingsFeature(context)",
+                "new GboardCustomThemeSettingsFeature(context)",
+                "new GboardRoundedKeyboardSettingsFeature(context)",
                 "new GboardSpacebarLogoSettingsFeature(context)",
                 "new GboardFlowModeSettingsFeature(context)",
                 "new GboardCloseProactiveSuggestionsSettingsFeature(context)",
@@ -120,7 +125,6 @@ public final class GboardSettingsGroupingTest {
                 "new GboardSymbolFooterOrderSettingsFeature(context)",
                 "new GboardSplitKeyboardSettingsFeature(context)",
                 "new GboardAccessibilityLayoutSettingsFeature(context)",
-                "new GboardRoundedKeyboardSettingsFeature(context)",
                 "new GboardAccessPointCountSettingsFeature(context)");
         Assert.assertFalse(registrySource.contains("GboardKeyboardSettingsGroupFeature"));
     }
