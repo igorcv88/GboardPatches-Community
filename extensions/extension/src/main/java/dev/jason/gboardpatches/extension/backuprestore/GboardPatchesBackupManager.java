@@ -90,6 +90,8 @@ public final class GboardPatchesBackupManager {
             new BackupModuleDescriptor("gboard-patches.clipboard-content-limit",
                     "Clipboard content limit", GboardClipboardContentLimitSettings.PREF_FILE,
                     null),
+            new BackupModuleDescriptor("gboard-patches.at-mention", "@ mentions",
+                    dev.jason.gboardpatches.extension.atmention.AtMentionPrefs.PREF_FILE, null),
             new BackupModuleDescriptor("gboard-patches.custom-symbol-recents",
                     "Custom symbol recents", "gboardpatches_gboard_symbol_recents", null)));
 
