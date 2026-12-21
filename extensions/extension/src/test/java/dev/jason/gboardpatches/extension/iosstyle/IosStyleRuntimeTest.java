@@ -69,6 +69,27 @@ public class IosStyleRuntimeTest {
     }
 
     @Test
+    public void stylesInnerKeytopHostForAsymmetricAAndLWithoutPaintingOuterHitbox() {
+        IosStyleRuntime.setEnabled(context, true);
+        android.widget.FrameLayout softKeyA = new android.widget.FrameLayout(context);
+        android.widget.LinearLayout wrapper = new android.widget.LinearLayout(context);
+        android.widget.FrameLayout innerHost = new android.widget.FrameLayout(context);
+        innerHost.setTag(".keytop.with-popup");
+        wrapper.addView(innerHost);
+        softKeyA.addView(wrapper);
+
+        IosStyleRuntime.afterSoftKeyBound(softKeyA, null);
+        // Outer 150-weight SoftKeyView must stay unpainted; inner 100-weight keytop gets the face.
+        assertNull(softKeyA.getBackground());
+        assertNotNull(innerHost.getBackground());
+
+        // Switching away restores the inner keytop cleanly.
+        KeyboardStyleSettings.write(prefs.edit(), KeyboardStyle.NATIVE);
+        IosStyleRuntime.afterSoftKeyBound(softKeyA, null);
+        assertNull(innerHost.getBackground());
+    }
+
+    @Test
     public void bodyHeightScaleClampsToSafeBounds() {
         IosStyleRuntime.writeBodyHeightScalePct(context, 50);
         assertEquals(IosStyleRuntime.MIN_BODY_HEIGHT_SCALE_PCT,
