@@ -12,7 +12,6 @@ import android.view.inputmethod.EditorInfo;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -36,9 +35,9 @@ import java.util.regex.Pattern;
  *   <li>Local Dictation History (on-device 50-entry ring buffer).</li>
  * </ol>
  *
- * <p>Also tracks foreground {@link EditorInfo} on {@code AgenticDictationExtension.onActivateInternal}
- * so per-app behavior overrides (Append-only, App context, Strip trailing period) update live
- * before each dictation starts.</p>
+ * <p>Each dictation is bound to the editor focused when it starts, resolved live from the
+ * InputMethodService lifecycle by {@link RamblerEditorSession}; per-app behaviour (instructions,
+ * App context, Send/Search, Strip trailing period, history attribution) uses that identity.</p>
  */
 public final class RamblerTextPipeline {
     private static final String TAG = "RamblerEnhancements";
@@ -123,63 +122,101 @@ public final class RamblerTextPipeline {
         }
     }
 
-    private static volatile EditorInfo activeEditorInfo;
-    private static volatile Class<?> cachedExtClass;
-    private static volatile Field cachedExtContextField;
     private static volatile Class<?> cachedPcnClass;
     private static volatile Method cachedPcnEditorInfoMethod;
     private static volatile Method cachedPcnPerformActionMethod;
+
+    /**
+     * Fallback identity only. onActivateInternal does not re-run when the user switches apps
+     * while the extension stays active, so this EditorInfo may belong to a previous app; the
+     * live identity comes from {@link RamblerEditorSession} (InputMethodService lifecycle).
+     */
     public static void onExtensionActivate(Object agenticExtension, EditorInfo editorInfo) {
         try {
-            activeEditorInfo = editorInfo;
-            Context ctx = extractContext(agenticExtension);
-            if (ctx == null) {
-                ctx = RamblerEnhancementsSettings.context();
-            }
-            String pkg = editorInfo == null ? null : editorInfo.packageName;
-            RamblerEnhancementsSettings.activePackage = pkg;
+            RamblerEditorSession.onExtensionActivate(editorInfo);
+            String pkg = RamblerEditorSession.currentPackage();
+            RamblerEnhancementsSettings.activePackage = pkg != null ? pkg
+                    : editorInfo == null ? null : editorInfo.packageName;
         } catch (Throwable throwable) {
             logWarningSafely("onExtensionActivate hook failed", throwable);
         }
     }
 
-    /**
-     * Hook called inside {@code AgenticDictationExtension}'s dictation commit method right after
-     * {@code pcn.beginBatchEdit()} and before BOTH direct-append and diff-edit branches.
-     * Always returns a non-null {@link String} (or the original string if unchanged/disabled).
-     */
-    private static volatile EditorInfo session;
+    static final String REJECT_CANCELLED = "cancelled";
+    static final String REJECT_EDITOR_CHANGED = "editor-changed";
+
+    /** Editor that was focused when this dictation started (never the extension's stale copy). */
+    private static volatile RamblerEditorSession.Identity session;
+    /** Effective cancellation only: native abortVoiceSession (ABORT_COMPOSING). */
     private static volatile boolean cancelled;
+    /** Normal end of recognition. The final result may still arrive and must be committed. */
+    private static volatile boolean recognitionStopped;
     private static volatile ProcessedCommit pending;
+    private static volatile boolean historySaved;
     private static volatile long generation;
+    private static volatile long notifiedGeneration = -1;
 
     public static void onVoiceStart() {
         generation++;
-        session = activeEditorInfo;
+        session = RamblerEditorSession.current();
         cancelled = false;
+        recognitionStopped = false;
         pending = null;
+        historySaved = false;
+        RamblerEditorSession.Identity id = session;
+        if (id != null) RamblerEnhancementsSettings.activePackage = id.packageName;
+        RamblerEditorSession.log("voice start gen=" + generation + " editor="
+                + (id == null ? "<unknown>" : id.describe()));
         RamblerDictationStats.onVoiceStart();
     }
 
+    /** Hook: onVoiceStop. Recognition ended normally; this is NOT a cancellation. */
+    public static void onVoiceStop() {
+        recognitionStopped = true;
+        RamblerEditorSession.log("voice stop gen=" + generation + " (final result still accepted)");
+    }
+
+    /** Hook: onVoiceError. Logged only: native retry/cache may still deliver a final result. */
+    public static void onVoiceError() {
+        RamblerEditorSession.log("voice error gen=" + generation + " stopped=" + recognitionStopped);
+    }
+
+    /** Hook: abortVoiceSession. The native session discards composing text: effective cancel. */
     public static void cancel() {
         cancelled = true;
         pending = null;
         generation++;
+        RamblerEditorSession.log("voice abort gen=" + generation);
     }
 
+    /**
+     * Hook wrapping the direct-append commit. Rejects only an effective cancellation or a commit
+     * aimed at a different editor than the one the dictation started in. When the identity cannot
+     * be established at all, Gboard's stock behaviour (commit to its current connection) is kept.
+     */
     public static boolean canAppend(Object connection) {
-        EditorInfo start = session;
-        return !cancelled && (start == null || (sameEditor(start, activeEditorInfo)
-                && sameEditor(start, resolveEditorInfo(connection))));
+        String reason = rejectReason(connection);
+        if (reason == null) return true;
+        RamblerEditorSession.log("append rejected gen=" + generation + " reason=" + reason);
+        if (!reason.startsWith(REJECT_CANCELLED)) notifyNotInserted(reason);
+        return false;
     }
 
-    /** Editor identity by content: Gboard may recreate EditorInfo objects for the same field. */
-    private static boolean sameEditor(EditorInfo a, EditorInfo b) {
-        if (a == b) return true;
-        if (a == null || b == null) return false;
-        return a.fieldId == b.fieldId && a.inputType == b.inputType && a.imeOptions == b.imeOptions
-                && java.util.Objects.equals(a.packageName, b.packageName)
-                && java.util.Objects.equals(a.fieldName, b.fieldName);
+    static String rejectReason(Object connection) {
+        if (cancelled) return REJECT_CANCELLED;
+        RamblerEditorSession.Identity start = session;
+        if (start == null) return null;
+        RamblerEditorSession.Identity target = RamblerEditorSession.Identity.of(resolveEditorInfo(connection));
+        String source = "connection";
+        if (target == null) {
+            target = RamblerEditorSession.current();
+            source = "service";
+        }
+        if (target == null) return null;
+        if (!start.sameEditor(target)) {
+            return REJECT_EDITOR_CHANGED + "(" + source + ": " + start.describe() + " -> " + target.describe() + ")";
+        }
+        return null;
     }
 
     public static String processCommitText(Object pcn, String rawText) {
@@ -187,12 +224,16 @@ public final class RamblerTextPipeline {
         if (rawText == null) return null;
         try {
             Context ctx = RamblerEnhancementsSettings.context();
-            EditorInfo info = session;
+            RamblerEditorSession.Identity id = session;
+            if (id == null) id = RamblerEditorSession.current();
+            EditorInfo info = id == null ? null : id.info;
             if (ctx == null || info == null || isSensitiveOrIncognitoField(info)) return rawText;
-            if (RamblerEnhancementsSettings.enabled("history", true))
-                VoiceHistory.add(ctx, info.packageName, rawText);
-            if (!canAppend(pcn)) return rawText;
-            ProcessedCommit result = transformText(ctx, rawText, info, info.packageName);
+            if (RamblerEnhancementsSettings.enabled("history", true)) {
+                VoiceHistory.add(ctx, id.packageName, rawText);
+                historySaved = true;
+            }
+            if (rejectReason(pcn) != null) return rawText; // canAppend reports it once.
+            ProcessedCommit result = transformText(ctx, rawText, info, id.packageName);
             if (result.text.trim().isEmpty()) return rawText;
             pending = result;
             return result.text;
@@ -202,17 +243,60 @@ public final class RamblerTextPipeline {
     public static void afterAppend(Object connection, boolean success) {
         ProcessedCommit result = pending;
         pending = null;
-        if (!success || result == null || !canAppend(connection)) return;
+        RamblerEditorSession.log("commit gen=" + generation + " success=" + success
+                + " processed=" + (result != null));
+        if (!success) {
+            notifyNotInserted("commit-failed");
+            return;
+        }
+        if (result == null || rejectReason(connection) != null) return;
         Context ctx = RamblerEnhancementsSettings.context();
         long token = generation;
         int action = result.imeActionToTrigger;
+        RamblerEditorSession.Identity id = session;
+        EditorInfo info = id == null ? null : id.info;
         if (action != 0) new Handler(Looper.getMainLooper()).post(() -> {
-            if (token == generation && canAppend(connection)
-                    && (supportedDirectAction(session) == action || supportedSearchBarAction(session) == action))
+            if (token == generation && rejectReason(connection) == null
+                    && (supportedDirectAction(info) == action || supportedSearchBarAction(info) == action))
                 invokePerformEditorAction(connection, action);
         });
         try { RamblerDictationStats.onDictationCommitted(ctx, result.text); }
         catch (Throwable ignored) { }
+    }
+
+    /** Explicit, once per dictation: a valid transcript never disappears silently. */
+    private static void notifyNotInserted(String reason) {
+        long gen = generation;
+        if (notifiedGeneration == gen) return;
+        notifiedGeneration = gen;
+        boolean saved = historySaved;
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                Context ctx = RamblerEnhancementsSettings.context();
+                if (ctx == null) return;
+                String what = reason.startsWith(REJECT_EDITOR_CHANGED)
+                        ? "o campo de texto mudou durante o ditado" : "o aplicativo recusou o texto";
+                android.widget.Toast.makeText(ctx, "Ditado não inserido: " + what + "."
+                        + (saved ? " O texto foi salvo no Histórico de ditado." : ""),
+                        android.widget.Toast.LENGTH_LONG).show();
+            } catch (Throwable ignored) {
+                // Notification must never break the IME.
+            }
+        });
+    }
+
+    // Test seams.
+    static void resetForTesting() {
+        session = null;
+        cancelled = false;
+        recognitionStopped = false;
+        pending = null;
+        historySaved = false;
+        generation = 0;
+        notifiedGeneration = -1;
+        cachedPcnClass = null;
+        cachedPcnEditorInfoMethod = null;
+        cachedPcnPerformActionMethod = null;
     }
 
     /** Fail-closed guard: never run processing in password or incognito fields. */
@@ -798,124 +882,90 @@ public final class RamblerTextPipeline {
         }
     }
 
-    private static EditorInfo resolveEditorInfo(Object pcn) {
-        if (pcn != null) {
-            try {
-                ensurePcnMethods(pcn.getClass());
-                Method getter = cachedPcnEditorInfoMethod;
-                if (getter != null) {
-                    Object res = getter.invoke(pcn);
-                    if (res instanceof EditorInfo) {
-                        
-                        return (EditorInfo) res;
-                    }
-                }
-            } catch (Throwable ignored) {
-                // Fall back to cached EditorInfo from onActivateInternal.
+    private static volatile boolean loggedEditorGetter;
+
+    /**
+     * EditorInfo of the connection Gboard is committing to. The getter is resolved on the
+     * patch-resolved connection interface (exact name and return type), because R8 can give
+     * several zero-argument methods of the concrete class the same name, and a first-match scan
+     * of the concrete class can pick an unrelated EditorInfo getter. Returns null only when the
+     * connection really has no EditorInfo; callers then fall back to the live service identity.
+     */
+    static EditorInfo resolveEditorInfo(Object pcn) {
+        if (pcn == null) return null;
+        try {
+            ensurePcnMethods(pcn.getClass());
+            Method getter = cachedPcnEditorInfoMethod;
+            if (getter != null) {
+                Object res = getter.invoke(pcn);
+                if (res instanceof EditorInfo) return (EditorInfo) res;
             }
+        } catch (Throwable throwable) {
+            logWarningSafely("Connection EditorInfo lookup failed", throwable);
         }
         return null;
     }
 
     private static void ensurePcnMethods(Class<?> pcnClass) {
-        if (cachedPcnClass == pcnClass
-                && (cachedPcnEditorInfoMethod != null || cachedPcnPerformActionMethod != null)) {
-            return;
-        }
-        Method editorGetter = null;
+        if (cachedPcnClass == pcnClass) return;
         String preferredGetter = RamblerDynamicConfig.PCN_GET_EDITOR_INFO_METHOD;
-        if (preferredGetter != null && !preferredGetter.isEmpty()) {
-            try {
-                Method m = pcnClass.getMethod(preferredGetter);
-                if (m.getReturnType() == EditorInfo.class) {
-                    m.setAccessible(true);
-                    editorGetter = m;
-                }
-            } catch (Throwable ignored) {
-                // Scan below.
-            }
+        Method editorGetter = null;
+        String path = "none";
+        Class<?> iface = findInterface(pcnClass, RamblerDynamicConfig.PCN_INTERFACE_CLASS);
+        if (iface != null) {
+            editorGetter = editorInfoGetter(iface.getMethods(), preferredGetter, true);
+            if (editorGetter != null) path = "interface";
         }
         if (editorGetter == null) {
-            for (Method m : pcnClass.getMethods()) {
-                if (!Modifier.isStatic(m.getModifiers())
-                        && m.getParameterTypes().length == 0
-                        && m.getReturnType() == EditorInfo.class) {
-                    m.setAccessible(true);
-                    editorGetter = m;
-                    break;
-                }
-            }
+            editorGetter = editorInfoGetter(pcnClass.getMethods(), preferredGetter, true);
+            if (editorGetter != null) path = "class-by-name";
+        }
+        if (editorGetter == null) {
+            editorGetter = editorInfoGetter(pcnClass.getMethods(), preferredGetter, false);
+            if (editorGetter != null) path = "class-scan";
         }
 
         Method performMethod = null;
         String preferredPerform = RamblerDynamicConfig.PCN_PERFORM_ACTION_METHOD;
         if (preferredPerform != null && !preferredPerform.isEmpty()) {
-            try {
-                Method m = pcnClass.getMethod(preferredPerform, int.class);
-                if (m.getReturnType() == void.class) {
+            for (Method m : pcnClass.getMethods()) {
+                Class<?>[] params = m.getParameterTypes();
+                if (preferredPerform.equals(m.getName()) && params.length == 1 && params[0] == int.class
+                        && m.getReturnType() == void.class && !Modifier.isStatic(m.getModifiers())) {
                     m.setAccessible(true);
                     performMethod = m;
+                    break;
                 }
-            } catch (Throwable ignored) {
-                // Not found under preferred name.
             }
         }
         cachedPcnEditorInfoMethod = editorGetter;
         cachedPcnPerformActionMethod = performMethod;
         cachedPcnClass = pcnClass;
+        if (!loggedEditorGetter) {
+            loggedEditorGetter = true;
+            RamblerEditorSession.log("connection EditorInfo getter path=" + path
+                    + " perform=" + (performMethod != null));
+        }
     }
 
-    private static Context extractContext(Object ext) {
-        if (ext == null) {
-            return null;
-        }
-        try {
-            Class<?> cls = ext.getClass();
-            Field field = cachedExtContextField;
-            if (cachedExtClass != cls || field == null) {
-                field = findContextField(cls, RamblerDynamicConfig.AGENTIC_CONTEXT_FIELD);
-                cachedExtContextField = field;
-                cachedExtClass = cls;
-            }
-            if (field != null) {
-                Object val = field.get(ext);
-                if (val instanceof Context) {
-                    return (Context) val;
-                }
-            }
-        } catch (Throwable ignored) {
-            // Fall back to Application context.
+    private static Method editorInfoGetter(Method[] methods, String name, boolean byName) {
+        for (Method m : methods) {
+            if (Modifier.isStatic(m.getModifiers()) || m.getParameterTypes().length != 0
+                    || m.getReturnType() != EditorInfo.class) continue;
+            if (byName && (name == null || !name.equals(m.getName()))) continue;
+            m.setAccessible(true);
+            return m;
         }
         return null;
     }
 
-    private static Field findContextField(Class<?> owner, String preferredName) {
-        if (preferredName != null && !preferredName.isEmpty()) {
-            Class<?> cursor = owner;
-            while (cursor != null && cursor != Object.class) {
-                try {
-                    Field f = cursor.getDeclaredField(preferredName);
-                    if (!Modifier.isStatic(f.getModifiers())
-                            && Context.class.isAssignableFrom(f.getType())) {
-                        f.setAccessible(true);
-                        return f;
-                    }
-                } catch (NoSuchFieldException ignored) {
-                    // Check superclass.
-                }
-                cursor = cursor.getSuperclass();
+    private static Class<?> findInterface(Class<?> cls, String name) {
+        if (name == null || name.isEmpty()) return null;
+        for (Class<?> c = cls; c != null; c = c.getSuperclass()) {
+            for (Class<?> i : c.getInterfaces()) {
+                Class<?> hit = i.getName().equals(name) ? i : findInterface(i, name);
+                if (hit != null) return hit;
             }
-        }
-        Class<?> cursor = owner;
-        while (cursor != null && cursor != Object.class) {
-            for (Field f : cursor.getDeclaredFields()) {
-                if (!Modifier.isStatic(f.getModifiers())
-                        && Context.class.isAssignableFrom(f.getType())) {
-                    f.setAccessible(true);
-                    return f;
-                }
-            }
-            cursor = cursor.getSuperclass();
         }
         return null;
     }
