@@ -31,7 +31,7 @@ public final class GboardCustomThemeOfficialImportRuntime {
                 return false;
             }
             Object[] stockArgs = new Object[]{peer, adapter, position};
-            new AlertDialog.Builder(activity)
+            new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                     .setTitle(text(activity,
                             R.string.gboard_patches_custom_theme_source_chooser_title))
                     .setItems(new CharSequence[]{

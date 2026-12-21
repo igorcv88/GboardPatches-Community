@@ -6,12 +6,12 @@ package dev.jason.gboardpatches.extension.keyboardstyle;
  * styles (touch effects, icon packs) are independent and are not listed here.
  */
 public enum KeyboardStyle {
-    NATIVE("native", "Native Gboard"),
+    NATIVE("native", "Gboard Nativo"),
     FROSTED_GLASS("frosted", "Frosted Glass"),
-    MATERIAL3_EXPRESSIVE("material3_expressive", "Material 3 Expressive"),
+    MATERIAL3_EXPRESSIVE("material3_expressive", "Material 3 Expressive (Look)"),
     EXPRESSIVE_KEYBOARD("expressive_keyboard", "Expressive Keyboard"),
     THEME_BUILDER("theme_builder", "Theme Builder"),
-    IOS_STYLE("ios_style", "iOS Style");
+    IOS_STYLE("ios_style", "Estilo iOS");
 
     public final String id;
     public final String title;

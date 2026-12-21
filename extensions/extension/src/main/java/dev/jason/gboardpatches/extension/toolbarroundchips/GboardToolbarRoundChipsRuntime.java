@@ -232,6 +232,7 @@ public final class GboardToolbarRoundChipsRuntime {
             if (existingBg == bgTarget) {
                 existing.drawable.setBounds(
                         0, 0, Math.max(0, bgTarget.getWidth()), Math.max(0, bgTarget.getHeight()));
+                applyIconProportion(softKeyView, bgTarget);
                 bgTarget.invalidate();
                 return;
             }
@@ -243,18 +244,52 @@ public final class GboardToolbarRoundChipsRuntime {
                 0, 0, Math.max(0, bgTarget.getWidth()), Math.max(0, bgTarget.getHeight()));
         View.OnLayoutChangeListener layoutListener = (v, l, t, r, b, ol, ot, or, ob) -> {
             drawable.setBounds(0, 0, Math.max(0, r - l), Math.max(0, b - t));
+            applyIconProportion(softKeyView, v);
             v.invalidate();
         };
 
         overlay.add(drawable);
         bgTarget.addOnLayoutChangeListener(layoutListener);
+        applyIconProportion(softKeyView, bgTarget);
         synchronized (ATTACHED_CHIPS) {
             ATTACHED_CHIPS.put(softKeyView, new AttachedChip(bgTarget, drawable, layoutListener));
         }
         bgTarget.invalidate();
     }
 
+    private static void applyIconProportion(View softKeyView, View bgTarget) {
+        ImageView iconView = findAccessPointIcon(softKeyView);
+        if (iconView == null || bgTarget == null) return;
+        int width = bgTarget.getWidth();
+        int height = bgTarget.getHeight();
+        if (width <= 0 || height <= 0) return;
+        float density = resolveDensity(bgTarget);
+        float minDim = Math.min(width, height);
+        float available = Math.min(
+                height - VERTICAL_INSET_DP * density,
+                width - HORIZONTAL_INSET_DP * density);
+        float diameter = clamp(available, MIN_DIAMETER_DP * density, MAX_DIAMETER_DP * density);
+        if (diameter > minDim) diameter = minDim;
+        int iconH = iconView.getHeight();
+        float targetScale = iconH > 0
+                ? clamp((diameter * 0.54f) / iconH, 0.72f, 0.92f)
+                : (diameter < 34f * density ? 0.84f : 0.88f);
+        if (Math.abs(iconView.getScaleX() - targetScale) > 0.01f) {
+            iconView.setScaleX(targetScale);
+            iconView.setScaleY(targetScale);
+        }
+    }
+
+    private static void restoreIconProportion(View softKeyView) {
+        ImageView iconView = findAccessPointIcon(softKeyView);
+        if (iconView != null && (iconView.getScaleX() != 1f || iconView.getScaleY() != 1f)) {
+            iconView.setScaleX(1f);
+            iconView.setScaleY(1f);
+        }
+    }
+
     private static void detachChip(View softKeyView) {
+        restoreIconProportion(softKeyView);
         AttachedChip attached;
         synchronized (ATTACHED_CHIPS) {
             attached = ATTACHED_CHIPS.remove(softKeyView);
@@ -447,16 +482,6 @@ public final class GboardToolbarRoundChipsRuntime {
                 MAX_DIAMETER_DP * density);
         if (diameter > minDim) {
             diameter = minDim;
-        }
-        // Keep glyph-to-circle visual ratio (~55% of diameter, matching the native mic button)
-        // without changing touch hit targets or layout bounds.
-        ImageView iconView = findAccessPointIcon(softKeyView);
-        if (iconView != null) {
-            float targetScale = diameter < 34f * density ? 0.84f : 0.90f;
-            if (Math.abs(iconView.getScaleX() - targetScale) > 0.01f) {
-                iconView.setScaleX(targetScale);
-                iconView.setScaleY(targetScale);
-            }
         }
 
         ChipAppearance appearance = resolveChipAppearance(softKeyView, density);
