@@ -41,6 +41,7 @@ public final class RamblerSettingsPages {
 
     /** Entry used by Advanced Voice. */
     public static void open(FeatureHost host) { GboardPatchesSettingsContract.openFeature(host, root()); }
+    public static Feature rootFeature() { return root(); }
 
     /** Prompt manager page, opened directly from the keyboard's Writing Tools panel. */
     public static Feature promptsFeature() { return prompts(); }

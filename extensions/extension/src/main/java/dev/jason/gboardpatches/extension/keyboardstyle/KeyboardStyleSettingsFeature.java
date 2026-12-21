@@ -18,8 +18,8 @@ import java.util.List;
  * one switches the others off; per-style options stay on the style's own page.
  */
 public final class KeyboardStyleSettingsFeature implements GboardPatchesSettingsContract.Feature {
-    private static final String TITLE = "Keyboard style";
-    private static final String SUMMARY = "Pick one look for the keyboard. Only the selected style is drawn.";
+    private static final String TITLE = "Estilo do teclado";
+    private static final String SUMMARY = "Escolha um único estilo visual. Selecionar um desativa automaticamente os demais.";
 
     public KeyboardStyleSettingsFeature(Context ignored) {
     }
@@ -80,16 +80,19 @@ public final class KeyboardStyleSettingsFeature implements GboardPatchesSettings
             values[i] = styles.get(i).id;
         }
         List<GboardPatchesSettingsContract.Row> rows = new ArrayList<>();
-        rows.add(new GboardPatchesSettingsContract.SelectorRow(TITLE,
-                "Example: choose Frosted Glass to blur the keyboard; Native restores stock Gboard.",
+        rows.add(new GboardPatchesSettingsContract.SelectorRow(
+                "Estilo ativo: " + current.title,
+                "Apenas um estilo atua por vez. Escolher Nativo preserva o tema customizado do Gboard.",
                 current.title, true,
                 () -> GboardPatchesSettingsContract.showChoiceDialog(host, TITLE, labels, values,
                         current.id, null, null, value -> select(host, context, KeyboardStyle.fromId(value)))));
-        rows.add(new GboardPatchesSettingsContract.InfoRow("Per-style options",
-                "Blur, transparency and other settings stay on each style's own page.", true));
-        return new GboardPatchesSettingsContract.Screen(TITLE, "Gboard Patches", TITLE, SUMMARY,
+        rows.add(new GboardPatchesSettingsContract.InfoRow("Ajustes específicos e efeitos independentes",
+                "Opções de cada estilo ficam na sua própria página. Efeitos de toque, pacotes de ícones, chips e animações funcionam independentemente do estilo.",
+                true));
+        return new GboardPatchesSettingsContract.Screen(TITLE, "Gboard Patches", TITLE,
+                "Estilo ativo: " + current.title + " · " + SUMMARY,
                 Collections.emptyList(),
-                Collections.singletonList(new GboardPatchesSettingsContract.Section("Style", rows)),
+                Collections.singletonList(new GboardPatchesSettingsContract.Section("Estilo do teclado", rows)),
                 GboardPatchesSettingsContract.RefreshPolicy.none(),
                 GboardPatchesSettingsContract.PanelStyle.FLAT);
     }

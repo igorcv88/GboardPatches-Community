@@ -19,7 +19,7 @@ collect() {
     echo "gboardpid=$(pidof $PKG)"
   } > "$DIR/meta.txt" 2>&1
   logcat -d -v threadtime -T "$START" -s RamblerSession:I GboardPatchesBuild:I WritingToolsTrace:I \
-      GboardRamblerAutoStop:I RamblerEnhancements:I > "$DIR/tags.log" 2>&1
+      ClipboardRichContent:I GboardRamblerAutoStop:I RamblerEnhancements:I > "$DIR/tags.log" 2>&1
   PID=$(pidof $PKG | cut -d' ' -f1)
   if [ -n "$PID" ]; then logcat -d -v threadtime -T "$START" --pid="$PID" > "$DIR/ime_process.log" 2>&1; fi
   logcat -d -v threadtime -T "$START" -b crash > "$DIR/crash.log" 2>&1
