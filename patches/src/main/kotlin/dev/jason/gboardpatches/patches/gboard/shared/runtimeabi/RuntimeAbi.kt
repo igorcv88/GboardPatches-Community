@@ -89,6 +89,7 @@ internal enum class RuntimeCallId(internal val encodedAbi: String) {
     CUSTOM_HOLD_POPUPS_ON_POPUP_SELECTION_UPDATED("Ldev/jason/gboardpatches/extension/customholdpopups/GboardCustomHoldPopupsRuntime;->onPopupSelectionUpdated(Ljava/lang/Object;Z)V"),
     CUSTOM_HOLD_POPUPS_ON_POPUP_HIDDEN("Ldev/jason/gboardpatches/extension/customholdpopups/GboardCustomHoldPopupsRuntime;->onPopupHidden(Ljava/lang/Object;)V"),
     CUSTOM_HOLD_POPUPS_SHOULD_INTERCEPT_KEY_DATA_DISPATCH("Ldev/jason/gboardpatches/extension/customholdpopups/GboardCustomHoldPopupsRuntime;->shouldInterceptKeyDataDispatch(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z"),
+    TOOLBAR_ROUND_CHIPS_RUNTIME_AFTER_SOFT_KEY_BIND("Ldev/jason/gboardpatches/extension/toolbarroundchips/GboardToolbarRoundChipsRuntime;->afterSoftKeyBind(Landroid/view/View;)V"),
     TRANSLATE_LIMIT_REMOVE("Ldev/jason/gboardpatches/extension/translatelimit/GboardTranslateLimitRuntime;->removeTranslateLimit(Landroid/widget/EditText;)V"),
     RAMBLER_AUTO_STOP_RUNTIME_ON_SPEECH_LEVEL("Ldev/jason/gboardpatches/extension/rambler/GboardRamblerAutoStopRuntime;->onSpeechLevel(ZI)Z"),
     RAMBLER_AUTO_STOP_RUNTIME_ON_SESSION_START("Ldev/jason/gboardpatches/extension/rambler/GboardRamblerAutoStopRuntime;->onSessionStart(Landroid/content/Context;ZLjava/lang/Object;)Ljava/lang/Object;"),

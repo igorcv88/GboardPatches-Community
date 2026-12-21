@@ -16,6 +16,9 @@ import dev.jason.gboardpatches.patches.gboard.features.themebuilder.gboardThemeB
 import dev.jason.gboardpatches.patches.gboard.features.iconpack.gboardIconPackFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.iconpack.gboardIconPackSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.customholdpopups.gboardCustomHoldPopupsBytecodePatch
+import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardToolbarRoundChipsFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardSmoothSuggestionsFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardToolbarRoundChipsSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.backspacehaptics.gboardBackspaceRepeatHapticsPatch
 import dev.jason.gboardpatches.patches.gboard.features.learntypedwords.gboardLearnTypedWordsPatch
 import dev.jason.gboardpatches.patches.gboard.features.translatelimit.gboardTranslateLimitPatch
@@ -250,6 +253,9 @@ val gboardEditingAccessPointsPatch = gboardPublicResourcePatch(
         gboardIconPackFeatureMarkerPatch,
         gboardIconPackSoftKeyPatch,
         gboardCustomHoldPopupsBytecodePatch,
+        gboardToolbarRoundChipsFeatureMarkerPatch,
+        gboardSmoothSuggestionsFeatureMarkerPatch,
+        gboardToolbarRoundChipsSoftKeyPatch,
         gboardBackspaceRepeatHapticsPatch,
         gboardAccessPointContributions1803Patch,
     )

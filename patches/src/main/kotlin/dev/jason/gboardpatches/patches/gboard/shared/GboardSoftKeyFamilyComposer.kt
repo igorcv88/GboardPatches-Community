@@ -129,6 +129,13 @@ internal enum class GboardSoftKeyFamilyFeature(
             RuntimeCallId.ICON_PACK_AFTER_SOFT_KEY_BOUND,
         ),
     ),
+    TOOLBAR_ROUND_CHIPS(
+        beforeOrder = null,
+        afterOrder = 910,
+        afterRuntimeCalls = listOf(
+            RuntimeCallId.TOOLBAR_ROUND_CHIPS_RUNTIME_AFTER_SOFT_KEY_BIND,
+        ),
+    ),
     ;
 
     val runtimeCalls: List<RuntimeCallId>
@@ -389,6 +396,7 @@ internal fun GboardSoftKeyFamilyFeature.beforeDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
     GboardSoftKeyFamilyFeature.THEME_BUILDER,
     GboardSoftKeyFamilyFeature.ICON_PACK,
+    GboardSoftKeyFamilyFeature.TOOLBAR_ROUND_CHIPS,
     -> error("$this has no before-stock contribution")
 }
 
@@ -401,6 +409,7 @@ internal fun GboardSoftKeyFamilyFeature.afterDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,
     GboardSoftKeyFamilyFeature.ZHUYIN_TOGGLE,
+    GboardSoftKeyFamilyFeature.TOOLBAR_ROUND_CHIPS,
     -> emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0")
     else -> error("$this has no after-stock contribution")
 }
