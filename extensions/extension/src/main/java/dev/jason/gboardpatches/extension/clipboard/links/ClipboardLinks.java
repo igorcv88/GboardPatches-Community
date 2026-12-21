@@ -32,6 +32,33 @@ public final class ClipboardLinks {
         }
     }
 
+    /** Pill / chip label: the clean URL for display only; the stored clip keeps the original. */
+    public static String forDisplay(String text) {
+        return forPaste(text);
+    }
+
+    /**
+     * Quick Paste direct system paste ({@code enable_system_clipboard_direct_paste_for_quick_paste},
+     * android.R.id.paste) inserts the raw clipboard text and would bypass the cleaner. When the
+     * clip text has a clean form, the direct route is declined so the stock text dispatcher (which
+     * cleans) is used; ordinary text keeps the native route untouched.
+     */
+    public static boolean directPasteAllowed(Object clip, boolean stockAllows) {
+        if (!stockAllows) return false;
+        try {
+            if (!enabled()) return true;
+            Object model = field(clip, "g");
+            Object raw = model == null ? null : field(model, "a");
+            return !(raw instanceof String) || !hasCleanForm((String) raw);
+        } catch (Throwable ignored) {
+            return stockAllows;
+        }
+    }
+
+    static boolean hasCleanForm(String text) {
+        return text != null && !ClipboardLinkCleaner.clean(text).equals(text);
+    }
+
     /** Card bind: shows the clean URL when the card displays exactly the stored URL. */
     public static void applyDisplay(TextView view, Object clip) {
         try {

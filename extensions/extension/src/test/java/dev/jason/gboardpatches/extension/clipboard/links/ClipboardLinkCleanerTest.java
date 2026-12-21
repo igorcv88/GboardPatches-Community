@@ -1,6 +1,7 @@
 package dev.jason.gboardpatches.extension.clipboard.links;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -47,5 +48,15 @@ public class ClipboardLinkCleanerTest {
                 "https://www.google.com/aclk?sa=L&adurl=https%253A%252F%252Fshop.samsung.com%252Fbr%253Futm_source%253Dgoogle%2526k%253D1&ved=0"));
         assertEquals("https://shop.samsung.com/a?k=1", ClipboardLinkCleaner.clean(
                 "https://www.google.com/aclk?adurl=https%3A%2F%2Fshop.samsung.com%2Fa%3Futm_source%3Dx%26k%3D1&sa=L&gclid=1"));
+    }
+
+    @Test
+    public void directPasteGuardOnlyDeclinesCleanableClips() {
+        assertTrue(ClipboardLinks.hasCleanForm("https://example.com/p?utm_source=x&id=1"));
+        org.junit.Assert.assertFalse(ClipboardLinks.hasCleanForm("https://example.com/p?id=1"));
+        org.junit.Assert.assertFalse(ClipboardLinks.hasCleanForm("texto comum sem link"));
+        org.junit.Assert.assertFalse(ClipboardLinks.hasCleanForm(null));
+        // A stock "no" stays "no": the guard never enables the direct route.
+        org.junit.Assert.assertFalse(ClipboardLinks.directPasteAllowed(new Object(), false));
     }
 }
