@@ -25,6 +25,7 @@ import java.util.zip.ZipInputStream;
  */
 public final class KeyboardIconPackRuntime {
 
+    public static final String PREF_ENABLED = "pref_icon_pack_enabled";
     public static final String PACK_DIR = "iconpacks";
     public static final String ACTIVE_PACK_FILE = "active.wmicons.zip";
     public static final String ACTIVE_NAME_FILE = "active.name";
@@ -34,6 +35,37 @@ public final class KeyboardIconPackRuntime {
     private static String activePackName = null;
 
     private KeyboardIconPackRuntime() {
+    }
+
+    public static boolean isEnabled(Context context) {
+        if (context == null) {
+            return false;
+        }
+        try {
+            return dev.jason.gboardpatches.extension.settings.GboardPatchesSettings
+                    .preferences(context).getBoolean(PREF_ENABLED, false);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static void setEnabled(Context context, boolean enabled) {
+        if (context == null) {
+            return;
+        }
+        dev.jason.gboardpatches.extension.settings.GboardPatchesSettings
+                .preferences(context).edit().putBoolean(PREF_ENABLED, enabled).commit();
+    }
+
+    /** SoftKey composer entry point — independent of C0 keyboard style and Theme Builder. */
+    public static void afterSoftKeyBound(Object keyViewObj, Object softKeyDef) {
+        if (keyViewObj instanceof View) {
+            View keyView = (View) keyViewObj;
+            if (!isEnabled(keyView.getContext())) {
+                return;
+            }
+            applyIcon(keyView, softKeyDef);
+        }
     }
 
     /** Called from Gboard's preference-group init hook; icon packs need no preference wiring. */

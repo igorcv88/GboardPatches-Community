@@ -115,6 +115,13 @@ internal enum class GboardSoftKeyFamilyFeature(
             RuntimeCallId.THEME_BUILDER_AFTER_SOFT_KEY_BOUND,
         ),
     ),
+    ICON_PACK(
+        beforeOrder = null,
+        afterOrder = 650,
+        afterRuntimeCalls = listOf(
+            RuntimeCallId.ICON_PACK_AFTER_SOFT_KEY_BOUND,
+        ),
+    ),
     ;
 
     val runtimeCalls: List<RuntimeCallId>
@@ -373,6 +380,7 @@ internal fun GboardSoftKeyFamilyFeature.beforeDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,
     GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
     GboardSoftKeyFamilyFeature.THEME_BUILDER,
+    GboardSoftKeyFamilyFeature.ICON_PACK,
     -> error("$this has no before-stock contribution")
 }
 
@@ -380,6 +388,7 @@ internal fun GboardSoftKeyFamilyFeature.afterDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.SPACEBAR_LOGO,
     GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
     GboardSoftKeyFamilyFeature.THEME_BUILDER,
+    GboardSoftKeyFamilyFeature.ICON_PACK,
     -> emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0, p1")
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,

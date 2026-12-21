@@ -54,6 +54,7 @@ public final class GboardKeyboardLayoutSettingsGroupFeature
                         new dev.jason.gboardpatches.extension.keyboardstyle.KeyboardStyleSettingsFeature(context),
                         new dev.jason.gboardpatches.extension.expressive.GboardExpressiveKeyboardFeature(context),
                         new dev.jason.gboardpatches.extension.themebuilder.ThemeBuilderSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.iconpack.IconPackSettingsFeature(context),
                         new GboardFrostedGlassSettingsFeature(context)));
     }
 

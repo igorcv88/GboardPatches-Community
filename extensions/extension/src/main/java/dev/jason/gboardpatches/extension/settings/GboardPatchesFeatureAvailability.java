@@ -94,6 +94,8 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.expressive_keyboard";
     public static final String FEATURE_THEME_BUILDER =
             "dev.jason.gboardpatches.feature.theme_builder";
+    public static final String FEATURE_ICON_PACKS =
+            "dev.jason.gboardpatches.feature.icon_packs";
 
     private static final String TAG = "GboardPatches";
 
