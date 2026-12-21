@@ -7,6 +7,17 @@ Data: 21/12/2026 (rev. 2, com as decisões do usuário de 21/12). Implementador:
 
 **Precedência:** instrução direta do usuário > este plano > plano mestre/handoffs > upstream.
 
+## Status da R1 (atualizado em 21/12, build desta branch)
+
+| Item | Código | CI/apply | Físico |
+|---|---|---|---|
+| A3 identidade/inserção | feito (`8d4a5a5`) | — | **aprovado nos cenários testados** (Termux→ChatGPT, consecutivos, cancelar, troca de app, histórico) |
+| A1 identidade do build | `0.0.0-review.<run>.g<sha7>` no nome do MPP, Sobre → Patch Version e log `GboardPatchesBuild` | pendente | pendente |
+| A2 recuperação de ditado | **Fase 0 apenas** (diagnóstico sem PCM/texto); Fases 1–3 aguardam coleta (ver `P0_RAMBLER_RECOVERY_PLAN.md`) | pendente | **aberto** (novo descarte após A3 sem coleta) |
+| A4 Writing Tools | só `WritingToolsTrace` (sem correção) | pendente | **não aprovado** |
+| A6 aviso aos 600 s | feito com `Handler` na main, ligado aos hooks de ciclo de vida (não usa `Lkrx`/`Lkrw`); 1×/geração; só se máx. > 600 s | pendente | pendente |
+| B1 Clean Links | rota da pill (`Lfqx.g`→`Lftd.d`) agora limpa no dispatcher; `adurl` duplamente codificado | pendente | pendente (URL `/aclk` do usuário) |
+
 ## 0. Estado de partida
 
 | Item | Valor |
