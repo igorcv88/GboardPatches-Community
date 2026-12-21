@@ -32,6 +32,8 @@ internal val gboardCleanLinksPastePatch = bytecodePatch(
     execute {
         installDispatcherEntryCleaner()
         installPillDisplayAndDirectPasteGuards()
+        installPillJournal()
+        installPillCopyFullLink()
         val method = runCatching { Profile.communityNativePaste.resolve(this) }.getOrNull()
         val before = RuntimeCallId.EDITING_NATIVE_CLIPBOARD_BEFORE_TEXT
         val clean = RuntimeCallId.CLEAN_LINKS_FOR_PASTE
@@ -121,4 +123,65 @@ private fun BytecodePatchContext.installPillDisplayAndDirectPasteGuards() {
             )
         }
     }.onFailure { println("[Clean Links] WARNING: pill guards skipped: ${it.message}") }
+}
+
+/**
+ * The pill route inserts through the stock text dispatcher without passing through the keyboard
+ * paste method that carries the Undo/Redo journal hooks, so a pill paste was neither journaled nor
+ * invalidated older history. Mirror the keyboard route at the pill's own call site
+ * (`Lfqx;->g(View, Lfqz, Lrbh, Z)`): attempt marker at entry, clean text (register holding
+ * `Lfqz;->i()`) captured before the dispatcher, observation after it.
+ */
+private fun BytecodePatchContext.installPillJournal() {
+    val attempt = RuntimeCallId.EDITING_NATIVE_CLIPBOARD_ATTEMPT
+    val before = RuntimeCallId.EDITING_NATIVE_CLIPBOARD_BEFORE_TEXT
+    val after = RuntimeCallId.EDITING_NATIVE_CLIPBOARD_AFTER_TEXT
+    val clean = RuntimeCallId.CLEAN_LINKS_FOR_PASTE
+    runCatching {
+        val method = mutableClass(PILL_OWNER).methods.singleOrNull {
+            it.name == "g" && it.returnType == "V" &&
+                it.parameterTypes.map { type -> type.toString() }.let { types ->
+                    types.size == 4 && types[1] == NATIVE_CLIP && types[3] == "Z"
+                }
+        } ?: error("pill click handler not found")
+        val instructions = method.implementation!!.instructions.toList()
+        if (instructions.any { it.isMethodReference(before.encodedAbi) }) return@runCatching
+        val dispatcher = Profile.communityPasteDispatch.reference
+        val matches = instructions.indices.filter { instructions[it].isMethodReference(dispatcher) }
+        check(matches.size == 1) { "expected one dispatcher call in the pill handler" }
+        val index = matches.single()
+        val invoke = instructions[index] as? RegisterRangeInstruction
+            ?: error("pill dispatcher call must be a range invocation")
+        check(invoke.registerCount == 6) { "unreviewed pill dispatcher shape" }
+        val text = "v${invoke.startRegister + 3}"
+        method.addInstructions(index + 1, RuntimeCallEmitter.invoke(after, ""))
+        method.addInstructions(
+            index,
+            RuntimeCallEmitter.invoke(clean, "$text .. $text") + "\nmove-result-object $text\n" +
+                RuntimeCallEmitter.invoke(before, "$text .. $text"),
+        )
+        method.addInstructions(0, RuntimeCallEmitter.invoke(attempt, ""))
+    }.onFailure { println("[Clean Links] WARNING: pill journal capture skipped: ${it.message}") }
+}
+
+/**
+ * "Copy full link": at the end of the pill label builder `Lfqx;->z(...)` the finished view and
+ * the clip (`p2`) are handed to the runtime, which attaches a long-press that restores the
+ * original URL to the clipboard.
+ */
+private fun BytecodePatchContext.installPillCopyFullLink() {
+    val attach = RuntimeCallId.CLEAN_LINKS_ATTACH_COPY_FULL
+    runCatching {
+        val label = mutableClass(PILL_OWNER).methods.singleOrNull {
+            it.name == "z" && it.returnType == "Landroid/view/View;" &&
+                it.parameterTypes.getOrNull(1)?.toString() == NATIVE_CLIP
+        } ?: error("pill label builder not found")
+        val instructions = label.implementation!!.instructions.toList()
+        if (instructions.any { it.isMethodReference(attach.encodedAbi) }) return@runCatching
+        val last = instructions.lastIndex
+        val ret = instructions[last]
+        check(ret.opcode == Opcode.RETURN_OBJECT) { "pill label builder does not end with return-object" }
+        val view = "v${(ret as OneRegisterInstruction).registerA}"
+        label.addInstructions(last, RuntimeCallEmitter.invoke(attach, "$view, p2"))
+    }.onFailure { println("[Clean Links] WARNING: Copy full link not attached: ${it.message}") }
 }

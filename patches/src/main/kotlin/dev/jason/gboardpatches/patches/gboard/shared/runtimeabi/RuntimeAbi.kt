@@ -72,6 +72,7 @@ internal enum class RuntimeCallId(internal val encodedAbi: String) {
     LEARN_WORDS_ON_WINDOW_HIDDEN("Ldev/jason/gboardpatches/extension/learnwords/LearnWordsRuntime;->onInputWindowHidden()V"),
     CLEAN_LINKS_FOR_DISPLAY("Ldev/jason/gboardpatches/extension/clipboard/links/ClipboardLinks;->forDisplay(Ljava/lang/String;)Ljava/lang/String;"),
     CLEAN_LINKS_DIRECT_PASTE_ALLOWED("Ldev/jason/gboardpatches/extension/clipboard/links/ClipboardLinks;->directPasteAllowed(Ljava/lang/Object;Z)Z"),
+    CLEAN_LINKS_ATTACH_COPY_FULL("Ldev/jason/gboardpatches/extension/clipboard/links/ClipboardLinks;->attachCopyFull(Landroid/view/View;Ljava/lang/Object;)V"),
     CLEAN_LINKS_FOR_PASTE("Ldev/jason/gboardpatches/extension/clipboard/links/ClipboardLinks;->forPaste(Ljava/lang/String;)Ljava/lang/String;"),
     BACKSPACE_NATIVE_REPEAT("Ldev/jason/gboardpatches/extension/editingaccesspoints/BackspaceRepeatHaptics;->onNativeRepeat()V"),
     AMOLED_SETTINGS_APPLY("Ldev/jason/gboardpatches/extension/amoled/AmoledSettingsRuntime;->applyPreference(Ljava/lang/Object;Ljava/lang/Object;)V"),
