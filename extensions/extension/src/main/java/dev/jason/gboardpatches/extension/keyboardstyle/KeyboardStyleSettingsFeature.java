@@ -59,6 +59,10 @@ public final class KeyboardStyleSettingsFeature implements GboardPatchesSettings
                 context, GboardPatchesFeatureAvailability.FEATURE_THEME_BUILDER)) {
             styles.add(KeyboardStyle.THEME_BUILDER);
         }
+        if (GboardPatchesFeatureAvailability.hasFeature(
+                context, GboardPatchesFeatureAvailability.FEATURE_IOS_STYLE)) {
+            styles.add(KeyboardStyle.IOS_STYLE);
+        }
         return styles.size() > 1 ? styles : Collections.emptyList();
     }
 
@@ -104,6 +108,9 @@ public final class KeyboardStyleSettingsFeature implements GboardPatchesSettings
             saved = true;
         } else if (style == KeyboardStyle.THEME_BUILDER) {
             dev.jason.gboardpatches.extension.themebuilder.KeyboardThemeRuntime.setEnabled(context, true);
+            saved = true;
+        } else if (style == KeyboardStyle.IOS_STYLE) {
+            dev.jason.gboardpatches.extension.iosstyle.IosStyleRuntime.setEnabled(context, true);
             saved = true;
         } else {
             saved = KeyboardStyleSettings.write(GboardPatchesSettings.preferences(context).edit(), style);

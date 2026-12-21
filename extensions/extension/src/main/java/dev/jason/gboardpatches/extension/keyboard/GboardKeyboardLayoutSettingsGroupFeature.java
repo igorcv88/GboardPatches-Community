@@ -58,6 +58,7 @@ public final class GboardKeyboardLayoutSettingsGroupFeature
                         new dev.jason.gboardpatches.extension.customholdpopups.GboardCustomHoldPopupsSettingsFeature(context),
                         new dev.jason.gboardpatches.extension.toolbarroundchips.GboardToolbarRoundChipsSettingsFeature(context),
                         new dev.jason.gboardpatches.extension.toolbarroundchips.GboardSmoothSuggestionsSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.iosstyle.IosStyleSettingsFeature(context),
                         new GboardFrostedGlassSettingsFeature(context)));
     }
 

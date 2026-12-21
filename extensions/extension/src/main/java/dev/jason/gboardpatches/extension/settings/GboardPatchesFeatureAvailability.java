@@ -102,6 +102,8 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.toolbar_round_chips";
     public static final String FEATURE_SMOOTH_SUGGESTIONS =
             "dev.jason.gboardpatches.feature.smooth_suggestions";
+    public static final String FEATURE_IOS_STYLE =
+            "dev.jason.gboardpatches.feature.ios_style";
 
     private static final String TAG = "GboardPatches";
 

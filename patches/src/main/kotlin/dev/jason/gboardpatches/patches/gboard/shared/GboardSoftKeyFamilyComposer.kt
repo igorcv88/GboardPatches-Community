@@ -129,6 +129,13 @@ internal enum class GboardSoftKeyFamilyFeature(
             RuntimeCallId.ICON_PACK_AFTER_SOFT_KEY_BOUND,
         ),
     ),
+    IOS_STYLE(
+        beforeOrder = null,
+        afterOrder = 700,
+        afterRuntimeCalls = listOf(
+            RuntimeCallId.IOS_STYLE_AFTER_SOFT_KEY_BOUND,
+        ),
+    ),
     TOOLBAR_ROUND_CHIPS(
         beforeOrder = null,
         afterOrder = 910,
@@ -396,6 +403,7 @@ internal fun GboardSoftKeyFamilyFeature.beforeDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
     GboardSoftKeyFamilyFeature.THEME_BUILDER,
     GboardSoftKeyFamilyFeature.ICON_PACK,
+    GboardSoftKeyFamilyFeature.IOS_STYLE,
     GboardSoftKeyFamilyFeature.TOOLBAR_ROUND_CHIPS,
     -> error("$this has no before-stock contribution")
 }
@@ -405,6 +413,7 @@ internal fun GboardSoftKeyFamilyFeature.afterDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
     GboardSoftKeyFamilyFeature.THEME_BUILDER,
     GboardSoftKeyFamilyFeature.ICON_PACK,
+    GboardSoftKeyFamilyFeature.IOS_STYLE,
     -> emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0, p1")
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,

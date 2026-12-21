@@ -10,7 +10,8 @@ public enum KeyboardStyle {
     FROSTED_GLASS("frosted", "Frosted Glass"),
     MATERIAL3_EXPRESSIVE("material3_expressive", "Material 3 Expressive"),
     EXPRESSIVE_KEYBOARD("expressive_keyboard", "Expressive Keyboard"),
-    THEME_BUILDER("theme_builder", "Theme Builder");
+    THEME_BUILDER("theme_builder", "Theme Builder"),
+    IOS_STYLE("ios_style", "iOS Style");
 
     public final String id;
     public final String title;
