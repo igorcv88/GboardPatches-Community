@@ -1,9 +1,11 @@
 # Plano de execução — porting GLYPHCHEMY → Community (Gboard 18.8.3)
 
-Data: 21/12/2026. Implementador: Sonnet, uma tarefa por sessão/commit. Este documento é a
-versão executável do *Plano mestre atualizado* (catálogo de seis blocos). **Escopo = catálogo
-do plano mestre. Não adicionar itens descobertos no upstream.** Itens marcados "Excluído" no
-plano mestre não aparecem aqui.
+Data: 21/12/2026 (rev. 2, com as decisões do usuário de 21/12). Implementador: Sonnet, em
+**rodadas cumulativas** (§3). Este documento é a versão executável do *Plano mestre atualizado*
+(catálogo de seis blocos). **Escopo = catálogo do plano mestre, completo.** Itens marcados
+"Excluído" no plano mestre não aparecem aqui.
+
+**Precedência:** instrução direta do usuário > este plano > plano mestre/handoffs > upstream.
 
 ## 0. Estado de partida
 
@@ -28,18 +30,22 @@ plano mestre não aparecem aqui.
 
 ## 1. Regras fixas (valem para todas as tarefas)
 
-- Um item do catálogo por commit; mensagem com o ID do catálogo e o que **não** foi feito.
+- Um item do catálogo por commit (mensagem com o ID e o que **não** foi feito), vários
+  commits por rodada, **uma** CI no fim da rodada (§3). Não abrir sessão nova por tarefa pequena.
 - Nunca mudar comportamento aprovado fisicamente: At-Mention (aprender/sugerir), Flick Case
   **para cima** = inverte a capitalização atual. Não exigir flick para baixo.
 - Nada de texto do usuário em logs (só metadados: pacote, IDs, contadores, estados).
-- Toda feature nova: desligada por padrão, toggle em Configurações Community, chave coberta
-  pelo backup (`GboardPatchesBackupManager`), falha de binding = feature inativa + `println`
-  de aviso no patch, nunca crash.
-- Sem dependências binárias pré-compiladas de terceiros (`.mpe`, `.dex` prontos). Portar fonte
-  ou não portar.
+- **Defaults:** preservar o default já aprovado para cada recurso (handoffs 00–04 / decisões
+  do usuário). Só um recurso novo sem decisão registrada nasce desligado. Toggle em
+  Configurações Community, chave coberta pelo backup (`GboardPatchesBackupManager`); falha de
+  binding = feature inativa + `println` de aviso no patch, nunca crash.
+- Portar **fontes**, nunca binários pré-compilados (`.mpe`, `.dex` prontos). Para C3/C4/C5 as
+  fontes existem (ver cada item); reimplementar só o que realmente faltar.
+- Temas/estilos de teclado são **alternativas selecionáveis**, nunca composição híbrida (§C0).
+  Efeitos de toque e icon packs são independentes do estilo quando compatíveis.
 - Não fazer merge, release ou tag. Não fechar/reabrir PR para disparar CI.
-- Ao terminar cada tarefa: rodar §2.6, push, esperar o CI do PR; se falhar, corrigir antes da
-  próxima tarefa.
+- Em cada commit: §2.6 nos arquivos alterados. No fim da rodada: push, CI do PR #51; se
+  falhar, corrigir antes da próxima rodada.
 
 ## 2. Receita de port (padrão Community)
 
@@ -78,15 +84,20 @@ Use como modelo os commits `f204982` (bloco 02) e `0aa7239` (AMOLED settings).
    CI executa. O Kotlin só é validado pelo CI: revisar imports e tipos com cuidado.
 7. **Testes de contrato** quando houver padrão: `patches/src/test/.../registry/*ContractTest.kt`.
 
-## 3. Ordem de execução
+## 3. Rodadas (cada uma = vários commits + uma CI no fim)
 
-| Fase | Tarefas | Pré-condição |
+| Rodada | Conteúdo | Pré-condição |
 |---|---|---|
-| A — P0 | A1–A5 | nenhuma |
-| B — fechamento 01/02 | B1–B6 | A1 |
-| C — 03–04 pendentes | C1–C9 | A1, CI verde |
-| D — bloco 05 | D1–D3 | 00–04 estabilizados **e** aprovação do usuário |
-| E — backlog final | E1–E3 | D ou liberação explícita |
+| R1 — P0 + identidade | A1, A2 (instrumentação), A4 (instrumentação), A6, B1 | nenhuma |
+| R2 — fechamento 01/02 | B2, B3, B4, B6 | R1 com CI verde |
+| R3 — estilos (infra) | C0, C2, C6 | R1 |
+| R4 — tema/ícones/efeitos | C3, C5, C4, C1 | R3 |
+| R5 — iOS + chips | C9, C8, C7 | R3 |
+| R6 — bloco 05 | D1–D3 | 00–04 estáveis + aprovação do usuário |
+| R7 — backlog | E1–E3 | liberação explícita |
+
+Entre rodadas: entregar ao usuário o MPP da CI e um roteiro de teste físico curto, com o SHA
+(A1). Correções baseadas em coleta física (A2/A4 fase 2, A3) entram na rodada seguinte à coleta.
 
 ---
 
@@ -150,6 +161,17 @@ resultado. Não há causa conhecida.
    mesmo texto controlado.
 3. Corrigir só com base na coleta. Não atribuir a causa à rede/modelo/parser sem evidência.
 
+### A6. Rambler — aviso de duração aos 600 segundos (pendência recuperada)
+Recuperar a especificação exata no handoff 00–02 antes de codificar. Pontos de código no smali
+176125038: `smali/fiu.smali` (switch que monta o aviso com a string
+`agentic_dictation_session_limit_reminder`, quantity string `0x7f120002`, duração `Lfiu;->B`,
+por volta da linha 10700, e o reset em `fX()`/`onVoiceStop`, linha ~10096);
+`smali_classes2/fep.smali` (listener do aviso). A Community sobrescreve
+`jetson_max_session_duration_seconds` em `RamblerEnhancementsSettings.override()` (opção
+"Duração máxima"). Objetivo: o aviso precisa aparecer de forma coerente com a duração
+configurada (não fixo nem ausente) e uma única vez por sessão. Teste: sessão com duração
+"Nativa" e com 15 min.
+
 ### A5. Writing Tools — Manage
 O stack (`BadTokenException` em `VoiceTools.menu`) é de build antigo; o HEAD usa
 `GboardPatchesSettingsActivity` + `EXTRA_OPEN_RAMBLER_PROMPTS`. Ação: nenhuma mudança de
@@ -179,9 +201,15 @@ Sem alterar aprender/sugerir (aprovado). Adicionar página "Gerenciar @menções
 adicionar, editar, remover) sobre `atmention/AtMentionStore.java`, no padrão de
 `RamblerSettingsPages` (`historyEntry`). Backup do store.
 
-### B4. Voice Corrections (ID 86) — import/export
-Em `RamblerSettingsPages`: exportar/importar JSON do dicionário (`RamblerMuseStatsBridge`),
-respeitando o limite de 500, com deduplicação e relatório (adicionados/ignorados).
+### B4. Voice Corrections (ID 86) — import/export **nativo**
+O Gboard 18.8.3 já tem import/export da lista de correções atrás da flag
+`enable_rambler_voice_correction_list_import_export` (`smali/ndf.smali:515`). A Community já
+declara a constante (`GboardRamblerStockPolicy.ENABLE_VOICE_CORRECTION_LIST_IMPORT_EXPORT_FLAG`,
+linha 29) e a inclui na lista de flags da linha ~63.
+1. Confirmar no smali quais telas/ações a flag habilita e se o valor forçado chega à UI nativa
+   de correções (testar a leitura com a flag em `GboardRamblerStockPolicy`).
+2. Se faltar só a flag ou a entrada de menu, corrigir isso. **Não** criar outro sistema de
+   import/export. Validar o limite de 500 e a deduplicação na rota nativa.
 
 ### B5. Remove Translate Limit (ID 92)
 Só teste físico (> 200 caracteres) após A1. Nenhum código.
@@ -189,14 +217,32 @@ Só teste físico (> 200 caracteres) após A1. Nenhum código.
 ### B6. Hidden flags nativas do 01/81 (Toolbar & Revert Extras)
 `RamblerEnhancementsSettings.override()` já força `agentic_dictation_enable_auto_parallel_retry`,
 `enable_rambler_al_toolbar_overflow_menu` e `rambler_preserve_rewritten_text_on_revert`. Conferir
-na UI se os três estão expostos e funcionam. "Direct Quick Paste"
-(`enable_system_clipboard_direct_paste_for_quick_paste`) está listado no plano mestre como
-tratado junto ao 02: adicionar o toggle no mesmo `override()`, seguindo o padrão.
+na UI se os três estão expostos e funcionam.
+**Direct Quick Paste** (`enable_system_clipboard_direct_paste_for_quick_paste`): **não ativar
+indiscriminadamente** — essa rota pode contornar o Clean Links. Requisitos:
+1. Mapear no smali o caminho da colagem rápida com a flag ligada e verificar se passa pelo hook
+   do cleaner (`features/cleanlinks/GboardCleanLinksPastePatch.kt`).
+2. Texto comum: comportamento nativo intacto. URLs elegíveis: sempre colar a versão limpa.
+3. Se a rota direta ignorar o cleaner, ou se hooka a rota direta com o mesmo cleaner, ou se a
+   flag fica desligada. Teste unitário para as duas rotas.
 
 ## Fase C — itens pendentes 03–04
 
 Para cada item: upstream @ `bd812fc` (conferir o mesmo arquivo no HEAD 1.5.11 e preferir a
 versão mais nova só se ela corrigir algo da 18.8.3).
+
+### C0. Seletor de estilo do teclado (infra, primeiro da R3)
+Expressive Keyboard (C2), Material 3 Expressive (C6), Frosted Glass (existente), iOS (C9) e os
+temas personalizados (Custom Theme existente, Theme Builder C3) são **alternativas
+selecionáveis**: um único seletor "Estilo do teclado" (`Nativo` + cada estilo), uma chave de
+preferência, coberta pelo backup. Cada runtime de estilo consulta essa chave e só atua quando
+selecionado. **Proibido** combinar estilos (um controlando teclas e outro a moldura).
+- Frosted Glass e Custom Theme já existem com toggles próprios: migrar para o seletor
+  preservando o valor atual do usuário (se Frosted estava ligado → seletor = Frosted).
+  Teste de migração.
+- Independentes do seletor (quando compatíveis com o estilo ativo): efeitos de toque (C4,
+  Key press effects) e Icon Packs (C5). Se um estilo for incompatível com um efeito, o efeito
+  fica desabilitado na UI com explicação, não removido.
 
 ### C1. Custom Hold Popups (ID 21)
 - Upstream: `src/main/kotlin/dev/srwi/gintype/patches/gboard/features/customholdpopups/*.kt`
@@ -218,42 +264,50 @@ versão mais nova só se ela corrigir algo da 18.8.3).
   mods QuickJS). Depende de `gboardFrostedGlassLifecyclePatch` (existe na Community).
 - Dividir em 3 commits: (a) runtime + enum SoftKey + toggle, só formas/cores; (b) sons e
   efeitos de toque; (c) mods QuickJS (a Community tem `extension/quickjs`: reutilizar).
-- Regra do plano mestre: é um tema **alternativo**; não excluir nem sobrepor Frosted Glass.
-  Teste: com Expressive desligado, o render dos SoftKeys fica idêntico (sem hook ativo).
+- É uma alternativa do seletor C0; não excluir nem sobrepor Frosted Glass.
+  Teste: com outro estilo selecionado, o render dos SoftKeys fica idêntico (hook inativo).
 
 ### C3. Theme Builder (ID 52)
-- Upstream: `src/main/kotlin/dev/custom/gboardpatches/patches/extras/GboardThemeStudioPatch.kt`
-  (104 LOC); runtime `src/main/java/dev/custom/gboardpatches/ui/KeyboardThemeRuntime.java`,
+- Fontes (portar integralmente, licença e cabeçalhos preservados):
+  `src/main/kotlin/dev/custom/gboardpatches/patches/extras/GboardThemeStudioPatch.kt` (104 LOC) e
+  `src/main/java/dev/custom/gboardpatches/ui/` → `KeyboardThemeRuntime.java`,
   `KeyboardThemeStudioActivity.java` (1,6k), `ColorWheelDialog.java`, `KeySkin.java`.
-- **Bloqueio de política**: o upstream usa `extendWith("extensions/colorwheel.dex")`, um binário.
-  Portar só a partir da fonte Java (`ColorWheelDialog.java` está no repo).
+- O upstream carrega `extensions/colorwheel.dex` via `extendWith`. **Não** usar o binário:
+  compilar `ColorWheelDialog.java` da fonte no módulo `extensions/extension`. Antes, listar as
+  classes que existem dentro do `.dex` (`dexdump`/`baksmali` em `/tmp`) e conferir que todas têm
+  fonte; reimplementar só o que faltar.
 - Hook upstream: `SoftKeyView.A(SoftKeyDef)V` → `applyKey(View, Object)`. Na Community, usar
-  uma entrada SoftKey (afterRuntimeCalls), não o hook direto.
+  uma entrada SoftKey (afterRuntimeCalls), não o hook direto. Atua só quando o seletor C0 está
+  em "Tema personalizado/Theme Builder".
 - Atividade: registrar no manifesto via o padrão Community (ver como
   `GboardTilePreferencesActivity` é declarada).
 
 ### C4. Glass Press Effect (ID 54)
-- Upstream: `features/immersive/GboardGlassPatches.kt` → classe
-  `Lapp/immersivekeyboard/extension/PressEffect;`, que **só existe no binário**
-  `src/main/extensions/immersive-keyboard.mpe` (GPLv3, JacksonJones2003/immersive-keyboard-patches).
-- Bloqueado pela regra "sem binários". Opções para o usuário decidir: (a) obter a fonte no
-  repositório original (host github.com) e portar; (b) reimplementar o efeito (bloom + dip das
-  teclas vizinhas) em `extension/glasspress/`, com hook de toque no `InputView.dispatchTouchEvent`
-  (fingerprint `InputViewDispatchTouchFingerprint` do upstream). **Não iniciar sem decisão.**
-- Deve ser um efeito independente e selecionável (plano mestre).
+- Fonte original (GPLv3): `JacksonJones2003/immersive-keyboard-patches`,
+  `extensions/extension/src/main/java/app/immersivekeyboard/extension/PressEffect.java`
+  (294 LOC, só APIs Android: `onTouch(View, MotionEvent)` e `draw(View, Canvas)`). Patch de
+  referência: `patches/src/main/kotlin/app/immersivekeyboard/patches/gboard/GlassPressEffectPatch.kt`
+  (+ `Fingerprints.kt`: `InputView.dispatchTouchEvent(MotionEvent)Z` na entrada e
+  `dispatchDraw` logo após a chamada ao super).
+- Destino: `extension/glasspress/PressEffect.java` (pacote Community, cabeçalho GPLv3 e origem).
+- **Conflito a tratar:** a Community já hooka `InputView.dispatchTouchEvent`
+  (`features/shiftdelete/GboardShiftDeleteBytecodePatch.kt`). O efeito é só observador: inserir a
+  chamada na entrada, sem consumir o evento, e garantir que a ordem com o ShiftDelete não muda o
+  comportamento dele (teste de contrato com os dois patches).
+- Efeito independente e selecionável (toggle próprio), compatível com qualquer estilo C0 que
+  não desenhe por cima do `dispatchDraw`.
 
 ### C5. Keyboard Icon Packs (ID 65)
-- Upstream: `dev/custom/gboardpatches/patches/extras/KeyboardIconPackPatch.kt` (74 LOC),
-  `ui/KeyboardIconPackRuntime.java`. Depende do Theme Builder no upstream; na Community deve ser
-  **independente** do tema (plano mestre): mover a dependência compartilhada (render de ícone)
-  para uma entrada SoftKey própria, sem exigir C3.
-- Mesmo bloqueio do `colorwheel.dex` → usar a fonte.
+- Fontes: `dev/custom/gboardpatches/patches/extras/KeyboardIconPackPatch.kt` (74 LOC),
+  `ui/KeyboardIconPackRuntime.java`. Mesmo tratamento do `colorwheel.dex` de C3.
+- Independente do estilo C0: o upstream depende do Theme Builder; separar o render de ícone em
+  entrada SoftKey própria, sem exigir C3. Teste: icon pack ativo com estilo Nativo e com
+  Frosted.
 
 ### C6. Material 3 Expressive Look (ID 70)
 - Upstream: `features/expressivelook/GboardExpressiveLookPatch.kt` (197 LOC; alvos `Lqgi;`,
   `Lrfo;->t`; conferir no smali) + `extension/expressivelook/` (394 LOC).
-- Tema alternativo: mutuamente compatível com C2 (definir precedência: se os dois estiverem
-  ligados, C2 vence nos SoftKeys e C6 só na moldura; documentar no toggle).
+- Alternativa do seletor C0 (exclusiva com C2, Frosted, iOS e temas personalizados).
 
 ### C7. Smooth Suggestion Animations (ID 101) e C8. Toolbar Round Chips (ID 119)
 - Compartilham a infra: `features/toolbarroundchips/` (130 LOC; alvos `Laajh;`, `Laalq;`) e
@@ -264,20 +318,25 @@ versão mais nova só se ela corrigir algo da 18.8.3).
 - Risco: a Community já ajustou a aparência dos chips de sugestão (#47, "suggestion-chip
   appearance"). Teste visual obrigatório com Frosted Glass e AMOLED.
 
-### C9. Estilo iOS (ID 132)
-- Upstream: `features/ioslayout/GboardIosQwertyLayoutPatch.kt` (resource patch, troca XML de
-  layout) — 524 LOC no diretório, que também contém o flick japonês (**excluído**: ID 133).
-- Restrição do plano mestre: "geometria, feedback e integração com correção nativa, **sem
-  remapeamento**". Portar só a geometria/posição do globo e as páginas de símbolos;
-  não alterar o mapeamento de teclas. Depende do refresh de cache das definições de teclado
-  (ver o comentário no `GboardPatchRegistry.kt` do upstream, perto de `iOS QWERTY layout`).
-- Conferir a convivência com English QWERTY Flick Case (aprovado).
+### C9. Estilo iOS (ID 132) — escopo completo
+Alternativa do seletor C0. **Não** se reduz a troca de XML. Inclui:
+1. **Proporções e espaçamento** das teclas e das fileiras; **altura do corpo alfabético**;
+   posição do globo e páginas de símbolos "123"/"#+=". Fonte de geometria:
+   `features/ioslayout/GboardIosQwertyLayoutPatch.kt` (resource patch; ignorar a parte do flick
+   japonês, ID 133 excluído). Depende do refresh de cache das definições de teclado (comentário
+   perto de `iOS QWERTY layout` no `GboardPatchRegistry.kt` do upstream).
+2. **Feedback visual** de toque no estilo iOS (popup/realce da tecla), via entrada SoftKey e o
+   mesmo ponto de toque de C4 (observador, sem consumir eventos).
+3. **Integração com a correção nativa de toque**: as áreas de toque precisam acompanhar a nova
+   geometria para o modelo espacial do Gboard continuar correto. Verificar no smali onde o
+   Gboard calcula os limites de tecla para o decodificador e garantir que vêm do layout
+   (não de constantes). Teste de regressão: taxa de autocorreção igual em texto controlado.
+4. Preservar **mapeamento e funções existentes** (sem remapear teclas; Flick Case para cima,
+   long-press, Shift+Backspace, cursor trackpad, top row intactos).
 
-### C10. Conferência do Flick Case (ID 40) no código atual
-O commit `514ca7a` (bloco 03) adicionou "deslizar para baixo força minúscula" ao pointer patch.
-O plano mestre diz para não exigir flick para baixo. Ação: (1) teste unitário confirmando que o
-flick para cima continua chamando `jasondevToggleAsciiCase`; (2) colocar o slide-down atrás de um
-toggle desligado por padrão, ou revertê-lo. Perguntar ao usuário antes de escolher.
+### C10. Flick Case (ID 40) — **concluído** (`8411bac`)
+Revertido o slide-down: patches e teste restaurados ao estado aprovado (= `main`). Flick para
+cima inverte a capitalização; slide-down nativo intocado. Sem toggle novo.
 
 ## Fase D — bloco 05 (somente após aprovação explícita)
 
@@ -316,9 +375,10 @@ aprovação.
 - [ ] Item e ID do catálogo citados; nada fora do catálogo
 - [ ] Alvos obfuscados conferidos no smali 176125038
 - [ ] ABI via `RuntimeCallId`; sem `invoke-static` cru
-- [ ] Toggle desligado por padrão, PT-BR, backup coberto
-- [ ] `javac` local OK; teste unitário escrito; CI verde
+- [ ] Default aprovado preservado (novo sem decisão = desligado), PT-BR, backup coberto
+- [ ] Estilos só via seletor C0; efeitos/ícones independentes
+- [ ] `javac` local OK por commit; teste unitário escrito; CI verde no fim da rodada
 - [ ] Logs só com metadados
-- [ ] Comportamentos aprovados intactos (At-Mention, Flick para cima)
+- [ ] Comportamentos aprovados intactos (At-Mention, Flick para cima, sem slide-down)
 - [ ] "Não implementado e por quê" no commit/PR
 - [ ] Roteiro de teste físico para o usuário, com o SHA do build (A1)
