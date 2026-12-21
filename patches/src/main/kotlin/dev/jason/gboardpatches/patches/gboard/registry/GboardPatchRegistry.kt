@@ -7,6 +7,7 @@ import dev.jason.gboardpatches.patches.gboard.features.hidelongpressaccents.gboa
 import dev.jason.gboardpatches.patches.gboard.features.atmention.gboardAtMentionSuggestionStripPatch
 import dev.jason.gboardpatches.patches.gboard.features.cleanlinks.gboardCleanLinksPastePatch
 import dev.jason.gboardpatches.patches.gboard.features.amoledsettings.gboardAmoledSettingsPatch
+import dev.jason.gboardpatches.patches.gboard.features.expressivelook.gboardExpressiveLookPatch
 import dev.jason.gboardpatches.patches.gboard.features.backspacehaptics.gboardBackspaceRepeatHapticsPatch
 import dev.jason.gboardpatches.patches.gboard.features.learntypedwords.gboardLearnTypedWordsPatch
 import dev.jason.gboardpatches.patches.gboard.features.translatelimit.gboardTranslateLimitPatch
@@ -232,6 +233,7 @@ val gboardEditingAccessPointsPatch = gboardPublicResourcePatch(
         gboardAtMentionSuggestionStripPatch,
         gboardLearnTypedWordsPatch,
         gboardAmoledSettingsPatch,
+        gboardExpressiveLookPatch,
         gboardBackspaceRepeatHapticsPatch,
         gboardAccessPointContributions1803Patch,
     )

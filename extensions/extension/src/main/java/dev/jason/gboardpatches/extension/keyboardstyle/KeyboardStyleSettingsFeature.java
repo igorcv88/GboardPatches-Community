@@ -47,6 +47,10 @@ public final class KeyboardStyleSettingsFeature implements GboardPatchesSettings
                 context, GboardPatchesFeatureAvailability.FEATURE_FROSTED_GLASS)) {
             styles.add(KeyboardStyle.FROSTED_GLASS);
         }
+        if (GboardPatchesFeatureAvailability.hasFeature(
+                context, GboardPatchesFeatureAvailability.FEATURE_EXPRESSIVE_LOOK)) {
+            styles.add(KeyboardStyle.MATERIAL3_EXPRESSIVE);
+        }
         return styles.size() > 1 ? styles : Collections.emptyList();
     }
 

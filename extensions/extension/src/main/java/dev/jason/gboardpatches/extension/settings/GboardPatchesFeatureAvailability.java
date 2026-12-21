@@ -88,6 +88,8 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.custom_theme";
     public static final String FEATURE_FROSTED_GLASS =
             "dev.jason.gboardpatches.feature.frosted_glass";
+    public static final String FEATURE_EXPRESSIVE_LOOK =
+            "dev.jason.gboardpatches.feature.expressive_look";
 
     private static final String TAG = "GboardPatches";
 

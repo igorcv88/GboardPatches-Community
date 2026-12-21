@@ -7,7 +7,8 @@ package dev.jason.gboardpatches.extension.keyboardstyle;
  */
 public enum KeyboardStyle {
     NATIVE("native", "Native Gboard"),
-    FROSTED_GLASS("frosted", "Frosted Glass");
+    FROSTED_GLASS("frosted", "Frosted Glass"),
+    MATERIAL3_EXPRESSIVE("material3_expressive", "Material 3 Expressive");
 
     public final String id;
     public final String title;
