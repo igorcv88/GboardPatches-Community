@@ -1,0 +1,133 @@
+package dev.jason.gboardpatches.extension.rambler;
+
+import android.inputmethodservice.InputMethodService;
+import android.text.InputType;
+import android.util.Log;
+import android.view.inputmethod.EditorInfo;
+
+import java.lang.ref.WeakReference;
+import java.util.Objects;
+
+/**
+ * Live editor identity for Rambler dictation.
+ *
+ * <p>{@code AgenticDictationExtension.onActivateInternal(EditorInfo)} is not re-run when the
+ * user switches apps while the extension stays active, so the EditorInfo it received can belong
+ * to a previous app (observed: ChatGPT dictation attributed to com.termux). The authoritative
+ * source is the InputMethodService itself: {@code onStartInputView} (hooked on the reviewed
+ * 18.8.3 owner, the same target used by Clipboard search and Manual incognito) records the
+ * service, and {@link InputMethodService#getCurrentInputEditorInfo()} is read live whenever an
+ * identity is needed. The extension's own EditorInfo is only a last-resort fallback.</p>
+ *
+ * <p>Only identity metadata (package, field id, input class/variation, action) is kept or
+ * logged. No dictated text.</p>
+ */
+public final class RamblerEditorSession {
+    static final String TAG = "RamblerSession";
+
+    /** Immutable snapshot of the fields that identify one editor. */
+    static final class Identity {
+        final String packageName;
+        final int fieldId;
+        final int inputType;
+        final int imeOptions;
+        final String fieldName;
+        final EditorInfo info;
+
+        private Identity(EditorInfo info) {
+            this.info = info;
+            this.packageName = info.packageName;
+            this.fieldId = info.fieldId;
+            this.inputType = info.inputType;
+            this.imeOptions = info.imeOptions;
+            this.fieldName = info.fieldName;
+        }
+
+        static Identity of(EditorInfo info) {
+            return info == null ? null : new Identity(info);
+        }
+
+        /** A Gboard RELOAD of the same field recreates EditorInfo; flags may churn, identity not. */
+        boolean sameEditor(Identity other) {
+            if (other == null) return false;
+            if (other == this || other.info == info) return true;
+            if (!Objects.equals(packageName, other.packageName)) return false;
+            int mask = InputType.TYPE_MASK_CLASS | InputType.TYPE_MASK_VARIATION;
+            return fieldId == other.fieldId
+                    && (inputType & mask) == (other.inputType & mask)
+                    && (imeOptions & EditorInfo.IME_MASK_ACTION) == (other.imeOptions & EditorInfo.IME_MASK_ACTION)
+                    && Objects.equals(fieldName, other.fieldName);
+        }
+
+        /** Metadata only: never text. */
+        String describe() {
+            return (packageName == null ? "<null>" : packageName) + "#" + fieldId
+                    + " type=0x" + Integer.toHexString(inputType)
+                    + " action=" + (imeOptions & EditorInfo.IME_MASK_ACTION);
+        }
+    }
+
+    private static volatile WeakReference<InputMethodService> service = new WeakReference<>(null);
+    private static volatile Identity lastStarted;
+    private static volatile Identity lastActivated;
+
+    private RamblerEditorSession() {
+    }
+
+    /** Hook: exit of InputMethodService.onStartInputView(EditorInfo, boolean). */
+    public static void onInputViewStarted(Object receiver) {
+        try {
+            if (receiver instanceof InputMethodService ims) {
+                service = new WeakReference<>(ims);
+                lastStarted = Identity.of(ims.getCurrentInputEditorInfo());
+                if (lastStarted != null) RamblerEnhancementsSettings.activePackage = lastStarted.packageName;
+            }
+        } catch (Throwable throwable) {
+            log("onInputViewStarted failed: " + throwable.getClass().getSimpleName());
+        }
+    }
+
+    /** Fallback source only: the extension's EditorInfo can be stale after app switches. */
+    static void onExtensionActivate(EditorInfo info) {
+        lastActivated = Identity.of(info);
+    }
+
+    /** Best live identity of the focused editor: service, then onStartInputView, then extension. */
+    static Identity current() {
+        InputMethodService ims = service.get();
+        if (ims != null) {
+            try {
+                Identity live = Identity.of(ims.getCurrentInputEditorInfo());
+                if (live != null && live.packageName != null) return live;
+            } catch (Throwable ignored) {
+                // Fall through to snapshots.
+            }
+        }
+        Identity started = lastStarted;
+        return started != null ? started : lastActivated;
+    }
+
+    static String currentPackage() {
+        Identity id = current();
+        return id == null ? null : id.packageName;
+    }
+
+    static void log(String message) {
+        try {
+            Log.i(TAG, message);
+        } catch (Throwable ignored) {
+            // Never propagate logging errors.
+        }
+    }
+
+    // Test seams.
+    static void resetForTesting() {
+        service = new WeakReference<>(null);
+        lastStarted = null;
+        lastActivated = null;
+    }
+
+    static void setStartedForTesting(EditorInfo info) {
+        lastStarted = Identity.of(info);
+    }
+}

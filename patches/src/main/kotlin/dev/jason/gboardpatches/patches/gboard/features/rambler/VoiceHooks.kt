@@ -13,6 +13,9 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMuta
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import dev.jason.gboardpatches.patches.gboard.features.manualincognito.GboardManualIncognitoTargets
+import dev.jason.gboardpatches.patches.gboard.shared.applyVoidExitLifecycleDelegate
+import dev.jason.gboardpatches.patches.gboard.shared.findMutableMethodOrThrow
 
 internal fun installVoiceTools(context: BytecodePatchContext) = with(RamblerDynamicResolver) {
     val agentic = resolveAgenticExtension(context)
@@ -28,6 +31,7 @@ internal fun installVoiceTools(context: BytecodePatchContext) = with(RamblerDyna
     installCommitPipelineHook(pipeline)
     installVoiceLifecycleStatsHooks(lifecycle)
     installExtensionActivateHook(activate)
+    installEditorLifecycleHook(context)
     installPerAppCustomInstructionHook(bundle)
     val configClass = context.mutableClassDefBy("Ldev/jason/gboardpatches/extension/rambler/RamblerDynamicConfig;")
     configClass.methods.removeAll { it.name == "<clinit>" }
@@ -87,6 +91,7 @@ internal fun installVoiceTools(context: BytecodePatchContext) = with(RamblerDyna
     putStr("AGENTIC_EDITOR_INFO_FIELD", bundle.editorInfoField)
     putStr("PCN_GET_EDITOR_INFO_METHOD", pipeline.pcnGetEditorInfoMethod)
     putStr("PCN_PERFORM_ACTION_METHOD", pipeline.pcnPerformActionMethod)
+    putStr("PCN_INTERFACE_CLASS", spacing.pcnType.removePrefix("L").removeSuffix(";").replace('/', '.'))
     sb.appendLine("return-void")
     clinit.addInstructions(0, sb.toString().trimIndent())
     configClass.methods.add(clinit)
@@ -99,6 +104,17 @@ internal fun installExtensionActivateHook(targets: ActivateHookTargets) {
         0,
         "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_EXTENSION_ACTIVATE, "p0 .. p1")}",
     )
+}
+
+/**
+ * Live editor identity: the AgenticDictationExtension's onActivateInternal(EditorInfo) does not
+ * re-run on app switches while the extension stays active. Reuse the reviewed 18.8.3
+ * InputMethodService onStartInputView target (Clipboard search, Manual incognito) so the runtime
+ * can read getCurrentInputEditorInfo() for each dictation.
+ */
+internal fun installEditorLifecycleHook(context: BytecodePatchContext) {
+    context.findMutableMethodOrThrow(GboardManualIncognitoTargets.onStartInputView)
+        .applyVoidExitLifecycleDelegate(RuntimeCallId.RAMBLER_ON_INPUT_VIEW_STARTED, "p0 .. p0")
 }
 
 internal fun installCommitPipelineHook(targets: CommitPipelineTargets) {
@@ -122,13 +138,16 @@ internal fun installVoiceLifecycleStatsHooks(targets: VoiceLifecycleTargets) {
         0,
         "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_LISTENING_STOP, "")}",
     )
+    // onVoiceStop is the normal end of recognition and precedes the final result: it must not
+    // invalidate that result. onVoiceError can be followed by a native retry/cache delivery.
+    // Only abortVoiceSession (native ABORT_COMPOSING) is an effective cancellation.
     targets.onVoiceStopMethod.addInstructions(
         0,
-        "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CANCEL, "")}",
+        "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_VOICE_STOP, "")}",
     )
     targets.onVoiceErrorMethod.addInstructions(
         0,
-        "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CANCEL, "")}",
+        "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_VOICE_ERROR, "")}",
     )
     targets.abortVoiceSessionMethod.addInstructions(
         0,

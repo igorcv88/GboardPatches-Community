@@ -34,4 +34,6 @@ final class RamblerDynamicConfig {
     public static String AGENTIC_EDITOR_INFO_FIELD = "h";
     public static String PCN_GET_EDITOR_INFO_METHOD = "k";
     public static String PCN_PERFORM_ACTION_METHOD = "y";
+    /** Binary name of the connection interface that declares the EditorInfo getter. */
+    public static String PCN_INTERFACE_CLASS = "";
 }

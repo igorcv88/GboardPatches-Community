@@ -261,9 +261,11 @@ public final class RamblerCustomInstructionRules {
                     ctx = (Context) rawCtx;
                 }
             }
-            String packageName = null;
+            // The extension's EditorInfo field is written by onActivateInternal, which does not
+            // re-run on app switches while the extension stays active: prefer the live identity.
+            String packageName = RamblerEditorSession.currentPackage();
             Field editorField = cachedEditorInfoField;
-            if (editorField != null) {
+            if (packageName == null && editorField != null) {
                 Object rawEditor = editorField.get(agenticExtension);
                 if (rawEditor instanceof EditorInfo) {
                     packageName = ((EditorInfo) rawEditor).packageName;
