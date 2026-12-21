@@ -36,4 +36,6 @@ final class RamblerDynamicConfig {
     public static String PCN_PERFORM_ACTION_METHOD = "y";
     /** Binary name of the connection interface that declares the EditorInfo getter. */
     public static String PCN_INTERFACE_CLASS = "";
+    /** Patch bundle version (includes the commit SHA in review builds); set by the patch. */
+    public static String BUILD_VERSION = "dev";
 }

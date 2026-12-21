@@ -91,6 +91,7 @@ internal fun installVoiceTools(context: BytecodePatchContext) = with(RamblerDyna
     putStr("AGENTIC_EDITOR_INFO_FIELD", bundle.editorInfoField)
     putStr("PCN_GET_EDITOR_INFO_METHOD", pipeline.pcnGetEditorInfoMethod)
     putStr("PCN_PERFORM_ACTION_METHOD", pipeline.pcnPerformActionMethod)
+    putStr("BUILD_VERSION", dev.jason.gboardpatches.patches.shared.Constants.GBOARD_PATCH_VERSION)
     putStr("PCN_INTERFACE_CLASS", spacing.pcnType.removePrefix("L").removeSuffix(";").replace('/', '.'))
     sb.appendLine("return-void")
     clinit.addInstructions(0, sb.toString().trimIndent())

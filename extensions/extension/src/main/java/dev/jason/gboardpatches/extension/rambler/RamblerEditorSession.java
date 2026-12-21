@@ -70,6 +70,7 @@ public final class RamblerEditorSession {
     private static volatile WeakReference<InputMethodService> service = new WeakReference<>(null);
     private static volatile Identity lastStarted;
     private static volatile Identity lastActivated;
+    private static volatile boolean buildLogged;
 
     private RamblerEditorSession() {
     }
@@ -77,6 +78,14 @@ public final class RamblerEditorSession {
     /** Hook: exit of InputMethodService.onStartInputView(EditorInfo, boolean). */
     public static void onInputViewStarted(Object receiver) {
         try {
+            if (!buildLogged) {
+                buildLogged = true;
+                try {
+                    Log.i("GboardPatchesBuild", "build=" + RamblerDynamicConfig.BUILD_VERSION);
+                } catch (Throwable ignored) {
+                    // Logging must never break the IME.
+                }
+            }
             if (receiver instanceof InputMethodService ims) {
                 service = new WeakReference<>(ims);
                 lastStarted = Identity.of(ims.getCurrentInputEditorInfo());
