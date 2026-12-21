@@ -1,0 +1,102 @@
+package dev.jason.gboardpatches.extension.keyboardstyle;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Build;
+
+import dev.jason.gboardpatches.extension.frostedglass.GboardFrostedGlassSettings;
+import dev.jason.gboardpatches.extension.settings.GboardPatchesFeatureAvailability;
+import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
+import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * "Keyboard style": one place to pick the keyboard's look. Styles are alternatives, so choosing
+ * one switches the others off; per-style options stay on the style's own page.
+ */
+public final class KeyboardStyleSettingsFeature implements GboardPatchesSettingsContract.Feature {
+    private static final String TITLE = "Keyboard style";
+    private static final String SUMMARY = "Pick one look for the keyboard. Only the selected style is drawn.";
+
+    public KeyboardStyleSettingsFeature(Context ignored) {
+    }
+
+    @Override
+    public String getEntryTitle() {
+        return TITLE;
+    }
+
+    @Override
+    public String getEntrySummary() {
+        return SUMMARY;
+    }
+
+    @Override
+    public boolean isAvailable(Context context) {
+        return !available(context).isEmpty();
+    }
+
+    /** Styles whose patch is present on this Gboard (Native is always offered). */
+    static List<KeyboardStyle> available(Context context) {
+        List<KeyboardStyle> styles = new ArrayList<>();
+        styles.add(KeyboardStyle.NATIVE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && GboardPatchesFeatureAvailability.hasFeature(
+                context, GboardPatchesFeatureAvailability.FEATURE_FROSTED_GLASS)) {
+            styles.add(KeyboardStyle.FROSTED_GLASS);
+        }
+        return styles.size() > 1 ? styles : Collections.emptyList();
+    }
+
+    @Override
+    public GboardPatchesSettingsContract.Screen buildScreen(GboardPatchesSettingsContract.FeatureHost host) {
+        Context context = host.getContext();
+        SharedPreferences preferences = GboardPatchesSettings.preferences(context);
+        List<KeyboardStyle> styles = available(context);
+        KeyboardStyle current = KeyboardStyleSettings.effective(
+                preferences, GboardFrostedGlassSettings.readEnabled(preferences));
+        String[] labels = new String[styles.size()];
+        String[] values = new String[styles.size()];
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = styles.get(i).title;
+            values[i] = styles.get(i).id;
+        }
+        List<GboardPatchesSettingsContract.Row> rows = new ArrayList<>();
+        rows.add(new GboardPatchesSettingsContract.SelectorRow(TITLE,
+                "Example: choose Frosted Glass to blur the keyboard; Native restores stock Gboard.",
+                current.title, true,
+                () -> GboardPatchesSettingsContract.showChoiceDialog(host, TITLE, labels, values,
+                        current.id, null, null, value -> select(host, context, KeyboardStyle.fromId(value)))));
+        rows.add(new GboardPatchesSettingsContract.InfoRow("Per-style options",
+                "Blur, transparency and other settings stay on each style's own page.", true));
+        return new GboardPatchesSettingsContract.Screen(TITLE, "Gboard Patches", TITLE, SUMMARY,
+                Collections.emptyList(),
+                Collections.singletonList(new GboardPatchesSettingsContract.Section("Style", rows)),
+                GboardPatchesSettingsContract.RefreshPolicy.none(),
+                GboardPatchesSettingsContract.PanelStyle.FLAT);
+    }
+
+    private static void select(GboardPatchesSettingsContract.FeatureHost host, Context context,
+            KeyboardStyle style) {
+        if (style == null) {
+            return;
+        }
+        boolean saved = style == KeyboardStyle.FROSTED_GLASS
+                ? GboardFrostedGlassSettings.writeEnabled(context, true)
+                : KeyboardStyleSettings.write(GboardPatchesSettings.preferences(context).edit(), style);
+        if (!saved) {
+            GboardPatchesSettingsContract.showMessage(host, "Could not save the keyboard style");
+            return;
+        }
+        GboardPatchesSettingsContract.refresh(host);
+        if (host instanceof GboardPatchesSettingsContract.Host) {
+            try {
+                ((GboardPatchesSettingsContract.Host) host).requestTargetRestart();
+            } catch (Throwable ignored) {
+                // The next keyboard lifecycle picks up the persisted style.
+            }
+        }
+    }
+}

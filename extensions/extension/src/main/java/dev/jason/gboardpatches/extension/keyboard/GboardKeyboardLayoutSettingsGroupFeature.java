@@ -51,6 +51,7 @@ public final class GboardKeyboardLayoutSettingsGroupFeature
                         new GboardRoundedKeyboardSettingsFeature(context),
                         new GboardAccessPointCountSettingsFeature(context),
                         new GboardCustomThemeSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.keyboardstyle.KeyboardStyleSettingsFeature(context),
                         new GboardFrostedGlassSettingsFeature(context)));
     }
 
