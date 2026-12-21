@@ -67,10 +67,47 @@ public final class GboardRamblerStockPolicy {
                     ENABLE_RAMBLER_AL_TOOLBAR_FLAG,
                     ENABLE_AGENTIC_DICTATION_FLAG)));
 
+    private static final Set<String> TOOLS = new HashSet<>(Arrays.asList(
+            "jetson_surrounding_text_length_limit",
+            "jetson_max_session_duration_seconds",
+            "agentic_dictation_enable_auto_parallel_retry",
+            "enable_pcm_audio_caching_for_offline_fallback",
+            "jetson_defer_error_propagation_on_network_failure",
+            "jetson_enable_cursor_awareness",
+            "jetson_send_only_selected_text_if_present",
+            "jetson_reselect_after_edit",
+            "enable_rambler_al_toolbar_overflow_menu",
+            "rambler_preserve_rewritten_text_on_revert",
+            "agentic_dictation_enable_app_info_context"));
+
     private GboardRamblerStockPolicy() {
     }
 
+    /** Phase 0 diagnostics: recovery-relevant flags whose effective value is logged once. */
+    private static final Set<String> OBSERVED = new HashSet<>(Arrays.asList(
+            "agentic_dictation_ignore_start_of_speech",
+            "agentic_dictation_max_server_retries",
+            "jetson_no_network_fallback_strategy",
+            "agentic_dictation_cancel_dictation_on_voice_unavailable_field",
+            "agentic_dictation_persist_ui_on_keyboard_switch",
+            "agentic_dictation_show_interrupt_error_message_upon_deactivation",
+            "jetson_lite_asr_completion_timeout_seconds",
+            "jetson_timeout_warning_seconds"));
+    private static final Set<String> LOGGED = Collections.synchronizedSet(new HashSet<String>());
+
     public static Object maybeForceStockRouteValue(String flagName, Object originalResult) {
+        Object result = forceStockRouteValue(flagName, originalResult);
+        if ((OBSERVED.contains(flagName) || TOOLS.contains(flagName)
+                || AGENTIC_DICTATION_DEACTIVATION_DELAY_MS_FLAG.equals(flagName))
+                && LOGGED.add(flagName)) {
+            RamblerEditorSession.log("flag " + flagName + " effective=" + result
+                    + (java.util.Objects.equals(result, originalResult) ? "" : " native=" + originalResult));
+        }
+        return result;
+    }
+
+    private static Object forceStockRouteValue(String flagName, Object originalResult) {
+        if (TOOLS.contains(flagName)) return RamblerEnhancementsSettings.override(flagName, originalResult);
         if (ENABLE_AGENTIC_DICTATION_FLAG.equals(flagName)) {
             return originalResult instanceof Boolean
                             && GboardRamblerOfficialSelectionRuntime
@@ -106,7 +143,7 @@ public final class GboardRamblerStockPolicy {
     }
 
     public static boolean isTargetFlagName(String flagName) {
-        return BOOLEAN_STOCK_ROUTE_FLAGS.contains(flagName)
+        return TOOLS.contains(flagName) || BOOLEAN_STOCK_ROUTE_FLAGS.contains(flagName)
                 || USER_FEATURE_CACHE_FEATURES_FLAG.equals(flagName)
                 || INPUT_ACTIONS_PROCESSOR_PARAMS_FLAG.equals(flagName)
                 || AD_ACTIVATION_TYPE_FLAG.equals(flagName)

@@ -190,6 +190,9 @@ internal fun gboardFlagFamilyFeaturePatch(
 
     execute {
         GboardFlagFamilyFeatureSelections.add(this, feature.spec)
+        if (feature == GboardFlagFamilyFeature.AI_WRITING_TOOLS) {
+            dev.jason.gboardpatches.patches.gboard.features.rambler.installCommunityWriting(this)
+        }
     }
 }
 

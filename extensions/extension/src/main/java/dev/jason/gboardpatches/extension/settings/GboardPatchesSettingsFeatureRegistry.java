@@ -25,6 +25,8 @@ public final class GboardPatchesSettingsFeatureRegistry {
     public static List<GboardPatchesSettingsContract.Feature> features(Context context) {
         List<GboardPatchesSettingsContract.Feature> features =
                 new ArrayList<GboardPatchesSettingsContract.Feature>();
+        addIfAvailable(context, features,
+                dev.jason.gboardpatches.extension.rambler.RamblerSettingsPages.rootFeature());
         addIfAvailable(context, features, new GboardAiVoiceSettingsGroupFeature(context));
         addIfAvailable(context, features, new GboardKeyboardToolsSettingsGroupFeature(context));
         addIfAvailable(context, features, new GboardKeyboardLayoutSettingsGroupFeature(context));

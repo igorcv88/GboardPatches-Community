@@ -39,6 +39,17 @@ public final class GboardKeyboardLayoutSettingsGroupFeature
                 GboardSettingsText.get(context,
                         R.string.gboard_patches_group_keyboard_empty_summary),
                 Arrays.asList(
+                        new dev.jason.gboardpatches.extension.keyboardstyle.KeyboardStyleSettingsFeature(context),
+                        new GboardFrostedGlassSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.expressive.GboardExpressiveKeyboardFeature(context),
+                        new dev.jason.gboardpatches.extension.themebuilder.ThemeBuilderSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.iosstyle.IosStyleSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.iconpack.IconPackSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.customholdpopups.GboardCustomHoldPopupsSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.toolbarroundchips.GboardToolbarRoundChipsSettingsFeature(context),
+                        new dev.jason.gboardpatches.extension.toolbarroundchips.GboardSmoothSuggestionsSettingsFeature(context),
+                        new GboardCustomThemeSettingsFeature(context),
+                        new GboardRoundedKeyboardSettingsFeature(context),
                         new GboardSpacebarLogoSettingsFeature(context),
                         new GboardFlowModeSettingsFeature(context),
                         new GboardCloseProactiveSuggestionsSettingsFeature(context),
@@ -48,10 +59,7 @@ public final class GboardKeyboardLayoutSettingsGroupFeature
                         new GboardSymbolFooterOrderSettingsFeature(context),
                         new GboardSplitKeyboardSettingsFeature(context),
                         new GboardAccessibilityLayoutSettingsFeature(context),
-                        new GboardRoundedKeyboardSettingsFeature(context),
-                        new GboardAccessPointCountSettingsFeature(context),
-                        new GboardCustomThemeSettingsFeature(context),
-                        new GboardFrostedGlassSettingsFeature(context)));
+                        new GboardAccessPointCountSettingsFeature(context)));
     }
 
     @Override

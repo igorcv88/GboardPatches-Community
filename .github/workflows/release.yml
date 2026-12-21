@@ -130,7 +130,8 @@ jobs:
           } > release-notes.md
           python3 tools/release_bundle.py metadata --repository "$GITHUB_REPOSITORY" \
             --version "$VERSION" --notes release-notes.md --output release/patches-bundle.json
-          (cd release && sha256sum "patches-$VERSION.mpp" patches-bundle.json > SHA256SUMS.txt)
+          cp patches-list.json release/patches-list.json
+          (cd release && sha256sum "patches-$VERSION.mpp" patches-bundle.json patches-list.json > SHA256SUMS.txt)
           git diff --check
 
       - name: Publish only to GitHub Releases
@@ -163,7 +164,14 @@ jobs:
         if: ${{ !inputs.prerelease }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/publish_source_metadata.py publish "$GITHUB_REPOSITORY" release/patches-bundle.json
+        run: |
+          python3 tools/publish_source_metadata.py publish "$GITHUB_REPOSITORY" release/patches-bundle.json
+          branch=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+          test "$(gh api "repos/$GITHUB_REPOSITORY/contents/patches-bundle.json?ref=$branch" --jq .content | base64 -d | jq -r .version)" = "$(jq -r .version patches-list.json)"
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/patches-list.json?ref=$branch" --jq .sha)
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/patches-list.json" \
+            -f branch="$branch" -f sha="$sha" -f message="chore: sync published patch inventory" \
+            -f content="$(base64 -w0 patches-list.json)" --silent
 
   theme-previews:
     if: ${{ inputs.operation == 'theme-previews' }}
