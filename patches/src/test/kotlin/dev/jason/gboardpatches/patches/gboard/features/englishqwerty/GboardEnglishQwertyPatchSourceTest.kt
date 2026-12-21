@@ -82,17 +82,15 @@ class GboardEnglishQwertyPatchSourceTest {
     }
 
     @Test
-    fun softKeyPatchBuildsForcedUppercaseSlideUpAndForcedLowercaseSlideDown() {
+    fun softKeyPatchOnlyBuildsAsciiCaseToggleWithoutEnglishHintOrSlideDown() {
         val source = readSoftKeySource()
 
         assertTrue(source.contains("jasondevToggleAsciiCase"))
-        assertTrue(source.contains("jasondevToLowerAscii"))
-        assertTrue(source.contains("actionBlock(\"c\", \"v3\""))
-        assertTrue(source.contains("actionBlock(\"d\", \"v9\""))
-        assertTrue(source.contains("Lqdz;->d:Lqdz;"))
+        assertTrue(source.contains("sget-object v6, Lqdz;->c:Lqdz;"))
         assertFalse(source.contains("jasondevResolveEnglishSlideDown"))
         assertFalse(source.contains("jasondevSyncSyntheticEnglishHint"))
         assertFalse(source.contains("jasondevSyncEnglishHintView"))
+        assertFalse(source.contains("Lqdz;->d:Lqdz;"))
         assertFalse(source.contains("slidedown_data"))
     }
 
