@@ -156,8 +156,29 @@ public final class RamblerWritingToolsRuntime {
         }
     }
 
+    private static String inferStyleHintFromPrompt(String prompt) {
+        if (prompt == null) {
+            return traceStyle;
+        }
+        String lower = prompt.toLowerCase(Locale.ROOT);
+        int lastInstr = lower.lastIndexOf("<instruction>");
+        String tail = lastInstr >= 0 ? lower.substring(lastInstr) : lower;
+        if (tail.contains("proofread") || tail.contains("grammar") || tail.contains("spelling")) return "proofread";
+        if (tail.contains("rephrase") || tail.contains("rewrite")) return "rephrase";
+        if (tail.contains("professional") || tail.contains("formal")) return "professional";
+        if (tail.contains("friendly") || tail.contains("casual") || tail.contains("warm")) return "friendly";
+        if (tail.contains("emoji")) return "emojify";
+        if (tail.contains("elaborate") || tail.contains("detail")) return "elaborate";
+        if (tail.contains("shorten") || tail.contains("concise") || tail.contains("shorter")) return "shorten";
+        return "?".equals(traceStyle) ? "custom" : traceStyle;
+    }
+
     public static String prepareServerPrompt(String prompt) {
         try {
+            traceSeq++;
+            if ("?".equals(traceStyle)) {
+                traceStyle = inferStyleHintFromPrompt(prompt);
+            }
             String prepared = RamblerWritingToolsPrompts.prepareServerPrompt(prompt);
             trace("send promptLen=" + (prompt == null ? -1 : prompt.length())
                     + " preparedLen=" + (prepared == null ? -1 : prepared.length())
@@ -183,7 +204,16 @@ public final class RamblerWritingToolsRuntime {
     public static String[] recoverParsedDrafts(String rawResponse, String[] parsedDrafts) {
         try {
             String[] recovered = RamblerWritingToolsPrompts.recoverParsedDrafts(rawResponse, parsedDrafts);
+            String lower = rawResponse == null ? "" : rawResponse.toLowerCase(Locale.ROOT);
+            boolean hasOpenDraft = lower.contains("<draft>");
+            boolean hasCloseDraft = lower.contains("</draft>");
+            boolean hasExample = lower.contains("<example>");
+            int lines = rawResponse == null || rawResponse.isEmpty() ? 0 : rawResponse.split("\n", -1).length;
             trace("response rawLen=" + (rawResponse == null ? -1 : rawResponse.length())
+                    + " openTag=" + hasOpenDraft
+                    + " closeTag=" + hasCloseDraft
+                    + " exampleTag=" + hasExample
+                    + " lines=" + lines
                     + " parsedDrafts=" + (parsedDrafts == null ? -1 : parsedDrafts.length)
                     + " recoveredDrafts=" + (recovered == null ? -1 : recovered.length)
                     + " recoveryChangedDrafts=" + (recovered != parsedDrafts));

@@ -652,16 +652,31 @@ public final class RamblerWritingToolsPrompts {
         LinkedHashSet<String> drafts = new LinkedHashSet<String>();
         Matcher closed = CLOSED_DRAFT_PATTERN.matcher(rawResponse);
         while (closed.find()) {
-            String candidate = closed.group(1);
-            if (candidate != null) {
-                String cleaned = candidate.trim();
-                if (!cleaned.isEmpty()) {
-                    drafts.add(cleaned);
-                }
+            addCleanDraft(drafts, closed.group(1));
+        }
+        if (drafts.isEmpty()) {
+            Matcher open = OPEN_DRAFT_PATTERN.matcher(rawResponse);
+            while (open.find()) {
+                addCleanDraft(drafts, open.group(1));
             }
         }
-
         return drafts.toArray(new String[0]);
+    }
+
+    private static void addCleanDraft(LinkedHashSet<String> drafts, String rawCandidate) {
+        if (rawCandidate == null) {
+            return;
+        }
+        String cleaned = rawCandidate.trim();
+        if (cleaned.isEmpty()) {
+            return;
+        }
+        // Never promote leaked prompt scaffolding or XML error blocks as user drafts.
+        if (cleaned.startsWith("<ERROR") || cleaned.startsWith("<INSTRUCTION")
+                || cleaned.startsWith("<EXAMPLE")) {
+            return;
+        }
+        drafts.add(cleaned);
     }
 
     private static String stripTrailingWhitespace(String value) {
