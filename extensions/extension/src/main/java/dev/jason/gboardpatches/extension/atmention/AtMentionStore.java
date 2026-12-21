@@ -374,6 +374,93 @@ public final class AtMentionStore {
         }
     }
 
+    public static final int EDIT_OK = 0;
+    public static final int EDIT_INVALID = 1;
+    public static final int EDIT_DUPLICATE = 2;
+    public static final int EDIT_FULL = 3;
+    public static final int EDIT_MISSING = 4;
+
+    /** Normalises manual input: trims and adds the leading {@code @} when it is missing. */
+    static String normalizeManual(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String token = raw.trim();
+        if (token.isEmpty()) {
+            return null;
+        }
+        return token.charAt(0) == '@' ? token : "@" + token;
+    }
+
+    /** Settings: adds a handle or domain by hand. A learned entry with the same text is kept as is. */
+    public static int addManual(Context context, String raw) {
+        String token = normalizeManual(raw);
+        if (token == null || (!isValidLearnedToken(token, false) && !isValidLearnedToken(token, true))) {
+            return EDIT_INVALID;
+        }
+        String key = token.toLowerCase(Locale.US);
+        synchronized (LOCK) {
+            ensureLoadedLocked(context);
+            if (cachedEntries.containsKey(key)) {
+                return EDIT_DUPLICATE;
+            }
+            if (cachedEntries.size() >= MAX_ENTRIES) {
+                return EDIT_FULL;
+            }
+            cachedEntries.put(key, new Entry(token, 1, System.currentTimeMillis()));
+            persistLocked(context);
+            return EDIT_OK;
+        }
+    }
+
+    /** Settings: changes the text of an entry, keeping its count and last-used time (the learning). */
+    public static int rename(Context context, String oldRaw, String newRaw) {
+        String token = normalizeManual(newRaw);
+        if (oldRaw == null || token == null
+                || (!isValidLearnedToken(token, false) && !isValidLearnedToken(token, true))) {
+            return EDIT_INVALID;
+        }
+        String oldKey = oldRaw.trim().toLowerCase(Locale.US);
+        String newKey = token.toLowerCase(Locale.US);
+        synchronized (LOCK) {
+            ensureLoadedLocked(context);
+            Entry existing = cachedEntries.get(oldKey);
+            if (existing == null) {
+                return EDIT_MISSING;
+            }
+            if (!newKey.equals(oldKey) && cachedEntries.containsKey(newKey)) {
+                return EDIT_DUPLICATE;
+            }
+            // Rebuild the map so the entry keeps its position in the iteration order.
+            Map<String, Entry> rebuilt = new LinkedHashMap<String, Entry>();
+            for (Map.Entry<String, Entry> item : cachedEntries.entrySet()) {
+                if (item.getKey().equals(oldKey)) {
+                    rebuilt.put(newKey, new Entry(token, existing.count, existing.lastUsedMs));
+                } else {
+                    rebuilt.put(item.getKey(), item.getValue());
+                }
+            }
+            cachedEntries = rebuilt;
+            persistLocked(context);
+            return EDIT_OK;
+        }
+    }
+
+    /** Settings list: most used first, then most recent. */
+    public static List<Entry> readEntriesRanked(Context context) {
+        List<Entry> all = readEntries(context);
+        Collections.sort(all, new Comparator<Entry>() {
+            @Override
+            public int compare(Entry a, Entry b) {
+                if (a.count != b.count) {
+                    return a.count > b.count ? -1 : 1;
+                }
+                return Long.compare(b.lastUsedMs, a.lastUsedMs);
+            }
+        });
+        return all;
+    }
+
     public static boolean forgetToken(Context context, String rawToken) {
         if (rawToken == null) {
             return false;

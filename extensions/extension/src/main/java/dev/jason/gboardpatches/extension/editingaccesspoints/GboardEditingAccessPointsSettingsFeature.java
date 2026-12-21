@@ -94,6 +94,10 @@ public final class GboardEditingAccessPointsSettingsFeature
                         throw new IllegalStateException("Unable to save at-mention setting");
                     }
                 }));
+        suggestions.add(new GboardPatchesSettingsContract.NavigationRow("Manage @ mentions",
+                "Add, edit or remove the @handles and domains that are suggested.", true,
+                () -> GboardPatchesSettingsContract.openFeature(host,
+                        new dev.jason.gboardpatches.extension.atmention.AtMentionSettingsPage())));
         return new GboardPatchesSettingsContract.Screen(
                 getEntryTitle(), text(R.string.gboard_patches_header_badge), getEntryTitle(),
                 getEntrySummary(), List.of(),
