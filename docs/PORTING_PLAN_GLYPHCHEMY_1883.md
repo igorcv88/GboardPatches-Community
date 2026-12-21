@@ -15,8 +15,12 @@ Data: 21/12/2026 (rev. 2, com as decisões do usuário de 21/12). Implementador:
 | A1 identidade do build | `0.0.0-review.<run>.g<sha7>` no nome do MPP, Sobre → Patch Version e log `GboardPatchesBuild` | pendente | pendente |
 | A2 recuperação de ditado | **Fase 0 apenas** (diagnóstico sem PCM/texto); Fases 1–3 aguardam coleta (ver `P0_RAMBLER_RECOVERY_PLAN.md`) | pendente | **aberto** (novo descarte após A3 sem coleta) |
 | A4 Writing Tools | só `WritingToolsTrace` (sem correção) | pendente | **não aprovado** |
-| A6 aviso aos 600 s | feito com `Handler` na main, ligado aos hooks de ciclo de vida (não usa `Lkrx`/`Lkrw`); 1×/geração; só se máx. > 600 s | pendente | pendente |
-| B1 Clean Links | rota da pill (`Lfqx.g`→`Lftd.d`) agora limpa no dispatcher; `adurl` duplamente codificado | pendente | pendente (URL `/aclk` do usuário) |
+| A6 aviso aos 600 s | feito com `Handler` na main, ligado aos hooks de ciclo de vida (não usa `Lkrx`/`Lkrw`); 1×/geração; só se máx. > 600 s | verde | pendente |
+| B1 Clean Links | rota da pill (`Lfqx.g`→`Lftd.d`) limpa no dispatcher, journal Undo/Redo, long-press copia link completo; `adurl` duplamente codificado | verde | pendente (URL `/aclk` do usuário) |
+| B2–B6 (R2) | B2 backup lógico + merge; B3 página CRUD + backup; B4 nativo; B6 toggles expostos | verde | pendente |
+| C0, C6, C2 (R3) | C0 seletor único de estilo; C6 Material 3 Expressive Look; C2 Expressive Keyboard (estilos, formas, sons/haptics, shaders, mods QuickJS) | verde | pendente |
+| C4, C3, C5, C1 (R4) | C4 Glass Press Effect; C3 Theme Builder da fonte (sem `colorwheel.dex`, backup); C5 Icon Packs independente; C1 Custom Hold Popups (SoftKey composer + hooks dinâmicos) | em validação CI | pendente |
+| C8, C7, C9 (R5) | C8 Toolbar Round Chips; C7 Smooth Suggestions (6 estilos); C9 Estilo iOS (via C0, geometria + feedback visual + espaço nativo preservado) | em validação CI | pendente |
 
 ## 0. Estado de partida
 
