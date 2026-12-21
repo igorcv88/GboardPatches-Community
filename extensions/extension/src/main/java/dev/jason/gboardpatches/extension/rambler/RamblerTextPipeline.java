@@ -179,6 +179,7 @@ public final class RamblerTextPipeline {
         RamblerDurationNotice.onSessionEnd();
         RamblerEditorSession.log("voice stop gen=" + generation + " (final result still accepted) "
                 + RamblerCaptureMonitor.summary());
+        RamblerCaptureMonitor.onSessionEnd();
     }
 
     /** Hook: onVoiceError. Logged only: native retry/cache may still deliver a final result. */
@@ -190,12 +191,36 @@ public final class RamblerTextPipeline {
 
     /** Hook: abortVoiceSession. The native session discards composing text: effective cancel. */
     public static void cancel() {
+        boolean wasActive = RamblerCaptureMonitor.isActive();
+        String via = callerSummary();
+        String silenceMsg = (wasActive && (via.contains("feu.") || via.contains("fmf.")))
+                ? RamblerCaptureMonitor.actionableSilenceMessage() : null;
+        String captureSummary = RamblerCaptureMonitor.summary();
         cancelled = true;
         pending = null;
         generation++;
         RamblerDurationNotice.onSessionEnd();
-        RamblerEditorSession.log("voice abort gen=" + generation + " " + RamblerCaptureMonitor.summary()
-                + " via=" + callerSummary());
+        RamblerCaptureMonitor.onSessionEnd();
+        RamblerEditorSession.log("voice abort gen=" + generation + " active=" + wasActive + " "
+                + captureSummary + " via=" + via);
+        if (silenceMsg != null) {
+            showToastSafe(silenceMsg);
+        }
+    }
+
+    private static void showToastSafe(String message) {
+        try {
+            android.content.Context ctx = dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext
+                    .resolveContext();
+            if (ctx == null) return;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                try {
+                    android.widget.Toast.makeText(ctx, message, android.widget.Toast.LENGTH_LONG).show();
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
+        }
     }
 
     /**

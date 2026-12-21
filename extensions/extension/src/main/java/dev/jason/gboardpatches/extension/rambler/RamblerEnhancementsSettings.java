@@ -49,6 +49,9 @@ final class RamblerEnhancementsSettings {
                 long minutes = number("minutes", 0);
                 if (minutes > 0 && minutes <= Long.MAX_VALUE / 60) return minutes * 60;
             }
+            if ("agentic_dictation_deactivation_delay_ms".equals(name) && enabled("retry", true)) {
+                return 3000L;
+            }
         }
         if (!(raw instanceof Boolean)) return raw;
         switch (name) {
@@ -56,6 +59,9 @@ final class RamblerEnhancementsSettings {
             case "enable_pcm_audio_caching_for_offline_fallback":
             case "jetson_defer_error_propagation_on_network_failure":
                 return enabled("retry", true) ? Boolean.TRUE : raw;
+            case "agentic_dictation_ignore_start_of_speech":
+                return (enabled("retry", true) && RamblerCaptureMonitor.shouldIgnoreSosForCurrentSession())
+                        ? Boolean.TRUE : raw;
             case "jetson_enable_cursor_awareness": return "cursor".equals(mode());
             case "jetson_send_only_selected_text_if_present": return !"native".equals(mode());
             case "enable_rambler_al_toolbar_overflow_menu": return enabled("overflow", false) ? Boolean.TRUE : raw;

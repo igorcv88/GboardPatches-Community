@@ -16,6 +16,7 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import dev.jason.gboardpatches.patches.gboard.features.manualincognito.GboardManualIncognitoTargets
 import dev.jason.gboardpatches.patches.gboard.shared.applyVoidExitLifecycleDelegate
 import dev.jason.gboardpatches.patches.gboard.shared.findMutableMethodOrThrow
+import dev.jason.gboardpatches.patches.gboard.shared.mutableClass
 
 /** Name of the extension's cached-audio reader, written to RamblerDynamicConfig (Phase 0). */
 private var cacheReadName: String = "O"
@@ -179,6 +180,28 @@ internal fun installVoiceLifecycleStatsHooks(targets: VoiceLifecycleTargets) {
         )
     } else {
         println("[Rambler] WARNING: cache reader/onDeactivate not found; cache-size diagnostics off.")
+    }
+    // Direct ABI hooks on native AudioCache (Lslz; in 18.8.3) for zero-copy exact stream sizes.
+    runCatching {
+        val audioCache = mutableClass("Lslz;")
+        val resetMethod = audioCache.methods.firstOrNull {
+            it.name == "d" && it.returnType == "V" && it.parameterTypes.map { p -> p.toString() } == listOf("Z") &&
+                it.implementation != null
+        }
+        val clearMethod = audioCache.methods.firstOrNull {
+            it.name == "c" && it.returnType == "V" && it.parameterTypes.isEmpty() &&
+                it.implementation != null
+        }
+        resetMethod?.addInstructions(
+            0,
+            RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CACHE_PROBE_RESET, "p0, p1"),
+        ) ?: println("[Rambler] WARNING: Lslz;->d(Z)V not found.")
+        clearMethod?.addInstructions(
+            0,
+            RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CACHE_PROBE_CLEAR, "p0 .. p0"),
+        ) ?: println("[Rambler] WARNING: Lslz;->c()V not found.")
+    }.onFailure {
+        println("[Rambler] WARNING: AudioCache Lslz; hooks skipped: ${it.message}")
     }
 }
 
