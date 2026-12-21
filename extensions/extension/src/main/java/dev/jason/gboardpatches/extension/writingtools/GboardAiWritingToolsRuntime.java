@@ -64,6 +64,11 @@ public final class GboardAiWritingToolsRuntime {
             new ThreadLocal<Integer>();
 
     private static volatile Context applicationContext;
+    private static volatile String lastObservedTemplateVersion = "?";
+
+    public static String lastObservedTemplateVersion() {
+        return lastObservedTemplateVersion;
+    }
 
     private GboardAiWritingToolsRuntime() {
     }
@@ -159,7 +164,15 @@ public final class GboardAiWritingToolsRuntime {
             return originalResult instanceof Boolean ? Boolean.TRUE : originalResult;
         }
         if (isPromptTemplateFlag(flagName)) {
-            return originalResult instanceof String ? PROMPT_TEMPLATE_V10 : originalResult;
+            if (originalResult instanceof String s && !s.trim().isEmpty()) {
+                lastObservedTemplateVersion = s;
+                return originalResult;
+            }
+            if (originalResult instanceof String) {
+                lastObservedTemplateVersion = PROMPT_TEMPLATE_V10;
+                return PROMPT_TEMPLATE_V10;
+            }
+            return originalResult;
         }
         if (FLAG_MODELESS_SMART_EDIT_REGEX_VERSION.equals(flagName)) {
             return originalResult instanceof String && ((String) originalResult).isEmpty()

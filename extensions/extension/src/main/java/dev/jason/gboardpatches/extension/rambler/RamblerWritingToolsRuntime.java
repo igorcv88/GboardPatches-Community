@@ -173,14 +173,36 @@ public final class RamblerWritingToolsRuntime {
         return "?".equals(traceStyle) ? "custom" : traceStyle;
     }
 
+    static boolean isBuiltInStyle(String style) {
+        if (style == null) return false;
+        switch (style.toLowerCase(Locale.ROOT)) {
+            case "proofread":
+            case "rephrase":
+            case "professional":
+            case "friendly":
+            case "emojify":
+            case "elaborate":
+            case "shorten":
+                return true;
+            default:
+                return false;
+        }
+    }
+
     public static String prepareServerPrompt(String prompt) {
         try {
             traceSeq++;
-            if ("?".equals(traceStyle)) {
-                traceStyle = inferStyleHintFromPrompt(prompt);
-            }
-            String prepared = RamblerWritingToolsPrompts.prepareServerPrompt(prompt);
-            trace("send promptLen=" + (prompt == null ? -1 : prompt.length())
+            String style = "?".equals(traceStyle) ? inferStyleHintFromPrompt(prompt) : traceStyle;
+            traceStyle = style;
+            // Never alter native built-in style prompts; JNI libprompt_templates_android_jni.so
+            // compiles and parses built-in templates against their exact stock contract.
+            String prepared = isBuiltInStyle(style)
+                    ? prompt
+                    : RamblerWritingToolsPrompts.prepareServerPrompt(prompt);
+            String tpl = dev.jason.gboardpatches.extension.writingtools.GboardAiWritingToolsRuntime
+                    .lastObservedTemplateVersion();
+            trace("send templateVer=" + tpl
+                    + " promptLen=" + (prompt == null ? -1 : prompt.length())
                     + " preparedLen=" + (prepared == null ? -1 : prepared.length())
                     + " modified=" + !java.util.Objects.equals(prompt, prepared));
             return prepared;
@@ -204,16 +226,24 @@ public final class RamblerWritingToolsRuntime {
     public static String[] recoverParsedDrafts(String rawResponse, String[] parsedDrafts) {
         try {
             String[] recovered = RamblerWritingToolsPrompts.recoverParsedDrafts(rawResponse, parsedDrafts);
-            String lower = rawResponse == null ? "" : rawResponse.toLowerCase(Locale.ROOT);
-            boolean hasOpenDraft = lower.contains("<draft>");
-            boolean hasCloseDraft = lower.contains("</draft>");
-            boolean hasExample = lower.contains("<example>");
-            int lines = rawResponse == null || rawResponse.isEmpty() ? 0 : rawResponse.split("\n", -1).length;
-            trace("response rawLen=" + (rawResponse == null ? -1 : rawResponse.length())
-                    + " openTag=" + hasOpenDraft
-                    + " closeTag=" + hasCloseDraft
-                    + " exampleTag=" + hasExample
-                    + " lines=" + lines
+            String trimmed = rawResponse == null ? "" : rawResponse.trim();
+            String lower = trimmed.toLowerCase(Locale.ROOT);
+            boolean hasDraftOpen = lower.contains("<draft>");
+            boolean hasDraftClose = lower.contains("</draft>");
+            boolean hasErrorTag = lower.contains("<error");
+            boolean hasOutputTag = lower.contains("<output") || lower.contains("<rewrite");
+            boolean hasCodeFence = lower.contains("```");
+            boolean startsWithLt = trimmed.startsWith("<");
+            String tpl = dev.jason.gboardpatches.extension.writingtools.GboardAiWritingToolsRuntime
+                    .lastObservedTemplateVersion();
+            trace("response templateVer=" + tpl
+                    + " rawLen=" + (rawResponse == null ? -1 : rawResponse.length())
+                    + " hasDraftOpen=" + hasDraftOpen
+                    + " hasDraftClose=" + hasDraftClose
+                    + " hasErrorTag=" + hasErrorTag
+                    + " hasOutputTag=" + hasOutputTag
+                    + " hasCodeFence=" + hasCodeFence
+                    + " startsWithLt=" + startsWithLt
                     + " parsedDrafts=" + (parsedDrafts == null ? -1 : parsedDrafts.length)
                     + " recoveredDrafts=" + (recovered == null ? -1 : recovered.length)
                     + " recoveryChangedDrafts=" + (recovered != parsedDrafts));

@@ -27,4 +27,10 @@ public class RamblerWritingToolsPromptsRecoveryTest {
                 "<DRAFT><ERROR>model_refused</ERROR></DRAFT>");
         assertEquals(0, err.length);
     }
+
+    @Test
+    public void leavesBuiltInStylePromptsUntouched() {
+        String builtInPrompt = "<INSTRUCTION>Make this text shorter and more concise.</INSTRUCTION>\n---";
+        assertEquals(builtInPrompt, RamblerWritingToolsRuntime.prepareServerPrompt(builtInPrompt));
+    }
 }

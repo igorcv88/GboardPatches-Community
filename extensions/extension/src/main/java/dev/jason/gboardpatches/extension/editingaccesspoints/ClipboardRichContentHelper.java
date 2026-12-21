@@ -3,6 +3,7 @@ package dev.jason.gboardpatches.extension.editingaccesspoints;
 import android.content.ClipDescription;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -20,7 +21,7 @@ import dev.jason.gboardpatches.extension.rambler.RamblerEditorSession;
 
 /**
  * Ensures rich-media clipboard commits (such as screenshots pasted from the pill or clipboard
- * history) arrive at the receiving app with a readable FileProvider URI and explicit read grant.
+ * history) arrive at the receiving app with a readable FileProvider URI owned by Gboard's UID.
  * Never logs full paths, personal URIs, or image bytes.
  */
 final class ClipboardRichContentHelper {
@@ -46,32 +47,48 @@ final class ClipboardRichContentHelper {
         Uri originalUri = info.getContentUri();
         ClipDescription desc = info.getDescription();
         String mime = (desc != null && desc.getMimeTypeCount() > 0) ? desc.getMimeType(0) : "";
-        Context context = GboardFlagRuntimeContext.resolveContext();
-        String pkg = context != null ? context.getPackageName() : "";
+        Context rawCtx = GboardFlagRuntimeContext.resolveContext();
+        Context appCtx = rawCtx != null && rawCtx.getApplicationContext() != null
+                ? rawCtx.getApplicationContext() : rawCtx;
+        String pkg = appCtx != null ? appCtx.getPackageName() : "";
         String editorPkg = RamblerEditorSession.currentPackage();
 
         InputContentInfo prepared = info;
         boolean mirrored = false;
-        if (context != null && originalUri != null && "content".equals(originalUri.getScheme())) {
+        boolean readable = true;
+        if (appCtx != null && originalUri != null && "content".equals(originalUri.getScheme())) {
             String authority = originalUri.getAuthority();
-            boolean ownAuthority = authority != null && !pkg.isEmpty() && authority.startsWith(pkg);
+            boolean ownAuthority = authority != null && !pkg.isEmpty()
+                    && authority.equals(pkg + ".fileprovider");
             if (!ownAuthority) {
-                Uri mirroredUri = mirrorToShareProvider(context, originalUri, mime);
+                Uri mirroredUri = mirrorToShareProvider(appCtx, originalUri, mime);
                 if (mirroredUri != null) {
                     prepared = new InputContentInfo(mirroredUri, desc, info.getLinkUri());
                     mirrored = true;
                 }
             }
             Uri targetUri = prepared.getContentUri();
-            grantTemporaryRead(context, editorPkg, targetUri);
+            readable = isReadableUri(appCtx, targetUri);
+            grantTemporaryRead(appCtx, editorPkg, targetUri);
         }
 
         boolean ok = target.commitContent(prepared, effectiveFlags, opts);
         if (!ok && mirrored) {
             ok = target.commitContent(info, effectiveFlags, opts);
         }
-        logMetadata(originalUri, prepared.getContentUri(), mime, effectiveFlags, mirrored, ok);
+        logMetadata(originalUri, prepared.getContentUri(), mime, effectiveFlags, mirrored, readable, ok);
         return ok;
+    }
+
+    static boolean isReadableUri(Context context, Uri uri) {
+        if (context == null || uri == null) {
+            return false;
+        }
+        try (AssetFileDescriptor afd = context.getContentResolver().openAssetFileDescriptor(uri, "r")) {
+            return afd != null && afd.getLength() != 0L;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private static void grantTemporaryRead(Context context, String editorPkg, Uri uri) {
@@ -85,15 +102,15 @@ final class ClipboardRichContentHelper {
         }
     }
 
-    private static Uri mirrorToShareProvider(Context context, Uri sourceUri, String mime) {
-        File dir = new File(context.getFilesDir(), SHARE_DIR);
+    private static Uri mirrorToShareProvider(Context appCtx, Uri sourceUri, String mime) {
+        File dir = new File(appCtx.getFilesDir(), SHARE_DIR);
         if (!dir.exists() && !dir.mkdirs()) {
             return null;
         }
         pruneStaleFiles(dir);
         String ext = extensionForMime(mime);
         File outFile = new File(dir, FILE_PREFIX + System.currentTimeMillis() + ext);
-        try (InputStream in = context.getContentResolver().openInputStream(sourceUri)) {
+        try (InputStream in = appCtx.getContentResolver().openInputStream(sourceUri)) {
             if (in == null) {
                 return null;
             }
@@ -114,7 +131,8 @@ final class ClipboardRichContentHelper {
                     return null;
                 }
             }
-            Uri providerUri = invokeNativeShareUri(context, outFile);
+            File canonical = outFile.getCanonicalFile();
+            Uri providerUri = invokeNativeShareUri(appCtx, canonical);
             if (providerUri != null) {
                 return providerUri;
             }
@@ -127,25 +145,24 @@ final class ClipboardRichContentHelper {
     }
 
     /**
-     * Resolves Gboard's own ShareContentUtils.getUriForFile(Context, File) (Lgtv;->a in 18.8.3)
-     * or AndroidX FileProvider.getUriForFile(Context, String, File) so the URI uses Gboard's
-     * declared .fileprovider authority.
+     * Uses Gboard's own {@code Lgtv;->a(Context, File)} ({@code CrashResistantFileProvider}) as the
+     * primary path since AndroidX {@code FileProvider} is obfuscated as {@code Lbkk;} in 18.8.3.
      */
-    private static Uri invokeNativeShareUri(Context context, File file) {
-        String authority = context.getPackageName() + ".fileprovider";
+    private static Uri invokeNativeShareUri(Context appCtx, File canonicalFile) {
         try {
-            Class<?> fp = Class.forName("androidx.core.content.FileProvider");
-            Method getUri = fp.getMethod("getUriForFile", Context.class, String.class, File.class);
-            Object res = getUri.invoke(null, context, authority, file);
+            Class<?> gtv = Class.forName("gtv", false, appCtx.getClassLoader());
+            Method a = gtv.getMethod("a", Context.class, File.class);
+            Object res = a.invoke(null, appCtx, canonicalFile);
             if (res instanceof Uri) {
                 return (Uri) res;
             }
         } catch (Throwable ignored) {
         }
+        String authority = appCtx.getPackageName() + ".fileprovider";
         try {
-            Class<?> gtv = Class.forName("gtv", false, context.getClassLoader());
-            Method a = gtv.getMethod("a", Context.class, File.class);
-            Object res = a.invoke(null, context, file);
+            Class<?> fp = Class.forName("androidx.core.content.FileProvider");
+            Method getUri = fp.getMethod("getUriForFile", Context.class, String.class, File.class);
+            Object res = getUri.invoke(null, appCtx, authority, canonicalFile);
             if (res instanceof Uri) {
                 return (Uri) res;
             }
@@ -174,14 +191,16 @@ final class ClipboardRichContentHelper {
         }
     }
 
-    private static void logMetadata(Uri orig, Uri sent, String mime, int flags, boolean mirrored, boolean ok) {
+    private static void logMetadata(
+            Uri orig, Uri sent, String mime, int flags, boolean mirrored, boolean readable, boolean ok) {
         try {
             String scheme = orig != null ? orig.getScheme() : "null";
             String auth = orig != null ? orig.getAuthority() : "null";
             String sentAuth = sent != null ? sent.getAuthority() : "null";
             Log.i(TAG, "commitContent scheme=" + scheme + " origAuth=" + auth
                     + " sentAuth=" + sentAuth + " mime=" + mime
-                    + " flags=" + flags + " mirrored=" + mirrored + " ok=" + ok);
+                    + " flags=" + flags + " mirrored=" + mirrored
+                    + " readable=" + readable + " ok=" + ok);
         } catch (Throwable ignored) {
         }
     }
