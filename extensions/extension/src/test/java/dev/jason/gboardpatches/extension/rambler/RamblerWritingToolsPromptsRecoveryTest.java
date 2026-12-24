@@ -1,16 +1,31 @@
 package dev.jason.gboardpatches.extension.rambler;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.util.concurrent.atomic.AtomicReference;
+
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 33, manifest = Config.NONE)
 public class RamblerWritingToolsPromptsRecoveryTest {
+    @SuppressWarnings("unused")
+    private static final class FakePromptHandler {
+        final AtomicReference<String> f = new AtomicReference<>("session-uuid-123");
+    }
+
+    @After
+    public void tearDown() {
+        RamblerWritingToolsRuntime.resetInvocationContextForTesting();
+    }
+
     @Test
     public void recoversClosedAndUnclosedDraftTags() {
         String[] closed = RamblerWritingToolsPrompts.extractDraftsFromResponse(
@@ -34,8 +49,19 @@ public class RamblerWritingToolsPromptsRecoveryTest {
     }
 
     @Test
-    public void leavesBuiltInStylePromptsUntouched() {
-        String builtInPrompt = "<INSTRUCTION>Make this text shorter and more concise.</INSTRUCTION>\n---";
-        assertEquals(builtInPrompt, RamblerWritingToolsRuntime.prepareServerPrompt(builtInPrompt));
+    public void preparesServerPromptOnPromptRouteEvenWhenTextContainsRewriteKeywords() {
+        String promptWithRewriteWord =
+                "<INSTRUCTION>Rewrite this in English.</INSTRUCTION>\nText: Oi tudo bem\n---";
+        String prepared = RamblerWritingToolsRuntime.prepareServerPrompt(promptWithRewriteWord);
+        assertTrue(prepared.endsWith("\nYour output:\n"));
+    }
+
+    @Test
+    public void resetsPromptHandlerSessionIdWhenZeroDraftsReturned() {
+        FakePromptHandler handler = new FakePromptHandler();
+        RamblerWritingToolsRuntime.setActivePromptHandlerForTesting(handler);
+        String[] res = RamblerWritingToolsRuntime.recoverParsedDrafts("echo without draft tags", new String[0]);
+        assertEquals(0, res.length);
+        assertNull(handler.f.get());
     }
 }

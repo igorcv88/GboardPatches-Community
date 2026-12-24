@@ -575,7 +575,10 @@ public final class RamblerSettingsPages {
                         section("Estado local", null,
                                 new DetailRow("Prompts salvos", Integer.toString(RamblerWritingToolsPrompts.readPrompts(c).size()), true),
                                 new DetailRow("Prompts no painel principal", Integer.toString(RamblerWritingToolsPrompts.readMainPanelPrompts(c).size()), true),
-                                new DetailRow("Chips personalizados ativos", RamblerEnhancementsSettings.enabled("prompts", true) ? "Sim" : "Não", true)),
+                                new DetailRow("Chips personalizados ativos", RamblerEnhancementsSettings.enabled("prompts", true) ? "Sim" : "Não", true),
+                                toggle(c, "Modo diagnóstico sintético",
+                                        "Opt-in para depuração com texto sintético; por padrão nenhum texto do usuário é registrado em log.",
+                                        "wt_diag", false)),
                         section("Teste guiado", null, new DetailRow("Como testar",
                                 "1) Prompts personalizados → Adicionar modelos iniciais.\n"
                                         + "2) Force-stop no Gboard e abra um app com campo de texto.\n"

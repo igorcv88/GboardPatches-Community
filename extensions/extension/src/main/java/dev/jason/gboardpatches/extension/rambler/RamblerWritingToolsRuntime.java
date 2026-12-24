@@ -143,68 +143,70 @@ public final class RamblerWritingToolsRuntime {
     private RamblerWritingToolsRuntime() {
     }
 
-    // A4 diagnostics (metadata only: style key, lengths, counts, booleans; never prompt or text).
+    // Per-request immutable context (replaces legacy global traceStyle).
     private static final String TRACE_TAG = "WritingToolsTrace";
-    private static volatile int traceSeq;
-    private static volatile String traceStyle = "?";
+    private static final AtomicLong REQUEST_SEQ = new AtomicLong(0L);
+    private static final AtomicReference<PromptInvocationContext> ACTIVE_INVOCATION =
+            new AtomicReference<PromptInvocationContext>();
+    private static volatile WeakReference<Object> activePromptHandlerRef =
+            new WeakReference<Object>(null);
 
-    private static void trace(String message) {
+    enum InvocationOrigin {
+        NATIVE_CHIP,
+        CUSTOM_CHIP,
+        FREEFORM_PROMPT
+    }
+
+    static final class PromptInvocationContext {
+        final long requestId;
+        final InvocationOrigin origin;
+        final String styleId;
+        final long timestampMs;
+
+        PromptInvocationContext(long requestId, InvocationOrigin origin, String styleId, long timestampMs) {
+            this.requestId = requestId;
+            this.origin = origin;
+            this.styleId = styleId == null ? "custom" : styleId;
+            this.timestampMs = timestampMs;
+        }
+    }
+
+    private static void trace(PromptInvocationContext ctx, String message) {
         try {
-            Log.i(TRACE_TAG, "req=" + traceSeq + " style=" + traceStyle + " " + message);
+            long reqId = ctx != null ? ctx.requestId : REQUEST_SEQ.get();
+            String origin = ctx != null ? ctx.origin.name() : InvocationOrigin.FREEFORM_PROMPT.name();
+            String style = ctx != null ? ctx.styleId : "freeform";
+            Log.i(TRACE_TAG, "req=" + reqId + " origin=" + origin + " style=" + style + " " + message);
         } catch (Throwable ignored) {
-            // Diagnostics only.
+            // Diagnostics only; never log real user text.
         }
     }
 
-    private static String inferStyleHintFromPrompt(String prompt) {
-        if (prompt == null) {
-            return traceStyle;
-        }
-        String lower = prompt.toLowerCase(Locale.ROOT);
-        int lastInstr = lower.lastIndexOf("<instruction>");
-        String tail = lastInstr >= 0 ? lower.substring(lastInstr) : lower;
-        if (tail.contains("proofread") || tail.contains("grammar") || tail.contains("spelling")) return "proofread";
-        if (tail.contains("rephrase") || tail.contains("rewrite")) return "rephrase";
-        if (tail.contains("professional") || tail.contains("formal")) return "professional";
-        if (tail.contains("friendly") || tail.contains("casual") || tail.contains("warm")) return "friendly";
-        if (tail.contains("emoji")) return "emojify";
-        if (tail.contains("elaborate") || tail.contains("detail")) return "elaborate";
-        if (tail.contains("shorten") || tail.contains("concise") || tail.contains("shorter")) return "shorten";
-        return "?".equals(traceStyle) ? "custom" : traceStyle;
-    }
-
-    static boolean isBuiltInStyle(String style) {
-        if (style == null) return false;
-        switch (style.toLowerCase(Locale.ROOT)) {
-            case "proofread":
-            case "rephrase":
-            case "professional":
-            case "friendly":
-            case "emojify":
-            case "elaborate":
-            case "shorten":
-                return true;
-            default:
-                return false;
-        }
+    static boolean isSyntheticDiagnosticModeEnabled() {
+        return RamblerEnhancementsSettings.enabled("wt_diag", false);
     }
 
     public static String prepareServerPrompt(String prompt) {
         try {
-            traceSeq++;
-            String style = "?".equals(traceStyle) ? inferStyleHintFromPrompt(prompt) : traceStyle;
-            traceStyle = style;
-            // Never alter native built-in style prompts; JNI libprompt_templates_android_jni.so
-            // compiles and parses built-in templates against their exact stock contract.
-            String prepared = isBuiltInStyle(style)
-                    ? prompt
-                    : RamblerWritingToolsPrompts.prepareServerPrompt(prompt);
+            PromptInvocationContext ctx = ACTIVE_INVOCATION.get();
+            if (ctx == null || ctx.origin == InvocationOrigin.NATIVE_CHIP) {
+                ctx = new PromptInvocationContext(
+                        REQUEST_SEQ.incrementAndGet(),
+                        InvocationOrigin.FREEFORM_PROMPT,
+                        "freeform",
+                        System.currentTimeMillis());
+                ACTIVE_INVOCATION.set(ctx);
+            }
+            // Loso.c (PROMPT_REQUEST_BITS = 0x2000L) is exclusively the Lovu.a prompt route
+            // (custom chips & freeform "Describe your edit"); native built-in styles use Loso.e/f.
+            String prepared = RamblerWritingToolsPrompts.prepareServerPrompt(prompt);
             String tpl = dev.jason.gboardpatches.extension.writingtools.GboardAiWritingToolsRuntime
                     .lastObservedTemplateVersion();
-            trace("send templateVer=" + tpl
+            trace(ctx, "send templateVer=" + tpl
                     + " promptLen=" + (prompt == null ? -1 : prompt.length())
                     + " preparedLen=" + (prepared == null ? -1 : prepared.length())
-                    + " modified=" + !java.util.Objects.equals(prompt, prepared));
+                    + " modified=" + !java.util.Objects.equals(prompt, prepared)
+                    + (isSyntheticDiagnosticModeEnabled() ? " diagMode=synthetic" : ""));
             return prepared;
         } catch (Throwable err) {
             Log.w(TAG, "prepareServerPrompt failed", err);
@@ -215,7 +217,7 @@ public final class RamblerWritingToolsRuntime {
     public static String normalizeServerPromptModel(String modelVersion) {
         try {
             String normalized = RamblerWritingToolsPrompts.normalizeServerPromptModel(modelVersion);
-            trace("model in=" + modelVersion + " out=" + normalized);
+            trace(ACTIVE_INVOCATION.get(), "model in=" + modelVersion + " out=" + normalized);
             return normalized;
         } catch (Throwable err) {
             Log.w(TAG, "normalizeServerPromptModel failed", err);
@@ -225,33 +227,48 @@ public final class RamblerWritingToolsRuntime {
 
     public static String[] recoverParsedDrafts(String rawResponse, String[] parsedDrafts) {
         try {
+            PromptInvocationContext ctx = ACTIVE_INVOCATION.getAndSet(null);
             String[] recovered = RamblerWritingToolsPrompts.recoverParsedDrafts(rawResponse, parsedDrafts);
+            int validCount = recovered == null ? 0 : recovered.length;
+            boolean sessionReset = false;
+            if (validCount == 0) {
+                // Reset Lhzh.f (sessionId) so failed 0-draft responses never accumulate +237-char
+                // PREVIOUS_USER_TURNS on subsequent requests.
+                Object handler = activePromptHandlerRef.get();
+                if (handler != null) {
+                    resetPromptHandlerSessionId(handler);
+                    sessionReset = true;
+                }
+            }
             String trimmed = rawResponse == null ? "" : rawResponse.trim();
             String lower = trimmed.toLowerCase(Locale.ROOT);
             boolean hasDraftOpen = lower.contains("<draft>");
             boolean hasDraftClose = lower.contains("</draft>");
             boolean hasErrorTag = lower.contains("<error");
-            boolean hasOutputTag = lower.contains("<output") || lower.contains("<rewrite");
-            boolean hasCodeFence = lower.contains("```");
-            boolean startsWithLt = trimmed.startsWith("<");
             String tpl = dev.jason.gboardpatches.extension.writingtools.GboardAiWritingToolsRuntime
                     .lastObservedTemplateVersion();
-            trace("response templateVer=" + tpl
+            trace(ctx, "response templateVer=" + tpl
                     + " rawLen=" + (rawResponse == null ? -1 : rawResponse.length())
                     + " hasDraftOpen=" + hasDraftOpen
                     + " hasDraftClose=" + hasDraftClose
                     + " hasErrorTag=" + hasErrorTag
-                    + " hasOutputTag=" + hasOutputTag
-                    + " hasCodeFence=" + hasCodeFence
-                    + " startsWithLt=" + startsWithLt
                     + " parsedDrafts=" + (parsedDrafts == null ? -1 : parsedDrafts.length)
-                    + " recoveredDrafts=" + (recovered == null ? -1 : recovered.length)
-                    + " recoveryChangedDrafts=" + (recovered != parsedDrafts));
+                    + " recoveredDrafts=" + validCount
+                    + " sessionReset=" + sessionReset);
             return recovered;
         } catch (Throwable err) {
             Log.w(TAG, "recoverParsedDrafts failed", err);
             return parsedDrafts;
         }
+    }
+
+    static void setActivePromptHandlerForTesting(Object promptHandler) {
+        activePromptHandlerRef = new WeakReference<Object>(promptHandler);
+    }
+
+    static void resetInvocationContextForTesting() {
+        ACTIVE_INVOCATION.set(null);
+        activePromptHandlerRef = new WeakReference<Object>(null);
     }
 
     // =========================================================================
@@ -537,10 +554,15 @@ public final class RamblerWritingToolsRuntime {
             String key = styleEnum == null
                     ? ""
                     : RamblerWritingToolsPrompts.normalizeStyleKey(styleEnum.toString());
-            traceSeq++;
-            traceStyle = key.isEmpty() ? "?" : key;
-            trace("style requested saved=" + "suggest".equals(key));
-            if (!"suggest".equals(key)) {
+            boolean isSaved = "suggest".equals(key);
+            PromptInvocationContext reqCtx = new PromptInvocationContext(
+                    REQUEST_SEQ.incrementAndGet(),
+                    isSaved ? InvocationOrigin.CUSTOM_CHIP : InvocationOrigin.NATIVE_CHIP,
+                    key.isEmpty() ? "unknown" : key,
+                    System.currentTimeMillis());
+            ACTIVE_INVOCATION.set(isSaved ? reqCtx : null);
+            trace(reqCtx, "style requested saved=" + isSaved);
+            if (!isSaved) {
                 if (plan != null) {
                     plan.selectedSlotIndex = -1;
                     plan.pendingClickSlotIndex = -1;
@@ -606,6 +628,7 @@ public final class RamblerWritingToolsRuntime {
 
             // 4. Start a clean single-turn session from the original editor text so switching
             //    between saved prompts never chains onto an earlier rewrite's draft.
+            activePromptHandlerRef = new WeakReference<Object>(promptHandler);
             resetPromptHandlerSessionId(promptHandler);
 
             // 5. Clone TriggerInfo (rco) with the custom instruction and call hzh.h(rco).

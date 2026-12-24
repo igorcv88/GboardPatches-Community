@@ -31,6 +31,8 @@ public final class GboardAiWritingToolsRuntime {
     static final String FLAG_FALLBACK_PROMPT_TEMPLATE_VERSION =
             "writing_tools_v2_fallback_prompt_template_version";
     static final String PROMPT_TEMPLATE_V10 = "v10";
+    static final String LEGACY_PROMPT_TEMPLATE_V3 = "v3";
+    static final String FLAG_USE_MDD = "writing_tools_use_mdd";
     static final String FLAG_HYBRID = "writing_tools_enable_hybrid";
     static final String FLAG_ON_DEVICE_PROOFREAD = "enable_on_device_proofread";
     static final String FLAG_ENABLE_WRITING_TOOLS_VOICE_COMMANDS =
@@ -164,13 +166,17 @@ public final class GboardAiWritingToolsRuntime {
             return originalResult instanceof Boolean ? Boolean.TRUE : originalResult;
         }
         if (isPromptTemplateFlag(flagName)) {
-            if (originalResult instanceof String s && !s.trim().isEmpty()) {
-                lastObservedTemplateVersion = s;
+            if (originalResult instanceof String s) {
+                String trimmed = s.trim();
+                boolean serverWithoutMdd = GboardAiWritingToolsSettings.BACKEND_GBOARD_SERVER
+                        .equals(settings.backendType);
+                if (trimmed.isEmpty()
+                        || (serverWithoutMdd && LEGACY_PROMPT_TEMPLATE_V3.equalsIgnoreCase(trimmed))) {
+                    lastObservedTemplateVersion = PROMPT_TEMPLATE_V10;
+                    return PROMPT_TEMPLATE_V10;
+                }
+                lastObservedTemplateVersion = trimmed;
                 return originalResult;
-            }
-            if (originalResult instanceof String) {
-                lastObservedTemplateVersion = PROMPT_TEMPLATE_V10;
-                return PROMPT_TEMPLATE_V10;
             }
             return originalResult;
         }

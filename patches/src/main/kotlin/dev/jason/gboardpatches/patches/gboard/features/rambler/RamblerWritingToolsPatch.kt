@@ -26,7 +26,7 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import app.morphe.patcher.patch.PatchException
 
 internal const val WRITING_TOOLS_RUNTIME_TYPE =
-    "Ldev.jason.gboardpatches.extension.rambler/RamblerWritingToolsRuntime;"
+    "Ldev/jason/gboardpatches/extension/rambler/RamblerWritingToolsRuntime;"
 private const val GENAI_GRPC_CLIENT_LOGGER =
     "com/google/android/libraries/inputmethod/genai/GenAiGrpcClient"
 private const val CONVERSATIONAL_PROMPTER_TYPE =
