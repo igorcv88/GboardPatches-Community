@@ -197,6 +197,7 @@ public final class RamblerTextPipeline {
         RamblerDictationStats.onVoiceStart();
         RamblerDurationNotice.onSessionStart(generation);
         RamblerCaptureMonitor.onSessionStart(generation);
+        RamblerRecoveryRuntime.onVoiceStart(generation, id);
     }
 
     /** Hook: onVoiceStop. Recognition ended normally; this is NOT a cancellation. */
@@ -220,7 +221,9 @@ public final class RamblerTextPipeline {
         boolean wasActive = RamblerCaptureMonitor.isActive();
         boolean hadSpeech = RamblerCaptureMonitor.shouldIgnoreSosForCurrentSession();
         String via = callerSummary();
-        AbortReason reason = classifyAbort(via);
+        AbortReason reason = RamblerRecoveryRuntime.isExplicitUserCancel(generation)
+                ? AbortReason.USER_EXPLICIT_CANCEL
+                : classifyAbort(via);
         String silenceMsg = (wasActive && reason == AbortReason.NO_SPEECH_DETECTED)
                 ? RamblerCaptureMonitor.actionableSilenceMessage() : null;
         String captureSummary = RamblerCaptureMonitor.summary();
@@ -488,6 +491,7 @@ public final class RamblerTextPipeline {
             notifyNotInserted("commit-failed");
             return;
         }
+        RamblerRecoveryRuntime.onNormalCommit(generation);
         if (result == null || rejectReason(connection) != null) return;
         Context ctx = RamblerEnhancementsSettings.context();
         long token = generation;
@@ -501,6 +505,15 @@ public final class RamblerTextPipeline {
         });
         try { RamblerDictationStats.onDictationCommitted(ctx, result.text); }
         catch (Throwable ignored) { }
+    }
+
+    /**
+     * Hook wrapping {@code endBatchEdit()} for the {@code :cond_37} ({@code commitTextWithDiff})
+     * branch of {@code Lfiu;->G}. No-op when direct-append already consumed {@code pending}.
+     */
+    public static void afterDiffCommit(Object connection) {
+        if (pending == null) return;
+        afterAppend(connection, rejectReason(connection) == null);
     }
 
     /** Explicit, once per dictation: a valid transcript never disappears silently. */

@@ -80,8 +80,8 @@ public final class RamblerSettingsPages {
                         section("Ditado", null,
                                 nav(host, "Comportamento do ditado",
                                         "Modo, duração máxima, retentativa e pontuação.", dictation()),
-                                nav(host, "Histórico e correções",
-                                        "Textos ditados recentes; corrija e ensine o dicionário.", history()),
+                                nav(host, "Histórico e recuperação",
+                                        "Textos ditados recentes, sessões recuperadas e correções do dicionário.", history()),
                                 nav(host, "Dicionário pessoal", "Nomes e termos que o reconhecimento deve acertar.", dictionary()),
                                 nav(host, "Estatísticas", "Palavras, velocidade e tempo poupado.", stats())),
                         section("Edição por voz", null,
@@ -207,8 +207,8 @@ public final class RamblerSettingsPages {
     private static volatile String historyQuery = "";
 
     private static Feature history() {
-        return new Page("Histórico e correções",
-                "Textos ditados recentes. Ex.: toque em um item, copie ou use “Corrigir e aprender” para ensinar o dicionário.",
+        return new Page("Histórico e recuperação",
+                "Textos ditados recentes e sessões recuperadas após interrupções. Toque em um item para copiar ou ensinar o dicionário.",
                 (host, c) -> {
                     VoiceHistory.page(c, historyQuery, Long.MAX_VALUE, rows -> {
                         if (rows.size() != historyRows.size() || (!rows.isEmpty() && rows.get(0).id != historyRows.get(0).id)) {
@@ -216,6 +216,40 @@ public final class RamblerSettingsPages {
                             GboardPatchesSettingsContract.refresh(host);
                         }
                     });
+                    List<Section> sections = new ArrayList<>();
+                    RamblerRecoveryRuntime.PendingRecoverySlot slot = RamblerRecoveryRuntime.pendingSlot();
+                    if (slot != null) {
+                        List<Row> recRows = new ArrayList<>();
+                        if (slot.state == RamblerRecoveryRuntime.State.RETRY_AVAILABLE) {
+                            recRows.add(new InfoRow("Áudio aguardando retentativa",
+                                    "O áudio de um ditado interrompido foi preservado (" + slot.originPackage + ").", true));
+                            recRows.add(new CommandRow("Tentar novamente",
+                                    "Reenvia o áudio salvo ao reconhecedor sem precisar ditar novamente.", true, () -> {
+                                        RamblerRecoveryRuntime.retryPendingRecovery();
+                                        GboardPatchesSettingsContract.refresh(host);
+                                    }));
+                            recRows.add(new DangerRow("Descartar áudio",
+                                    "Apaga o áudio temporário retido.", true, () -> {
+                                        RamblerRecoveryRuntime.discardPending();
+                                        GboardPatchesSettingsContract.refresh(host);
+                                    }, "Descartar áudio?", "O áudio salvo para retentativa será removido."));
+                        } else if (slot.text != null && !slot.text.isEmpty()) {
+                            recRows.add(new DetailRow("Ditado recuperado (" + slot.originPackage + ")", slot.text, true));
+                            recRows.add(new CommandRow("Copiar texto recuperado",
+                                    "Copia para a área de transferência e limpa o aviso.", true, () -> {
+                                        RamblerRecoveryRuntime.copyPending(c);
+                                        GboardPatchesSettingsContract.refresh(host);
+                                    }));
+                            recRows.add(new CommandRow("Descartar aviso",
+                                    "Oculta este banner mantendo o texto salvo no histórico local.", true, () -> {
+                                        RamblerRecoveryRuntime.discardPending();
+                                        GboardPatchesSettingsContract.refresh(host);
+                                    }));
+                        }
+                        if (!recRows.isEmpty()) {
+                            sections.add(section("Recuperação pendente", null, recRows.toArray(new Row[0])));
+                        }
+                    }
                     List<Row> list = new ArrayList<>();
                     for (VoiceHistory.Entry e : historyRows) {
                         list.add(new NavigationRow(clip(e.text.replace('\n', ' '), 80),
@@ -226,16 +260,16 @@ public final class RamblerSettingsPages {
                             RamblerEnhancementsSettings.enabled("history", true)
                                     ? "Nada ditado ainda (ou nada corresponde à busca)."
                                     : "O histórico local está desligado em Comportamento do ditado.", true));
-                    return List.of(
-                            section("Busca", null,
-                                    new SelectorRow("Buscar texto ou aplicativo", "Ex.: “reunião” lista só ditados com essa palavra.",
-                                            historyQuery.isEmpty() ? "Tudo" : historyQuery, true, () ->
-                                            GboardPatchesSettingsContract.showTextInputDialog(host, "Buscar", "texto ou aplicativo", historyQuery,
-                                                    v -> { historyQuery = v.trim(); historyRows = Collections.emptyList(); GboardPatchesSettingsContract.refresh(host); }))),
-                            section("Ditados recentes", null, list.toArray(new Row[0])),
-                            section("Limpeza", null, new DangerRow("Apagar todo o histórico", "Remove todos os textos guardados.", true,
-                                    () -> { VoiceHistory.remove(c, 0); historyRows = Collections.emptyList(); GboardPatchesSettingsContract.refresh(host); },
-                                    "Apagar histórico?", "Todos os textos ditados guardados serão removidos.")));
+                    sections.add(section("Busca", null,
+                            new SelectorRow("Buscar texto ou aplicativo", "Ex.: “reunião” lista só ditados com essa palavra.",
+                                    historyQuery.isEmpty() ? "Tudo" : historyQuery, true, () ->
+                                    GboardPatchesSettingsContract.showTextInputDialog(host, "Buscar", "texto ou aplicativo", historyQuery,
+                                            v -> { historyQuery = v.trim(); historyRows = Collections.emptyList(); GboardPatchesSettingsContract.refresh(host); }))));
+                    sections.add(section("Ditados recentes", null, list.toArray(new Row[0])));
+                    sections.add(section("Limpeza", null, new DangerRow("Apagar todo o histórico", "Remove todos os textos guardados.", true,
+                            () -> { VoiceHistory.remove(c, 0); historyRows = Collections.emptyList(); GboardPatchesSettingsContract.refresh(host); },
+                            "Apagar histórico?", "Todos os textos ditados guardados serão removidos.")));
+                    return sections;
                 }, () -> historyRows = Collections.emptyList());
     }
 

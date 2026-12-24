@@ -38,6 +38,14 @@ final class RamblerDynamicConfig {
     public static String PCN_INTERFACE_CLASS = "";
     /** Name of the extension's private cached-audio reader {@code (Z)[B}; set by the patch. */
     public static String CACHE_READ_METHOD = "O";
+    /** Field on AgenticDictationExtension holding the voice handler wrapper ({@code Lfjh;}). */
+    public static String AGENTIC_FJH_FIELD = "g";
+    /** Field on the voice handler wrapper ({@code Lfjh;}) holding the batch {@code Executor}. */
+    public static String FJH_EXECUTOR_FIELD = "d";
+    /** Class name of the parallel batch recognizer runnable ({@code fkg}). */
+    public static String BATCH_RECOGNIZER_RUNNABLE_CLASS = "";
+    /** Class name of the no-op batch listener ({@code fky}). */
+    public static String BATCH_LISTENER_NOOP_CLASS = "";
     /** Patch bundle version (includes the commit SHA in review builds); set by the patch. */
     public static String BUILD_VERSION = "dev";
 }

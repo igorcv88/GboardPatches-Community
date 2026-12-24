@@ -49,8 +49,11 @@ final class RamblerEnhancementsSettings {
                 long minutes = number("minutes", 0);
                 if (minutes > 0 && minutes <= Long.MAX_VALUE / 60) return minutes * 60;
             }
-            if ("agentic_dictation_deactivation_delay_ms".equals(name) && enabled("retry", true)) {
-                return 3000L;
+            if ("agentic_dictation_deactivation_delay_ms".equals(name)) {
+                long current = ((Long) raw).longValue();
+                return current < GboardRamblerStockPolicy.MIN_DEACTIVATION_DELAY_MS
+                        ? Long.valueOf(GboardRamblerStockPolicy.MIN_DEACTIVATION_DELAY_MS)
+                        : raw;
             }
         }
         if (!(raw instanceof Boolean)) return raw;

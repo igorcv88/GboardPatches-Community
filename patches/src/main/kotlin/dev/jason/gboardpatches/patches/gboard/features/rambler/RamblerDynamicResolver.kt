@@ -107,6 +107,17 @@ internal data class VoiceLifecycleTargets(
     /** Phase 0 cache-size probes: onDeactivate()V and the private cached-audio reader (Z)[B. */
     val onDeactivateMethod: MutableMethod? = null,
     val cacheReadMethod: MutableMethod? = null,
+    /** Key event handler on AgenticDictationExtension checking keycode -10066 (X close). */
+    val consumeEventMethod: MutableMethod? = null,
+)
+
+internal data class RecoveryRuntimeTargets(
+    val audioCacheClassType: String?,
+    val fjhFieldOnExt: String,
+    val executorFieldOnFjh: String,
+    val batchRunnableClass: String,
+    val noOpListenerClass: String,
+    val surroundingProviderMethods: List<MutableMethod>,
 )
 
 internal object RamblerDynamicResolver {
@@ -480,6 +491,13 @@ internal object RamblerDynamicResolver {
         val cacheRead = extensionClass.methods.filter { method ->
             method.returnType == "[B" && method.parameterTypes.map { it.toString() } == listOf("Z")
         }.singleOrNull()
+        val consumeEvent = extensionClass.methods.firstOrNull { method ->
+            method.returnType == "Z" &&
+                method.parameterTypes.size == 1 &&
+                method.implementation?.instructions?.any { insn ->
+                    insn.literalIntValue() == -10066
+                } == true
+        }
         return VoiceLifecycleTargets(
             onDeactivateMethod = onDeactivate,
             cacheReadMethod = cacheRead,
@@ -489,6 +507,132 @@ internal object RamblerDynamicResolver {
             onVoiceStopMethod = onVoiceStop,
             onVoiceErrorMethod = onVoiceError,
             abortVoiceSessionMethod = abortVoiceSession,
+            consumeEventMethod = consumeEvent,
+        )
+    }
+
+    fun resolveRecoveryTargets(
+        context: BytecodePatchContext,
+        extensionClass: MutableClass,
+        pcnType: String,
+    ): RecoveryRuntimeTargets {
+        // 1. Structurally locate AudioCache (2 ByteArrayOutputStream fields + clear()V + reset(Z)V).
+        var audioCacheType: String? = null
+        context.classDefForEach { cls ->
+            if (audioCacheType != null) return@classDefForEach
+            val baosFields = cls.instanceFields.count { it.type == "Ljava/io/ByteArrayOutputStream;" }
+            if (baosFields != 2) return@classDefForEach
+            val hasClear = cls.methods.any { m ->
+                m.returnType == "V" && m.parameterTypes.isEmpty() &&
+                    (m.accessFlags and AccessFlags.SYNCHRONIZED.value) != 0
+            }
+            val hasReset = cls.methods.any { m ->
+                m.returnType == "V" && m.parameterTypes.map { it.toString() } == listOf("Z") &&
+                    (m.accessFlags and AccessFlags.SYNCHRONIZED.value) != 0
+            }
+            if (hasClear && hasReset) {
+                audioCacheType = cls.type
+            }
+        }
+        if (audioCacheType == null && context.classDefByOrNull("Lslz;") != null) {
+            audioCacheType = "Lslz;"
+        }
+
+        // 2. Structurally locate batch recognizer runnable: Runnable with <init>(L<fjh>;, [B, [B, Bundle, L<fkz>;, I)V.
+        var batchRunnableDef: ClassDef? = null
+        var fjhType: String? = null
+        var fkzType: String? = null
+        context.classDefForEach { cls ->
+            if (batchRunnableDef != null) return@classDefForEach
+            if (!cls.interfaces.contains("Ljava/lang/Runnable;")) return@classDefForEach
+            for (m in cls.methods) {
+                if (m.name != "<init>") continue
+                val params = m.parameterTypes.map { it.toString() }
+                if (params.size == 6 &&
+                    params[0].startsWith("L") &&
+                    params[1] == "[B" &&
+                    params[2] == "[B" &&
+                    params[3] == BUNDLE_TYPE &&
+                    params[4].startsWith("L") &&
+                    params[5] == "I"
+                ) {
+                    batchRunnableDef = cls
+                    fjhType = params[0]
+                    fkzType = params[4]
+                    break
+                }
+            }
+        }
+
+        val fjhFieldOnExt = fjhType?.let { target ->
+            extensionClass.instanceFields.firstOrNull { it.type == target }?.name
+        } ?: "g"
+
+        var executorFieldOnFjh = "d"
+        val fjhDef = fjhType?.let { context.classDefByOrNull(it) }
+        if (fjhDef != null) {
+            executorFieldOnFjh = fjhDef.instanceFields.firstOrNull { field ->
+                field.type == "Ljava/util/concurrent/Executor;" ||
+                    field.type == "Ljava/util/concurrent/ExecutorService;" ||
+                    context.classDefByOrNull(field.type)?.interfaces?.contains("Ljava/util/concurrent/Executor;") == true
+            }?.name ?: "d"
+        }
+
+        var noOpListenerClass = ""
+        val listenerIface = fkzType
+        if (listenerIface != null) {
+            context.classDefForEach { cls ->
+                if (noOpListenerClass.isNotEmpty()) return@classDefForEach
+                if (!cls.interfaces.contains(listenerIface)) return@classDefForEach
+                val hasNoArgCtor = cls.methods.any { m ->
+                    m.name == "<init>" && m.parameterTypes.isEmpty()
+                }
+                if (hasNoArgCtor && cls.instanceFields.none()) {
+                    noOpListenerClass = descriptorToJavaName(cls.type)
+                }
+            }
+        }
+
+        // 3. Structurally locate surrounding-text provider ()L<pcn>; invoked from batchRunnable.run().
+        val surroundingProviders = mutableListOf<MutableMethod>()
+        val runMethod = batchRunnableDef?.methods?.firstOrNull { it.name == "run" && it.parameterTypes.isEmpty() }
+        if (runMethod != null) {
+            val invokedOwners = mutableSetOf<Pair<String, String>>()
+            runMethod.implementation?.instructions?.forEach { insn ->
+                val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference ?: return@forEach
+                if (ref.parameterTypes.isEmpty() && ref.returnType == pcnType) {
+                    invokedOwners.add(ref.definingClass to ref.name)
+                }
+            }
+            for ((ownerType, methodName) in invokedOwners) {
+                val ownerDef = context.classDefByOrNull(ownerType) ?: continue
+                if ((ownerDef.accessFlags and AccessFlags.INTERFACE.value) == 0) {
+                    val mc = context.mutableClassDefBy(ownerType)
+                    mc.methods.firstOrNull {
+                        it.name == methodName && it.parameterTypes.isEmpty() && it.returnType == pcnType &&
+                            it.implementation != null
+                    }?.let { surroundingProviders.add(it) }
+                } else {
+                    context.classDefForEach { implCls ->
+                        if (implCls.interfaces.contains(ownerType)) {
+                            val mc = context.mutableClassDefBy(implCls.type)
+                            mc.methods.firstOrNull {
+                                it.name == methodName && it.parameterTypes.isEmpty() && it.returnType == pcnType &&
+                                    it.implementation != null
+                            }?.let { surroundingProviders.add(it) }
+                        }
+                    }
+                }
+            }
+        }
+
+        return RecoveryRuntimeTargets(
+            audioCacheClassType = audioCacheType,
+            fjhFieldOnExt = fjhFieldOnExt,
+            executorFieldOnFjh = executorFieldOnFjh,
+            batchRunnableClass = batchRunnableDef?.let { descriptorToJavaName(it.type) } ?: "",
+            noOpListenerClass = noOpListenerClass,
+            surroundingProviderMethods = surroundingProviders,
         )
     }
 

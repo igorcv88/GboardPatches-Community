@@ -49,6 +49,29 @@ public final class GboardRamblerStockPolicyTest {
     }
 
     @Test
+    public void recoveryFlagsAreRoutedThroughToolsPolicy() {
+        Assert.assertTrue(GboardRamblerStockPolicy.isTargetFlagName(
+                "agentic_dictation_cancel_dictation_on_voice_unavailable_field"));
+        Assert.assertTrue(GboardRamblerStockPolicy.isTargetFlagName(
+                "agentic_dictation_ignore_start_of_speech"));
+        RamblerCaptureMonitor.resetForTesting();
+        RamblerCaptureMonitor.onSessionStart(1L);
+        try {
+            Assert.assertEquals(Boolean.FALSE,
+                    GboardRamblerStockPolicy.maybeForceStockRouteValue(
+                            "agentic_dictation_cancel_dictation_on_voice_unavailable_field",
+                            Boolean.TRUE));
+            RamblerCaptureMonitor.onLevel(GboardRamblerAutoStopRuntime.SPEECH_LEVEL + 5);
+            Assert.assertEquals(Boolean.TRUE,
+                    GboardRamblerStockPolicy.maybeForceStockRouteValue(
+                            "agentic_dictation_ignore_start_of_speech",
+                            Boolean.FALSE));
+        } finally {
+            RamblerCaptureMonitor.resetForTesting();
+        }
+    }
+
+    @Test
     public void ramblerSelectionIsKeptForTheProcessAndIgnoredInVoiceSettings() {
         GboardRamblerOfficialSelectionRuntime.updateOfficialSelection(true);
         GboardRamblerOfficialSelectionRuntime.enterVoiceSettingsScope();

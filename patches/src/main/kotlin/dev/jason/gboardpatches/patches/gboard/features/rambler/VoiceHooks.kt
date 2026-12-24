@@ -4,8 +4,12 @@ package dev.jason.gboardpatches.patches.gboard.features.rambler
 import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallEmitter
 import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallId
 import dev.jason.gboardpatches.patches.gboard.shared.addHelperMethodIfMissing
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
@@ -30,12 +34,15 @@ internal fun installVoiceTools(context: BytecodePatchContext) = with(RamblerDyna
     val activate = resolveActivateHookTargets(ext)
     val spacing = resolveAppendSpacingTargets(context, ext)
     val pipeline = resolveCommitPipelineTargets(context, spacing)
+    val recovery = resolveRecoveryTargets(context, ext, spacing.pcnType)
     wrapAppend(spacing)
+    wrapDiffCommit(spacing)
     val lifecycle = resolveVoiceLifecycleTargets(ext)
     installCommitPipelineHook(pipeline)
     installVoiceLifecycleStatsHooks(lifecycle)
+    installRecoveryHooks(recovery)
     installExtensionActivateHook(activate)
-    installEditorLifecycleHook(context)
+    installEditorLifecycleHook(context, recovery.audioCacheClassType)
     installPerAppCustomInstructionHook(bundle)
     val configClass = context.mutableClassDefBy("Ldev/jason/gboardpatches/extension/rambler/RamblerDynamicConfig;")
     configClass.methods.removeAll { it.name == "<clinit>" }
@@ -96,6 +103,10 @@ internal fun installVoiceTools(context: BytecodePatchContext) = with(RamblerDyna
     putStr("PCN_GET_EDITOR_INFO_METHOD", pipeline.pcnGetEditorInfoMethod)
     putStr("PCN_PERFORM_ACTION_METHOD", pipeline.pcnPerformActionMethod)
     putStr("CACHE_READ_METHOD", cacheReadName)
+    putStr("AGENTIC_FJH_FIELD", recovery.fjhFieldOnExt)
+    putStr("FJH_EXECUTOR_FIELD", recovery.executorFieldOnFjh)
+    putStr("BATCH_RECOGNIZER_RUNNABLE_CLASS", recovery.batchRunnableClass)
+    putStr("BATCH_LISTENER_NOOP_CLASS", recovery.noOpListenerClass)
     putStr("BUILD_VERSION", dev.jason.gboardpatches.patches.shared.Constants.GBOARD_PATCH_VERSION)
     putStr("PCN_INTERFACE_CLASS", spacing.pcnType.removePrefix("L").removeSuffix(";").replace('/', '.'))
     sb.appendLine("return-void")
@@ -118,30 +129,56 @@ internal fun installExtensionActivateHook(targets: ActivateHookTargets) {
  * InputMethodService onStartInputView target (Clipboard search, Manual incognito) so the runtime
  * can read getCurrentInputEditorInfo() for each dictation.
  */
-internal fun installEditorLifecycleHook(context: BytecodePatchContext) {
+internal fun installEditorLifecycleHook(context: BytecodePatchContext, audioCacheType: String?) {
     context.findMutableMethodOrThrow(GboardManualIncognitoTargets.onStartInputView)
         .applyVoidExitLifecycleDelegate(RuntimeCallId.RAMBLER_ON_INPUT_VIEW_STARTED, "p0 .. p0")
-    // Direct ABI hooks on native AudioCache (Lslz; in 18.8.3) for zero-copy exact stream sizes.
+    // Direct ABI hooks on native AudioCache (structurally resolved, Lslz; in 18.8.3) for zero-copy
+    // exact stream sizes and synchronous buffer extraction right before clear().
+    val targetCacheType = audioCacheType ?: "Lslz;"
     runCatching {
-        val audioCache = context.mutableClass("Lslz;")
+        val audioCache = context.mutableClass(targetCacheType)
         val resetMethod = audioCache.methods.firstOrNull {
-            it.name == "d" && it.returnType == "V" && it.parameterTypes.map { p -> p.toString() } == listOf("Z") &&
+            it.returnType == "V" && it.parameterTypes.map { p -> p.toString() } == listOf("Z") &&
                 it.implementation != null
         }
         val clearMethod = audioCache.methods.firstOrNull {
+            it.returnType == "V" && it.parameterTypes.isEmpty() &&
+                (it.accessFlags and AccessFlags.SYNCHRONIZED.value) != 0 &&
+                it.implementation != null
+        } ?: audioCache.methods.firstOrNull {
             it.name == "c" && it.returnType == "V" && it.parameterTypes.isEmpty() &&
                 it.implementation != null
         }
         resetMethod?.addInstructions(
             0,
             RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CACHE_PROBE_RESET, "p0, p1"),
-        ) ?: println("[Rambler] WARNING: Lslz;->d(Z)V not found.")
+        ) ?: println("[Rambler] WARNING: $targetCacheType reset(Z)V not found.")
         clearMethod?.addInstructions(
             0,
             RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CACHE_PROBE_CLEAR, "p0 .. p0"),
-        ) ?: println("[Rambler] WARNING: Lslz;->c()V not found.")
+        ) ?: println("[Rambler] WARNING: $targetCacheType clear()V not found.")
     }.onFailure {
-        println("[Rambler] WARNING: AudioCache Lslz; hooks skipped: ${it.message}")
+        println("[Rambler] WARNING: AudioCache $targetCacheType hooks skipped: ${it.message}")
+    }
+}
+
+internal fun installRecoveryHooks(targets: RecoveryRuntimeTargets) {
+    for (method in targets.surroundingProviderMethods) {
+        val impl = method.implementation ?: continue
+        // Ensure v0 is a local register distinct from p0 (registerCount >= 2 for 0-arg instance method).
+        if (impl.registerCount < 2) continue
+        method.addInstructions(
+            0,
+            """
+            ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_RECOVERY_SHOULD_SUPPRESS_SURROUNDING, "")}
+            move-result v0
+            if-eqz v0, :community_continue_surrounding
+            const/4 v0, 0x0
+            return-object v0
+            :community_continue_surrounding
+            nop
+            """.trimIndent(),
+        )
     }
 }
 
@@ -175,24 +212,28 @@ internal fun installVoiceLifecycleStatsHooks(targets: VoiceLifecycleTargets) {
     )
     targets.onVoiceErrorMethod.addInstructions(
         0,
-        "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_VOICE_ERROR, "")}",
+        """
+        ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_RECOVERY_ON_INTERCEPT_VOICE_ERROR, "p0 .. p1")}
+        move-result v0
+        if-eqz v0, :community_continue_voice_error
+        return-void
+        :community_continue_voice_error
+        ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_VOICE_ERROR, "")}
+        """.trimIndent(),
     )
-    // Phase 0 diagnostic + late-transcript preservation when extension deactivated during RELOAD.
+    // Prologue interception at index 0 of onVoiceText (BEFORE this.ai()) for headless recovery,
+    // plus Phase 0 diagnostic + late-transcript preservation when extension deactivated.
     val onVoiceText = targets.onVoiceTextMethod
     if (onVoiceText != null) {
-        onVoiceText.addInstructions(
-            0,
-            "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_VOICE_TEXT, "")}",
-        )
         runCatching {
             val insns = onVoiceText.implementation!!.instructions
             val skipMsgIdx = insns.indexOfFirst { insn ->
-                (insn as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)
+                (insn as? ReferenceInstruction)
                     ?.reference?.toString()?.contains("Extension is not activated, skipping onVoiceText") == true
             }
             if (skipMsgIdx >= 0) {
                 val retIdx = ((skipMsgIdx + 1) until insns.size).firstOrNull { idx ->
-                    insns[idx].opcode == com.android.tools.smali.dexlib2.Opcode.RETURN_VOID
+                    insns[idx].opcode == Opcode.RETURN_VOID
                 }
                 if (retIdx != null) {
                     onVoiceText.addInstructions(
@@ -204,12 +245,30 @@ internal fun installVoiceLifecycleStatsHooks(targets: VoiceLifecycleTargets) {
         }.onFailure {
             println("[Rambler] WARNING: late onVoiceText hook skipped: ${it.message}")
         }
+        onVoiceText.addInstructions(
+            0,
+            """
+            ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_RECOVERY_ON_INTERCEPT_VOICE_TEXT, "p0 .. p1")}
+            move-result v0
+            if-eqz v0, :community_continue_voice_text
+            return-void
+            :community_continue_voice_text
+            ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_ON_VOICE_TEXT, "")}
+            """.trimIndent(),
+        )
     } else {
         println("[Rambler] WARNING: onVoiceText target not found; late-result diagnostics off.")
     }
+    targets.consumeEventMethod?.addInstructions(
+        0,
+        RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_RECOVERY_ON_CONSUME_KEY_EVENT, "p0 .. p1"),
+    ) ?: println("[Rambler] WARNING: consumeEvent (-10066) target not found; X-cancel keycode hook off.")
     targets.abortVoiceSessionMethod.addInstructions(
         0,
-        "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CANCEL, "")}",
+        """
+        ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_RECOVERY_ON_BEFORE_ABORT, "p0 .. p0")}
+        ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CANCEL, "")}
+        """.trimIndent(),
     )
     // Phase 0 cache-size probes (before abort, deactivation, return to the editor). All three
     // need the reader's name, so they are installed together or not at all.
@@ -235,14 +294,38 @@ internal fun installPerAppCustomInstructionHook(targets: SessionBundleTargets) {
     // (for example `if-eqz v4, :return_bundle` when App context is off and Default prompt is empty)
     // lands on `applyPerAppCustomInstruction(vX)` before returning, then append `return-object vX`
     // immediately after it. Iterating in reverse keeps earlier indices and index 0 stable.
+    val bundleImpl = targets.bundleMethod.implementation!!
+    val paramWords = targets.bundleMethod.parameterTypes.sumOf {
+        if (it.toString() == "J" || it.toString() == "D") 2 else 1
+    }
+    val thisReg = bundleImpl.registerCount - 1 - paramWords
+    val canPassKts = targets.bundleMethod.parameterTypes.size == 1 && (thisReg + 1) <= 15
     for ((retIndex, bundleReg) in targets.returnIndicesAndRegisters.asReversed()) {
         targets.bundleMethod.replaceInstruction(
             retIndex,
             "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_APPLY_PER_APP_CUSTOM_INSTRUCTION, "v$bundleReg")}",
         )
+        val afterBundleHook = buildString {
+            if (canPassKts) {
+                appendLine(
+                    RuntimeCallEmitter.invoke(
+                        RuntimeCallId.RAMBLER_RECOVERY_ON_SESSION_BUNDLE_BUILT,
+                        "p0, p1, v$bundleReg",
+                    ),
+                )
+            } else {
+                appendLine(
+                    RuntimeCallEmitter.invoke(
+                        RuntimeCallId.RAMBLER_RECOVERY_ON_SESSION_BUNDLE_BUILT,
+                        "p0, p0, v$bundleReg",
+                    ),
+                )
+            }
+            append("return-object v$bundleReg")
+        }
         targets.bundleMethod.addInstructions(
             retIndex + 1,
-            "return-object v$bundleReg",
+            afterBundleHook,
         )
     }
     targets.bundleMethod.addInstructions(
@@ -274,4 +357,129 @@ private fun wrapAppend(hit: AppendSpacingTargets) {
         """.trimIndent())
     hit.targetMethod.replaceInstruction(hit.callIndex,
         "invoke-static {$regs}, ${owner.type}->$method(${type}IILjava/lang/CharSequence;)Z")
+}
+
+/**
+ * Instruments the {@code :cond_37} ({@code commitTextWithDiff}) branch of {@code Lfiu;->G}
+ * so diff-based commits also pass through {@code RamblerTextPipeline.canAppend} (blocking writes
+ * when editor changed/cancelled) and {@code RamblerTextPipeline.afterDiffCommit} (logging
+ * {@code commit gen=} and updating stats/history when direct-append did not run).
+ */
+private fun wrapDiffCommit(hit: AppendSpacingTargets) {
+    runCatching {
+        val insns = hit.targetMethod.implementation?.instructions?.toList() ?: return
+        val branchIdx = ((hit.callIndex - 1) downTo maxOf(0, hit.callIndex - 16))
+            .firstOrNull { idx -> insns[idx].opcode == Opcode.IF_EQZ } ?: return
+        val branchOffset = (insns[branchIdx] as? OffsetInstruction)?.codeOffset ?: return
+        var codeUnit = 0
+        val offsets = IntArray(insns.size)
+        for (i in insns.indices) {
+            offsets[i] = codeUnit
+            codeUnit += insns[i].codeUnits
+        }
+        val targetUnit = offsets[branchIdx] + branchOffset
+        val diffStartIdx = offsets.indexOfFirst { it == targetUnit }
+        if (diffStartIdx <= hit.callIndex) return
+
+        val owner = hit.extensionClass
+        val pcnType = hit.pcnType
+        val endBatchMethod = "communityDiffEndBatch"
+
+        // Find endBatchEdit()V and mutating pcn calls inside [diffStartIdx, insns.size).
+        val replacements = mutableListOf<Pair<Int, String>>()
+        for (i in diffStartIdx until insns.size) {
+            val insn = insns[i]
+            if (insn.opcode != Opcode.INVOKE_INTERFACE && insn.opcode != Opcode.INVOKE_INTERFACE_RANGE) {
+                continue
+            }
+            val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference ?: continue
+            if (ref.definingClass != pcnType) continue
+            val params = ref.parameterTypes.map { it.toString() }
+            val ret = ref.returnType
+            val argCount = 1 + params.size
+            val regs = when (insn) {
+                is FiveRegisterInstruction -> {
+                    val all = listOf(insn.registerC, insn.registerD, insn.registerE, insn.registerF, insn.registerG)
+                    all.take(argCount).joinToString(", ") { "v$it" }
+                }
+                is RegisterRangeInstruction -> {
+                    (0 until argCount).joinToString(", ") { "v${insn.startRegister + it}" }
+                }
+                else -> continue
+            }
+            val isRange = insn.opcode == Opcode.INVOKE_INTERFACE_RANGE ||
+                (insn is FiveRegisterInstruction && listOf(insn.registerC, insn.registerD, insn.registerE, insn.registerF, insn.registerG).take(argCount).any { it > 15 })
+
+            if (params.isEmpty() && ret == "V") {
+                // endBatchEdit()V -> invoke original then afterDiffCommit(pcn).
+                owner.addHelperMethodIfMissing(
+                    endBatchMethod,
+                    listOf(pcnType),
+                    "V",
+                    AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+                    2,
+                    """
+                    invoke-interface {p0}, $pcnType->${ref.name}()V
+                    ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_AFTER_DIFF_COMMIT, "p0")}
+                    return-void
+                    """.trimIndent(),
+                )
+                val invokeOp = if (isRange) {
+                    val start = (insn as RegisterRangeInstruction).startRegister
+                    "invoke-static/range {v$start .. v$start}"
+                } else {
+                    "invoke-static {$regs}"
+                }
+                replacements.add(i to "$invokeOp, ${owner.type}->$endBatchMethod($pcnType)V")
+            } else if ((ret == "Z" || ret == "V") && params.size <= 4 &&
+                (params.contains("Ljava/lang/CharSequence;") || params == listOf("I", "I"))
+            ) {
+                // Guard mutating diff-edit calls on pcn with canAppend(pcn).
+                val helperName = "communityDiffGuard_${ref.name}_${params.size}_$ret"
+                val paramNames = (0 until argCount).joinToString(", ") { "p$it" }
+                val paramDesc = (listOf(pcnType) + params).joinToString("")
+                val body = if (ret == "Z") {
+                    """
+                    ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CAN_APPEND, "p0")}
+                    move-result v0
+                    if-eqz v0, :done
+                    invoke-interface {$paramNames}, $pcnType->${ref.name}(${params.joinToString("")})Z
+                    move-result v0
+                    :done
+                    return v0
+                    """.trimIndent()
+                } else {
+                    """
+                    ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CAN_APPEND, "p0")}
+                    move-result v0
+                    if-eqz v0, :done
+                    invoke-interface {$paramNames}, $pcnType->${ref.name}(${params.joinToString("")})V
+                    :done
+                    return-void
+                    """.trimIndent()
+                }
+                owner.addHelperMethodIfMissing(
+                    helperName,
+                    listOf(pcnType) + params,
+                    ret,
+                    AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+                    argCount + 1,
+                    body,
+                )
+                val invokeOp = if (isRange) {
+                    val start = (insn as RegisterRangeInstruction).startRegister
+                    val end = start + argCount - 1
+                    "invoke-static/range {v$start .. v$end}"
+                } else {
+                    "invoke-static {$regs}"
+                }
+                replacements.add(i to "$invokeOp, ${owner.type}->$helperName($paramDesc)$ret")
+            }
+        }
+        for ((idx, smali) in replacements.asReversed()) {
+            hit.targetMethod.replaceInstruction(idx, smali)
+        }
+    }.onFailure {
+        println("[Rambler] WARNING: wrapDiffCommit skipped: ${it.message}")
+    }
 }

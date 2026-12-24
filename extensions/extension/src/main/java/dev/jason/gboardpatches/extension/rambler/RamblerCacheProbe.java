@@ -50,6 +50,11 @@ public final class RamblerCacheProbe {
         if (cache == null) return;
         registerCache(cache);
         probe("before-clear");
+        try {
+            RamblerRecoveryRuntime.onBeforeAudioCacheClear(cache);
+        } catch (Throwable ignored) {
+            // Recovery must never disrupt native cache clear.
+        }
     }
 
     /** Hook: entry of abortVoiceSession (receiver = the extension). */
@@ -115,6 +120,33 @@ public final class RamblerCacheProbe {
             }
         }
         return false;
+    }
+
+    static int totalBufferedPcmBytes() {
+        int max = 0;
+        for (Object owner : snapshotCaches()) {
+            int sz = streamSize(owner, pcmField);
+            if (sz > max) max = sz;
+        }
+        return max;
+    }
+
+    static ByteArrayOutputStream readServerStream(Object owner) {
+        return readStream(owner, serverField);
+    }
+
+    static ByteArrayOutputStream readPcmStream(Object owner) {
+        return readStream(owner, pcmField);
+    }
+
+    private static ByteArrayOutputStream readStream(Object owner, Field field) {
+        if (owner == null || field == null) return null;
+        try {
+            Object val = field.get(owner);
+            return val instanceof ByteArrayOutputStream ? (ByteArrayOutputStream) val : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static void remember(Object ext) {

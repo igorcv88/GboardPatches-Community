@@ -78,17 +78,17 @@ public final class GboardRamblerStockPolicy {
             "jetson_reselect_after_edit",
             "enable_rambler_al_toolbar_overflow_menu",
             "rambler_preserve_rewritten_text_on_revert",
-            "agentic_dictation_enable_app_info_context"));
+            "agentic_dictation_enable_app_info_context",
+            "agentic_dictation_ignore_start_of_speech",
+            "agentic_dictation_cancel_dictation_on_voice_unavailable_field"));
 
     private GboardRamblerStockPolicy() {
     }
 
     /** Phase 0 diagnostics: recovery-relevant flags whose effective value is logged once. */
     private static final Set<String> OBSERVED = new HashSet<>(Arrays.asList(
-            "agentic_dictation_ignore_start_of_speech",
             "agentic_dictation_max_server_retries",
             "jetson_no_network_fallback_strategy",
-            "agentic_dictation_cancel_dictation_on_voice_unavailable_field",
             "agentic_dictation_persist_ui_on_keyboard_switch",
             "agentic_dictation_show_interrupt_error_message_upon_deactivation",
             "jetson_lite_asr_completion_timeout_seconds",

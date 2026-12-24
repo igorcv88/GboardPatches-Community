@@ -59,6 +59,12 @@ public final class RamblerCaptureMonitor {
         }
     }
 
+    static int maxLevel() {
+        synchronized (LOCK) {
+            return maxLevel;
+        }
+    }
+
     /** Called for every speech level (0..100) of a Rambler session. */
     static void onLevel(int level) {
         synchronized (LOCK) {

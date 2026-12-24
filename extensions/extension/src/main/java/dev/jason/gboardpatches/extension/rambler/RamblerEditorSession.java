@@ -1,5 +1,6 @@
 package dev.jason.gboardpatches.extension.rambler;
 
+import android.content.Context;
 import android.inputmethodservice.InputMethodService;
 import android.text.InputType;
 import android.util.Log;
@@ -7,6 +8,7 @@ import android.view.inputmethod.EditorInfo;
 
 import java.lang.ref.WeakReference;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Live editor identity for Rambler dictation.
@@ -32,6 +34,9 @@ public final class RamblerEditorSession {
         final int inputType;
         final int imeOptions;
         final String fieldName;
+        final String privateImeOptions;
+        final int initialSelStart;
+        final int initialSelEnd;
         final EditorInfo info;
 
         private Identity(EditorInfo info) {
@@ -41,6 +46,9 @@ public final class RamblerEditorSession {
             this.inputType = info.inputType;
             this.imeOptions = info.imeOptions;
             this.fieldName = info.fieldName;
+            this.privateImeOptions = info.privateImeOptions;
+            this.initialSelStart = info.initialSelStart;
+            this.initialSelEnd = info.initialSelEnd;
         }
 
         static Identity of(EditorInfo info) {
@@ -67,6 +75,7 @@ public final class RamblerEditorSession {
         }
     }
 
+    private static final AtomicLong START_INPUT_SEQ = new AtomicLong(0L);
     private static volatile WeakReference<InputMethodService> service = new WeakReference<>(null);
     private static volatile Identity lastStarted;
     private static volatile Identity lastActivated;
@@ -87,12 +96,14 @@ public final class RamblerEditorSession {
                 }
             }
             if (receiver instanceof InputMethodService ims) {
+                START_INPUT_SEQ.incrementAndGet();
                 service = new WeakReference<>(ims);
                 lastStarted = Identity.of(ims.getCurrentInputEditorInfo());
                 if (lastStarted != null) {
                     RamblerEnhancementsSettings.activePackage = lastStarted.packageName;
                     RamblerTextPipeline.onEditorReturned(ims, lastStarted);
                 }
+                RamblerRecoveryRuntime.onInputViewStarted(ims, lastStarted);
             }
         } catch (Throwable throwable) {
             log("onInputViewStarted failed: " + throwable.getClass().getSimpleName());
@@ -123,6 +134,36 @@ public final class RamblerEditorSession {
         return service.get();
     }
 
+    public static long currentStartInputSeq() {
+        return START_INPUT_SEQ.get();
+    }
+
+    public static boolean isSensitiveOrIncognito(EditorInfo editorInfo, Context context) {
+        if (RamblerTextPipeline.isSensitiveOrIncognitoField(editorInfo)) {
+            return true;
+        }
+        try {
+            if (dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoRuntime
+                    .isManualIncognitoActive()) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+            // Optional module.
+        }
+        return false;
+    }
+
+    static boolean matchesContinuity(Identity origin, EditorInfo currentInfo) {
+        if (origin == null || currentInfo == null) {
+            return false;
+        }
+        Identity current = Identity.of(currentInfo);
+        if (current == null || !origin.sameEditor(current)) {
+            return false;
+        }
+        return Objects.equals(origin.privateImeOptions, current.privateImeOptions);
+    }
+
     public static String currentPackage() {
         Identity id = current();
         return id == null ? null : id.packageName;
@@ -138,12 +179,22 @@ public final class RamblerEditorSession {
 
     // Test seams.
     static void resetForTesting() {
+        START_INPUT_SEQ.set(0L);
         service = new WeakReference<>(null);
         lastStarted = null;
         lastActivated = null;
     }
 
     static void setStartedForTesting(EditorInfo info) {
+        START_INPUT_SEQ.incrementAndGet();
         lastStarted = Identity.of(info);
+    }
+
+    static void setServiceForTesting(InputMethodService ims) {
+        service = new WeakReference<>(ims);
+    }
+
+    static long bumpStartInputSeqForTesting() {
+        return START_INPUT_SEQ.incrementAndGet();
     }
 }
