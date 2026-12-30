@@ -289,4 +289,33 @@ public final class RamblerRecoveryRuntimeTest {
         assertNull(RamblerRecoveryRuntime.activeTicketForTesting());
         assertNull(RamblerRecoveryRuntime.pendingSlot());
     }
+
+    @Test
+    public void overlapNeverPassesEitherResultToNewEditor() throws Exception {
+        for (boolean oldFirst : new boolean[]{true, false}) {
+            RamblerRecoveryRuntime.resetForTesting();
+            java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1);
+            RamblerRecoveryRuntime.setClockForTesting(now::get);
+            RamblerEditorSession.setStartedForTesting(normalEditor("first", 10));
+            RamblerTextPipeline.onVoiceStart();
+            Object sharedExtension = new Object();
+            FakeAudioCache cache = new FakeAudioCache();
+            RamblerCacheProbe.onAudioCacheReset(cache, true);
+            cache.c.write(new byte[32000]);
+            RamblerRecoveryRuntime.setHeadlessLauncherForTesting((t, s3, pcm) -> true);
+            RamblerRecoveryRuntime.onBeforeVoiceAbort(sharedExtension);
+            RamblerCacheProbe.onAudioCacheClear(cache);
+            RamblerEditorSession.setStartedForTesting(normalEditor("second", 20));
+            RamblerTextPipeline.onVoiceStart();
+            assertEquals(RamblerRecoveryRuntime.State.RETRY_AVAILABLE,
+                    RamblerRecoveryRuntime.pendingSlot().state);
+            FakeVoiceText old = new FakeVoiceText(Collections.singletonList(new FakeSpan("old", true)));
+            FakeVoiceText live = new FakeVoiceText(Collections.singletonList(new FakeSpan("live", true)));
+            assertTrue(RamblerRecoveryRuntime.onInterceptVoiceText(sharedExtension, oldFirst ? old : live));
+            now.addAndGet(RamblerRecoveryRuntime.RECOGNITION_TIMEOUT_MS + 1);
+            assertTrue(RamblerRecoveryRuntime.onInterceptVoiceText(sharedExtension, oldFirst ? live : old));
+            RamblerTextPipeline.onVoiceStart();
+            assertFalse(RamblerRecoveryRuntime.onInterceptVoiceText(sharedExtension, live));
+        }
+    }
 }
