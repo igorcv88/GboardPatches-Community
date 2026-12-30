@@ -349,6 +349,7 @@ public final class RamblerRecoveryRuntimeTest {
     }
 
     @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void bannerAddsOnlyItsOwnTouchArea() {
         android.inputmethodservice.InputMethodService.Insets insets =
                 new android.inputmethodservice.InputMethodService.Insets();
