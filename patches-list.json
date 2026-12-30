@@ -1,5 +1,5 @@
 {
-  "version": "3.12.0",
+  "version": "3.12.15",
   "patches": [
     {
       "name": "AI Writing Tools",
@@ -100,6 +100,30 @@
     {
       "name": "Developer options",
       "description": "啟用 開發人員選項 與 Flag 編輯器，你可以自己修改Flag的值\nEnable Developer options and the Flag Editor, allowing you to modify flag values.",
+      "use": true,
+      "dependencies": [],
+      "compatiblePackages": {
+        "com.google.android.inputmethod.latin": [
+          "18.8.3.1022711984-release-arm64-v8a"
+        ]
+      },
+      "options": []
+    },
+    {
+      "name": "Dictionaries & Predictions",
+      "description": "可選擇字典、預測及輸入修正的資源版本\nChoose resource versions for dictionaries, predictions, and input correction.",
+      "use": true,
+      "dependencies": [],
+      "compatiblePackages": {
+        "com.google.android.inputmethod.latin": [
+          "18.8.3.1022711984-release-arm64-v8a"
+        ]
+      },
+      "options": []
+    },
+    {
+      "name": "Emoji Kitchen Browse",
+      "description": "啟用表情符號廚房右側展開瀏覽按鈕\nEnable the Emoji Kitchen expand browse button.",
       "use": true,
       "dependencies": [],
       "compatiblePackages": {
@@ -254,6 +278,18 @@
       "options": []
     },
     {
+      "name": "Hide Long-Press Accents",
+      "description": "在拉丁字母長按彈窗中隱藏重音字母，保留符號與長按編輯快捷鍵\nHide accented Latin letter variants in long-press popups while keeping symbols and editing shortcuts.",
+      "use": true,
+      "dependencies": [],
+      "compatiblePackages": {
+        "com.google.android.inputmethod.latin": [
+          "18.8.3.1022711984-release-arm64-v8a"
+        ]
+      },
+      "options": []
+    },
+    {
       "name": "Hyperspeed Typing Animation",
       "description": "持續快速輸入時顯示動畫，並支援所有鍵盤\nShow the animation during sustained fast typing with support for all keyboards.",
       "use": true,
@@ -292,6 +328,18 @@
     {
       "name": "Key Shape Selection",
       "description": "啟用圓角按鍵，主題詳情 > 按鍵形狀\nEnable Key shape in Theme details.",
+      "use": true,
+      "dependencies": [],
+      "compatiblePackages": {
+        "com.google.android.inputmethod.latin": [
+          "18.8.3.1022711984-release-arm64-v8a"
+        ]
+      },
+      "options": []
+    },
+    {
+      "name": "Keypress Vibration Intensity Control",
+      "description": "將按鍵震動由持續時間改為力度控制。\nControl keypress vibration intensity instead of duration.",
       "use": true,
       "dependencies": [],
       "compatiblePackages": {
@@ -378,8 +426,32 @@
       "options": []
     },
     {
+      "name": "Shift + Backspace Forward Delete",
+      "description": "按住 Shift 再按退格鍵，會刪除游標右邊的字，作用等同電腦鍵盤的 Delete 鍵。\nHold Shift and press Backspace to delete the character after the cursor, like the Delete key on a computer keyboard.",
+      "use": true,
+      "dependencies": [],
+      "compatiblePackages": {
+        "com.google.android.inputmethod.latin": [
+          "18.8.3.1022711984-release-arm64-v8a"
+        ]
+      },
+      "options": []
+    },
+    {
       "name": "Simple Calculator",
       "description": "直接輸入算式，在 Gboard 推薦列顯示可捲動算式與答案。\nType an expression and show a scrollable equation plus its answer in Gboard's suggestion row.",
+      "use": true,
+      "dependencies": [],
+      "compatiblePackages": {
+        "com.google.android.inputmethod.latin": [
+          "18.8.3.1022711984-release-arm64-v8a"
+        ]
+      },
+      "options": []
+    },
+    {
+      "name": "Swipe Down to Dismiss Keyboard",
+      "description": "從建議列或工具列向下滑動以關閉鍵盤。\nSwipe down from the suggestions or toolbar to close the keyboard.",
       "use": true,
       "dependencies": [],
       "compatiblePackages": {
@@ -403,7 +475,7 @@
     },
     {
       "name": "Toolbar Editing Buttons",
-      "description": "將全選、複製、剪下與貼上加入選單。\nAdd Select All, Copy, Cut and Paste to the menu.",
+      "description": "將全選、複製、剪下、貼上、復原與重做加入選單。\nAdd Select All, Copy, Cut, Paste, Undo and Redo to the menu.",
       "use": true,
       "dependencies": [],
       "compatiblePackages": {
