@@ -13,12 +13,11 @@ import java.util.List;
 /**
  * Frosted background for one small floating view, independent of the Frosted Glass keyboard
  * setting. Uses the compositor blur of the view's own window when the device allows it and an
- * almost opaque tint otherwise, so text never sits on unblurred app content.
+ * opaque tint otherwise, so app content never shows sharp behind the panel. The surface is flat
+ * with a hairline edge.
  */
 public final class FrostedPanel implements View.OnAttachStateChangeListener {
     private static final int BLUR_RADIUS_DP = 22;
-    private static final int SPECULAR = 70;
-    private static final int EDGE_SPREAD = 35;
 
     private final float radiusPx;
     private final boolean dark;
@@ -41,16 +40,17 @@ public final class FrostedPanel implements View.OnAttachStateChangeListener {
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
-    /** Directional highlight only, for a view that keeps its own background. */
+    /** Hairline edge only, for a view that keeps its own background. */
     public static Drawable rim(Context context, float radiusDp, boolean dark) {
         float density = context.getResources().getDisplayMetrics().density;
         return rim(density, radiusDp * density, dark);
     }
 
     private static Drawable rim(float density, float radiusPx, boolean dark) {
-        FrostedGlassSheetDrawable sheet = new FrostedGlassSheetDrawable();
-        sheet.configure(density, corners(radiusPx), dark, SPECULAR, EDGE_SPREAD);
-        return sheet;
+        GradientDrawable edge = new GradientDrawable();
+        edge.setCornerRadius(radiusPx);
+        edge.setStroke(Math.max(1, Math.round(density * 0.5f)), dark ? 0x24FFFFFF : 0x1A000000);
+        return edge;
     }
 
     private static float[] corners(float radiusPx) {
@@ -81,8 +81,8 @@ public final class FrostedPanel implements View.OnAttachStateChangeListener {
         }
         List<Drawable> layers = new ArrayList<>(3);
         if (blur != null) layers.add(blur);
-        GradientDrawable tint = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM, tintColors(dark, blur != null));
+        GradientDrawable tint = new GradientDrawable();
+        tint.setColor(tintColor(dark, blur != null));
         tint.setCornerRadius(radiusPx);
         layers.add(tint);
         layers.add(rim(density, radiusPx, dark));
@@ -97,10 +97,8 @@ public final class FrostedPanel implements View.OnAttachStateChangeListener {
         if (blur != null) view.postInvalidateOnAnimation();
     }
 
-    static int[] tintColors(boolean dark, boolean blurred) {
-        if (dark) {
-            return blurred ? new int[]{0x8C3A3D42, 0x99202226} : new int[]{0xF5383B40, 0xF527292D};
-        }
-        return blurred ? new int[]{0xA6FFFFFF, 0x99EEF1F6} : new int[]{0xF7FFFFFF, 0xF7F0F2F7};
+    static int tintColor(boolean dark, boolean blurred) {
+        if (dark) return blurred ? 0x992B2D31 : 0xFF2B2D31;
+        return blurred ? 0xA6F7F8FA : 0xFFF7F8FA;
     }
 }

@@ -154,6 +154,14 @@ internal fun installEditorLifecycleHook(context: BytecodePatchContext, audioCach
     context.findMutableMethodOrThrow(
         "Lpki;", "onComputeInsets", "V", listOf("Landroid/inputmethodservice/InputMethodService\$Insets;"),
     ).applyVoidExitTargetSafeDelegate(RuntimeCallId.RAMBLER_BANNER_INSETS, "p1 .. p1", expectedReturns = 1)
+    // Places the resume microphone at the caret; without it the button stays above the keyboard.
+    runCatching {
+        context.findMutableMethodOrThrow(
+            "Lpki;", "onUpdateCursorAnchorInfo", "V", listOf("Landroid/view/inputmethod/CursorAnchorInfo;"),
+        ).addInstructions(0, RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CURSOR_ANCHOR, "p1 .. p1"))
+    }.onFailure {
+        println("[Rambler] WARNING: cursor anchor hook skipped: ${it.message}")
+    }
     // Direct ABI hooks on native AudioCache (structurally resolved, Lslz; in 18.8.3) for zero-copy
     // exact stream sizes and synchronous buffer extraction right before clear().
     val targetCacheType = audioCacheType ?: "Lslz;"

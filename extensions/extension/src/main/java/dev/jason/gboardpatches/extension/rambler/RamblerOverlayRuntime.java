@@ -80,7 +80,22 @@ public final class RamblerOverlayRuntime {
         return new Point(x, y);
     }
 
-    private static Integer fieldTop(CursorAnchorInfo info) {
+    /** Insertion caret in screen coordinates, or null when the app does not report it. */
+    static Rect caret(CursorAnchorInfo info) {
+        if (info == null) return null;
+        float x = info.getInsertionMarkerHorizontal();
+        float top = info.getInsertionMarkerTop();
+        float bottom = info.getInsertionMarkerBottom();
+        if (Float.isNaN(x) || Float.isNaN(top) || Float.isNaN(bottom)) return null;
+        RectF screen = new RectF(x, top, x, bottom);
+        Matrix matrix = info.getMatrix();
+        if (matrix != null) matrix.mapRect(screen);
+        Rect caret = new Rect();
+        screen.round(caret);
+        return caret;
+    }
+
+    static Integer fieldTop(CursorAnchorInfo info) {
         if (info == null) return null;
         Matrix matrix = info.getMatrix();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

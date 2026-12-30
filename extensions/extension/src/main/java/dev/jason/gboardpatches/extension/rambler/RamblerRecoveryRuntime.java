@@ -3,14 +3,9 @@ package dev.jason.gboardpatches.extension.rambler;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.res.ColorStateList;
-import android.graphics.Color;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.Region;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -20,17 +15,14 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.text.TextUtils;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.inputmethod.CursorAnchorInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.BufferedInputStream;
@@ -73,7 +65,6 @@ public final class RamblerRecoveryRuntime {
     static final String SPILL_DIR_NAME = "rambler_recovery_tmp";
     private static final String BANNER_TAG = "community_rambler_recovery_banner";
     private static final int BANNER_GAP_DP = 8;
-    private static final int BANNER_RADIUS_DP = 28;
 
     public enum State {
         PENDING_BUFFER_DETACH,
@@ -264,6 +255,9 @@ public final class RamblerRecoveryRuntime {
     private static volatile PendingRecoverySlot pendingSlot;
     private static volatile Runnable pendingWatchdog;
     private static volatile WeakReference<View> activeBannerView = new WeakReference<>(null);
+    /** Caret and field top on screen while the button is shown; main thread only. */
+    private static Rect anchorCaret;
+    private static Integer anchorFieldTop;
 
     // Cached reflection handles for Lfjh / Lfkg / Lfkz
     private static volatile Field cachedFjhField;
@@ -1155,11 +1149,19 @@ public final class RamblerRecoveryRuntime {
             if (bar == null || !bar.isShown() || bar.getWidth() <= 0 || bar.getHeight() <= 0) return;
             View root = bar.getRootView();
             // Read the stock insets before the banner joins the touch region.
-            int top = bannerTop(keyboardTop(insets, root.getHeight(), bottomSystemInset(root)),
-                    bar.getHeight(), dp(bar.getContext(), BANNER_GAP_DP));
-            float shift = top - bar.getTop();
-            if (bar.getTranslationY() != shift) bar.setTranslationY(shift);
             int[] xy = new int[2];
+            if (!(bar instanceof RamblerResumeButton button) || !button.isDragging()) {
+                root.getLocationOnScreen(xy);
+                Point at = buttonPosition(anchorCaret, anchorFieldTop, bar.getHeight(),
+                        new Point(xy[0], xy[1]), root.getWidth(),
+                        keyboardTop(insets, root.getHeight(), bottomSystemInset(root)),
+                        dp(bar.getContext(), BANNER_GAP_DP),
+                        bar.getResources().getDisplayMetrics().density);
+                float shiftX = at.x - bar.getLeft();
+                float shiftY = at.y - bar.getTop();
+                if (bar.getTranslationX() != shiftX) bar.setTranslationX(shiftX);
+                if (bar.getTranslationY() != shiftY) bar.setTranslationY(shiftY);
+            }
             bar.getLocationInWindow(xy);
             Rect bounds = new Rect(xy[0], xy[1], xy[0] + bar.getWidth(), xy[1] + bar.getHeight());
             includeBanner(insets, bounds, root.getWidth(), root.getHeight());
@@ -1230,17 +1232,16 @@ public final class RamblerRecoveryRuntime {
                 removeBannerFrom(root);
 
                 View bar = buildBanner(ims, slot, viewSeq);
-                // onBannerInsets moves the bar above the keyboard in the same frame as its layout.
-                int maxWidth = dp(ims, 480);
-                int margin = dp(ims, BANNER_GAP_DP);
-                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                        root.getWidth() > maxWidth + 2 * margin
-                                ? maxWidth : ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-                lp.setMargins(margin, 0, margin, 0);
-                root.addView(bar, lp);
+                // onBannerInsets places the button in the same frame as its layout.
+                int size = dp(ims, RamblerResumeButton.SIZE_DP);
+                anchorCaret = null;
+                anchorFieldTop = null;
                 activeBannerView = new WeakReference<>(bar);
+                root.addView(bar, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.LEFT));
+                // Appear once, at the final place, instead of jumping there from the keyboard.
+                bar.setAlpha(0f);
+                bar.animate().alpha(1f).setStartDelay(120L).setDuration(120L);
+                requestAnchor(ims);
                 RamblerEditorSession.log("recovery banner gen=" + slot.sessionGen
                         + " sinceResultMs=" + (System.currentTimeMillis() - slot.timestampMs));
             } catch (Throwable ignored) {
@@ -1248,87 +1249,98 @@ public final class RamblerRecoveryRuntime {
         });
     }
 
+    /**
+     * A single microphone where the native overlay will open: tap inserts the recovered text and
+     * starts recording. Holding it inserts without recording; dragging it away dismisses it.
+     */
     private static View buildBanner(InputMethodService ims, PendingRecoverySlot slot, long viewSeq) {
-        boolean dark = FrostedPanel.isNight(ims);
-        LinearLayout bar = new LinearLayout(ims);
-        bar.setTag(BANNER_TAG);
-        bar.setClickable(true);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPaddingRelative(dp(ims, 18), dp(ims, 4), dp(ims, 6), dp(ims, 4));
-        FrostedPanel.install(bar, BANNER_RADIUS_DP, dark);
-
-        TextView label = new TextView(ims);
-        label.setText(slot.state == State.RETRY_AVAILABLE
-                ? "Transcrição pendente"
-                : slot.copied ? "Copiado" : "Ditado");
-        label.setTextColor(dark ? 0xFFF1F3F4 : 0xFF1F1F1F);
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        label.setSingleLine(true);
-        label.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams lpLabel = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        bar.addView(label, lpLabel);
-
-        if (slot.state == State.RETRY_AVAILABLE) {
-            bar.addView(makeAction(ims, "Tentar novamente", true, dark, v -> { if (pendingSlot == slot) retryPendingRecovery(); }));
-        } else {
-            boolean canResume = !manualOnly && slot.originPackage != null && !slot.originPackage.isEmpty();
-            if (canResume) {
-                bar.addView(makeAction(ims, "Retomar", true, dark, v -> {
-                    if (viewSeq != RamblerEditorSession.currentStartInputSeq() || pendingSlot != slot) return;
-                    resumeHere(ims, slot, () -> {
-                        try {
-                            startNativeRambler(ims.getClassLoader());
-                        } catch (ReflectiveOperationException e) {
-                            throw new IllegalStateException(e);
-                        }
-                    });
-                }));
-            }
-            bar.addView(makeAction(ims, "Inserir", !canResume, dark, v -> {
+        View.OnClickListener insert = v -> {
+            if (viewSeq != RamblerEditorSession.currentStartInputSeq() || pendingSlot != slot) return;
+            if (!insertSlot(ims, slot, false)) showToastSafe("Toque no campo e tente inserir novamente.");
+        };
+        boolean retry = slot.state == State.RETRY_AVAILABLE;
+        boolean canResume = !retry && !manualOnly
+                && slot.originPackage != null && !slot.originPackage.isEmpty();
+        RamblerResumeButton button = new RamblerResumeButton(ims,
+                retry ? RamblerGlyph.Shape.RETRY
+                        : canResume ? RamblerGlyph.Shape.MIC : RamblerGlyph.Shape.INSERT,
+                retry ? "Tentar transcrever novamente"
+                        : canResume ? "Retomar ditado" : "Inserir ditado",
+                accentColor(ims, FrostedPanel.isNight(ims)),
+                () -> dismissByUser(slot));
+        button.setTag(BANNER_TAG);
+        if (retry) {
+            button.setOnClickListener(v -> { if (pendingSlot == slot) retryPendingRecovery(); });
+        } else if (canResume) {
+            button.setOnClickListener(v -> {
                 if (viewSeq != RamblerEditorSession.currentStartInputSeq() || pendingSlot != slot) return;
-                if (!insertSlot(ims, slot, false)) showToastSafe("Toque no campo e tente inserir novamente.");
-            }));
-            if (!slot.copied) bar.addView(makeAction(ims, "Copiar", false, dark, v -> { if (pendingSlot == slot) copyPending(ims); }));
+                resumeHere(ims, slot, () -> {
+                    try {
+                        startNativeRambler(ims.getClassLoader());
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e);
+                    }
+                });
+            });
+            button.setOnLongClickListener(v -> {
+                insert.onClick(v);
+                return true;
+            });
+        } else {
+            button.setOnClickListener(insert);
         }
-        TextView discard = makeAction(ims, "\u2715", false, dark, v -> { if (pendingSlot == slot) discardPending(); });
-        discard.setContentDescription("Descartar");
-        discard.setTextColor(dark ? 0xFFBDC1C6 : 0xFF5F6368);
-        discard.setMinWidth(dp(ims, 44));
-        bar.addView(discard);
-        return bar;
+        return button;
     }
 
-    /** 48dp touch target around a 36dp pill; only the primary action is filled. */
-    private static TextView makeAction(Context ctx, String text, boolean primary, boolean dark,
-            View.OnClickListener click) {
-        int accent = accentColor(ctx, dark);
-        TextView tv = new TextView(ctx);
-        tv.setText(text);
-        tv.setTextColor(primary ? (dark ? 0xFF10233F : Color.WHITE) : accent);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        tv.setMaxLines(1);
-        GradientDrawable mask = new GradientDrawable();
-        mask.setColor(Color.WHITE);
-        mask.setCornerRadius(dp(ctx, 18));
-        GradientDrawable fill = null;
-        if (primary) {
-            fill = new GradientDrawable();
-            fill.setColor(accent);
-            fill.setCornerRadius(dp(ctx, 18));
+    /** Drop the draft only when its text is safe in the clipboard; otherwise just hide the button. */
+    static void dismissByUser(PendingRecoverySlot slot) {
+        if (pendingSlot == slot && slot.copied) discardPending();
+        else dismissBannerOnMain();
+    }
+
+    /** Hook: {@code Lpki;->onUpdateCursorAnchorInfo}. Keeps geometry only, never the text. */
+    public static void onCursorAnchorInfo(CursorAnchorInfo info) {
+        try {
+            View bar = activeBannerView.get();
+            if (bar == null) return;
+            Rect caret = RamblerOverlayRuntime.caret(info);
+            Integer top = RamblerOverlayRuntime.fieldTop(info);
+            if (java.util.Objects.equals(caret, anchorCaret)
+                    && java.util.Objects.equals(top, anchorFieldTop)) return;
+            anchorCaret = caret;
+            anchorFieldTop = top;
+            bar.requestLayout(); // onBannerInsets moves the button and its touch area together
+        } catch (Throwable ignored) {
+            // The button stays right above the keyboard.
         }
-        RippleDrawable pill = new RippleDrawable(
-                ColorStateList.valueOf(dark ? 0x33FFFFFF : 0x1F000000), fill, mask);
-        tv.setBackground(new InsetDrawable(pill, 0, dp(ctx, 6), 0, dp(ctx, 6)));
-        int h = dp(ctx, primary ? 16 : 10);
-        tv.setPadding(h, 0, h, 0);
-        tv.setMinHeight(dp(ctx, 48));
-        tv.setGravity(Gravity.CENTER);
-        tv.setOnClickListener(click);
-        return tv;
+    }
+
+    /**
+     * Keep MONITOR set: an IMMEDIATE-only request would switch off Gboard's own monitoring of the
+     * same connection.
+     */
+    private static void requestAnchor(InputMethodService ims) {
+        try {
+            InputConnection ic = ims.getCurrentInputConnection();
+            if (ic != null) ic.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE
+                    | InputConnection.CURSOR_UPDATE_MONITOR);
+        } catch (Throwable ignored) {
+            // The button stays right above the keyboard.
+        }
+    }
+
+    /** Position in the window: over the input field at the caret, else centered above the keyboard. */
+    static Point buttonPosition(Rect caret, Integer fieldTop, int size, Point windowOnScreen,
+            int windowWidth, int keyboardTop, int gap, float density) {
+        if (caret != null) {
+            Rect area = new Rect(windowOnScreen.x + gap, windowOnScreen.y,
+                    windowOnScreen.x + windowWidth - gap, windowOnScreen.y + keyboardTop);
+            Point screen = RamblerOverlayRuntime.position(caret, fieldTop, size, size, area, density);
+            if (screen != null) {
+                return new Point(screen.x - windowOnScreen.x, screen.y - windowOnScreen.y);
+            }
+        }
+        return new Point((windowWidth - size) / 2, bannerTop(keyboardTop, size, gap));
     }
 
     private static int accentColor(Context ctx, boolean dark) {

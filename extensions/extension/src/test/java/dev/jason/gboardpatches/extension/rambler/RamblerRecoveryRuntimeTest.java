@@ -363,6 +363,28 @@ public final class RamblerRecoveryRuntimeTest {
     }
 
     @Test
+    public void resumeButtonOpensOverTheInputFieldAtTheCaret() {
+        android.graphics.Point window = new android.graphics.Point(0, 100);
+        android.graphics.Rect caret = new android.graphics.Rect(400, 900, 400, 940);
+        // Field top 880 on screen, 14px bar clearance, 48px button, window 100px down.
+        assertEquals(new android.graphics.Point(376, 718), RamblerRecoveryRuntime.buttonPosition(
+                caret, 880, 48, window, 1000, 1000, 8, 1f));
+        // A caret at the start of the line keeps the button inside the screen margin.
+        assertEquals(8, RamblerRecoveryRuntime.buttonPosition(
+                new android.graphics.Rect(20, 900, 20, 940), 880, 48, window, 1000, 1000, 8, 1f).x);
+    }
+
+    @Test
+    public void resumeButtonFallsBackToTheKeyboardEdge() {
+        android.graphics.Point window = new android.graphics.Point(0, 100);
+        android.graphics.Point docked = new android.graphics.Point(476, 944);
+        assertEquals(docked, RamblerRecoveryRuntime.buttonPosition(null, null, 48, window, 1000, 1000, 8, 1f));
+        // No room above the field inside the keyboard window.
+        assertEquals(docked, RamblerRecoveryRuntime.buttonPosition(
+                new android.graphics.Rect(400, 110, 400, 150), 105, 48, window, 1000, 1000, 8, 1f));
+    }
+
+    @Test
     public void bannerSitsRightAboveTheKeyboard() {
         android.inputmethodservice.InputMethodService.Insets insets =
                 new android.inputmethodservice.InputMethodService.Insets();
