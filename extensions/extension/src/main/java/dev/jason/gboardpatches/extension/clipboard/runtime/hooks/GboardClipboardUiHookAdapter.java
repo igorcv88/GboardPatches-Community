@@ -156,6 +156,7 @@ final class GboardClipboardUiHookAdapter {
             return;
         }
 
+        dev.jason.gboardpatches.extension.clipboard.links.ClipboardLinks.applyDisplay(textView, clip);
         long clipId = support.clipId(handles, clip);
         clearCountdownBinding(textView, Long.valueOf(clipId));
         GboardClipboardRuntimeSupport.RuntimeSettings settings = support.runtimeSettings();

@@ -313,7 +313,8 @@ tasks {
     register<JavaExec>("generatePatchesList") {
         description = "Build patch with patch list"
 
-        dependsOn(build, patchMetadataSourceSet.classesTaskName)
+        dependsOn(build, mppJar, patchMetadataSourceSet.classesTaskName)
+        args(mppJar.get().archiveFile.get().asFile.absolutePath, project.version.toString())
 
         classpath = patchMetadataSourceSet.runtimeClasspath
         mainClass.set("dev.jason.gboardpatches.util.PatchListGeneratorKt")

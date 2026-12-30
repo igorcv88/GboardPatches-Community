@@ -88,6 +88,16 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.custom_theme";
     public static final String FEATURE_FROSTED_GLASS =
             "dev.jason.gboardpatches.feature.frosted_glass";
+    public static final String FEATURE_THEME_BUILDER =
+            "dev.jason.gboardpatches.feature.theme_builder";
+    public static final String FEATURE_ICON_PACKS =
+            "dev.jason.gboardpatches.feature.icon_packs";
+    public static final String FEATURE_CUSTOM_HOLD_POPUPS =
+            "dev.jason.gboardpatches.feature.custom_hold_popups";
+    public static final String FEATURE_TOOLBAR_ROUND_CHIPS =
+            "dev.jason.gboardpatches.feature.toolbar_round_chips";
+    public static final String FEATURE_SMOOTH_SUGGESTIONS =
+            "dev.jason.gboardpatches.feature.smooth_suggestions";
 
     private static final String TAG = "GboardPatches";
 

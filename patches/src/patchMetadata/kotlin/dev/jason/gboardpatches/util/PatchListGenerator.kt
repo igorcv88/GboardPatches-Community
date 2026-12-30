@@ -3,11 +3,15 @@ package dev.jason.gboardpatches.util
 import app.morphe.patcher.patch.loadPatchesFromJar
 import dev.jason.gboardpatches.patches.gboard.registry.GboardPublishedPatchCatalog
 import java.io.File
-import java.net.URLClassLoader
-import java.util.jar.Manifest
+import java.util.jar.JarFile
 
-internal fun main() {
-    val patchBundle = resolvePatchBundleFile()
+internal fun main(args: Array<String>) {
+    val patchBundle = File(args[0])
+    val version = args[1]
+    require(patchBundle.name == "patches-$version.mpp" && patchBundle.isFile)
+    JarFile(patchBundle).use {
+        require(it.manifest.mainAttributes.getValue("Version") == version)
+    }
     val patchFiles = setOf(patchBundle)
     val loadedPatchNames = loadPatchesFromJar(patchFiles).mapNotNull { patch -> patch.name }.toSet()
     val catalogPatchNames = GboardPublishedPatchCatalog.morpheRegistrations
@@ -16,43 +20,5 @@ internal fun main() {
     require(loadedPatchNames == catalogPatchNames) {
         "Published catalog does not match Morphe registrations in ${patchBundle.name}"
     }
-    val patchClassLoader = URLClassLoader(patchFiles.map { it.toURI().toURL() }.toTypedArray())
-    val manifest = patchClassLoader.getResources("META-INF/MANIFEST.MF")
-
-    while (manifest.hasMoreElements()) {
-        Manifest(manifest.nextElement().openStream())
-            .mainAttributes
-            .getValue("Version")
-            ?.let {
-                generatePatchList(it)
-            }
-    }
-}
-
-private fun resolvePatchBundleFile(): File {
-    val buildLibs = File("build/libs/")
-    val patchBundles = buildLibs.listFiles { file ->
-        val fileName = file.name
-        !fileName.contains("javadoc") &&
-            !fileName.contains("sources") &&
-            fileName.endsWith(".mpp")
-    }?.toList().orEmpty()
-
-    require(patchBundles.isNotEmpty()) { "No patch bundle found under ${buildLibs.path}" }
-
-    val currentVersion = Regex("""(?m)^\s*version\s*=\s*([^\r\n#]+?)\s*$""")
-        .find(File("../gradle.properties").readText())
-        ?.groupValues
-        ?.getOrNull(1)
-        ?.trim()
-
-    return patchBundles.firstOrNull { bundle ->
-        currentVersion != null && bundle.name == "patches-$currentVersion.mpp"
-    } ?: patchBundles.maxByOrNull(File::lastModified)
-    ?: error("Unable to resolve patch bundle from ${buildLibs.path}")
-}
-
-private fun generatePatchList(version: String) {
-    val listJson = File("../patches-list.json")
-    listJson.writeText(GboardPublishedPatchCatalog.publishedInventory(version))
+    File("../patches-list.json").writeText(GboardPublishedPatchCatalog.publishedInventory(version))
 }

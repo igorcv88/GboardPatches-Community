@@ -44,10 +44,18 @@ public final class GboardClipboardWebFeatureSourceTest {
                 Files.readAllBytes(Path.of("src/main/java/dev/jason/gboardpatches/extension/settings/"
                         + "GboardPatchesSettingsFeatureRegistry.java")),
                 StandardCharsets.UTF_8);
+        String toolsGroupSource = new String(
+                Files.readAllBytes(Path.of("src/main/java/dev/jason/gboardpatches/extension/keyboard/"
+                        + "GboardKeyboardToolsSettingsGroupFeature.java")),
+                StandardCharsets.UTF_8);
 
-        Assert.assertTrue(registrySource.contains("new GboardClipboardSettingsFeature()"));
+        Assert.assertTrue(registrySource.contains("new GboardKeyboardToolsSettingsGroupFeature(context)"));
+        Assert.assertTrue(toolsGroupSource.contains("new GboardClipboardSettingsFeature()"));
         Assert.assertFalse(
                 "Web Clipboard should not be registered as a second root feature",
                 registrySource.contains("new GboardWebClipboardSettingsFeature()"));
+        Assert.assertFalse(
+                "Web Clipboard should stay inside GboardClipboardSettingsFeature",
+                toolsGroupSource.contains("new GboardWebClipboardSettingsFeature()"));
     }
 }

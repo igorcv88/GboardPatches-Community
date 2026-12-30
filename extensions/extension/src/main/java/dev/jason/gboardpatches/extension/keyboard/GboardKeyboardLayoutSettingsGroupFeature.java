@@ -5,53 +5,54 @@ import android.content.Context;
 import java.util.Arrays;
 import java.util.List;
 
-import dev.jason.gboardpatches.extension.R;
 import dev.jason.gboardpatches.extension.accessibilitylayout.GboardAccessibilityLayoutSettingsFeature;
-import dev.jason.gboardpatches.extension.accesspointcount.GboardAccessPointCountSettingsFeature;
+import dev.jason.gboardpatches.extension.amoled.GboardAmoledSettingsFeature;
 import dev.jason.gboardpatches.extension.closeproactivesuggestions.GboardCloseProactiveSuggestionsSettingsFeature;
 import dev.jason.gboardpatches.extension.customtheme.GboardCustomThemeSettingsFeature;
-import dev.jason.gboardpatches.extension.frostedglass.GboardFrostedGlassSettingsFeature;
 import dev.jason.gboardpatches.extension.flowmode.GboardFlowModeSettingsFeature;
+import dev.jason.gboardpatches.extension.frostedglass.GboardFrostedGlassSettingsFeature;
+import dev.jason.gboardpatches.extension.iconpack.IconPackSettingsFeature;
 import dev.jason.gboardpatches.extension.roundedkeyboard.GboardRoundedKeyboardSettingsFeature;
 import dev.jason.gboardpatches.extension.settings.GboardFeatureGroup;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract;
-import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
 import dev.jason.gboardpatches.extension.spacebarlogo.GboardSpacebarLogoSettingsFeature;
-import dev.jason.gboardpatches.extension.symbolfooter.GboardSymbolFooterOrderSettingsFeature;
 import dev.jason.gboardpatches.extension.splitkeyboard.GboardSplitKeyboardSettingsFeature;
+import dev.jason.gboardpatches.extension.symbolfooter.GboardSymbolFooterOrderSettingsFeature;
+import dev.jason.gboardpatches.extension.themebuilder.ThemeBuilderSettingsFeature;
+import dev.jason.gboardpatches.extension.toolbarroundchips.GboardSmoothSuggestionsSettingsFeature;
+import dev.jason.gboardpatches.extension.toolbarroundchips.GboardToolbarRoundChipsSettingsFeature;
 import dev.jason.gboardpatches.extension.zhuyinbottomrow.GboardZhuyinBottomRowWeightSettingsFeature;
 
+/** Unified Section 3: Aparência (themes, Frosted Glass, AMOLED, icons, chips, animations & layout). */
 public final class GboardKeyboardLayoutSettingsGroupFeature
         implements GboardPatchesSettingsContract.Feature {
     private final GboardFeatureGroup delegate;
 
     public GboardKeyboardLayoutSettingsGroupFeature(Context context) {
         delegate = new GboardFeatureGroup(
-                GboardSettingsText.get(context,
-                        R.string.gboard_patches_group_keyboard_layout_title),
-                GboardSettingsText.get(context,
-                        R.string.gboard_patches_group_keyboard_layout_summary),
-                GboardSettingsText.get(context, R.string.gboard_patches_header_badge),
-                GboardSettingsText.get(context,
-                        R.string.gboard_patches_group_keyboard_header_summary),
-                GboardSettingsText.get(context,
-                        R.string.gboard_patches_group_keyboard_empty_title),
-                GboardSettingsText.get(context,
-                        R.string.gboard_patches_group_keyboard_empty_summary),
+                "Aparência",
+                "Temas importados, Theme Builder, Frosted Glass, AMOLED, pacotes de ícones e animações.",
+                "Gboard",
+                "Personalização visual, temas, transparência de vidro e layout do teclado.",
+                "Nenhum recurso de aparência disponível",
+                "Esta compilação não inclui recursos de aparência.",
                 Arrays.asList(
+                        new GboardCustomThemeSettingsFeature(context),
+                        new ThemeBuilderSettingsFeature(context),
+                        new GboardFrostedGlassSettingsFeature(context),
+                        new GboardAmoledSettingsFeature(),
+                        new IconPackSettingsFeature(context),
+                        new GboardToolbarRoundChipsSettingsFeature(context),
+                        new GboardSmoothSuggestionsSettingsFeature(context),
+                        new GboardRoundedKeyboardSettingsFeature(context),
                         new GboardSpacebarLogoSettingsFeature(context),
+                        new GboardSymbolFooterOrderSettingsFeature(context),
                         new GboardFlowModeSettingsFeature(context),
                         new GboardCloseProactiveSuggestionsSettingsFeature(context),
-                        new GboardLatinGlobeKeyIgnoreIntervalSettingsFeature(context),
-                        new GboardEnglishUppercaseToggleSettingsFeature(context),
-                        new GboardZhuyinBottomRowWeightSettingsFeature(context),
-                        new GboardSymbolFooterOrderSettingsFeature(context),
                         new GboardSplitKeyboardSettingsFeature(context),
                         new GboardAccessibilityLayoutSettingsFeature(context),
-                        new GboardRoundedKeyboardSettingsFeature(context),
-                        new GboardAccessPointCountSettingsFeature(context),
-                        new GboardCustomThemeSettingsFeature(context),
-                        new GboardFrostedGlassSettingsFeature(context)));
+                        new GboardLatinGlobeKeyIgnoreIntervalSettingsFeature(context),
+                        new GboardZhuyinBottomRowWeightSettingsFeature(context)));
     }
 
     @Override

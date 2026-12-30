@@ -123,15 +123,18 @@ public final class GboardFrostedGlassSettingsFeature
             java.util.List<GboardPatchesSettingsContract.Row> rows =
                     new java.util.ArrayList<>();
             rows.add(new GboardPatchesSettingsContract.ToggleRow(
-                    enabledTitle, enabledSummary, true, enabled, value -> {
+                    enabledTitle,
+                    "Ativa o vidro fosco como camada de superfície independente sobre qualquer tema nativo, importado ou Theme Builder.",
+                    true, enabled, value -> {
                         if (!GboardFrostedGlassSettings.writeEnabled(context, value)) {
                             Log.w(TAG, "Failed to persist frosted glass state");
                         }
                         GboardPatchesSettingsContract.refresh(host);
-                        requestRestart(host);
                     }));
             rows.add(new GboardPatchesSettingsContract.InfoRow(
-                    transparencyHelpTitle, transparencyHelpSummary, true));
+                    "Blur real do sistema + borda especular",
+                    "O Android isola a textura de aplicativos subjacentes por segurança. Este modo combina o blur real do compositor do sistema (com curva de cor One UI quando disponível) com iluminação especular direcional de borda e teclas discretamente gravadas — sem loop contínuo de renderização.",
+                    true));
             rows.add(new GboardPatchesSettingsContract.SelectorRow(
                     radiusTitle, radiusSummary, Integer.toString(strength), enabled,
                     () -> GboardPatchesSettingsContract.showPositiveIntegerDialog(host,
@@ -140,12 +143,59 @@ public final class GboardFrostedGlassSettingsFeature
                                     Log.w(TAG, "Failed to persist frosted glass radius");
                                 }
                                 GboardPatchesSettingsContract.refresh(host);
-                                requestRestart(host);
                             })));
             addTransparencyRows(rows, host, context, enabled, false, transparencyMode, opacity);
             addTransparencyRows(rows, host, context, enabled, true,
                     GboardFrostedGlassSettings.readKeyTransparencyMode(preferences),
                     GboardFrostedGlassSettings.readKeyCustomOpacity(preferences));
+            int engraveTenths = GboardFrostedGlassSettings.readEngraveWidthTenthsDp(preferences);
+            rows.add(new GboardPatchesSettingsContract.SelectorRow(
+                    "Contorno gravado das teclas",
+                    "Espessura do contorno discreto gravado (0.0–2.0 dp, padrão 0.8 dp). Zero bolhas convexas.",
+                    String.format(java.util.Locale.US, "%.1f dp", engraveTenths / 10f), enabled,
+                    () -> GboardPatchesSettingsContract.showTextInputDialog(host,
+                            "Contorno gravado (décimos de dp, 0–20)", "ex.: 8 = 0.8 dp",
+                            Integer.toString(engraveTenths), value -> {
+                                try {
+                                    int parsed = Integer.parseInt(value.trim());
+                                    GboardFrostedGlassSettings.writeEngraveWidthTenthsDp(context, parsed);
+                                    GboardPatchesSettingsContract.refresh(host);
+                                } catch (NumberFormatException invalid) {
+                                    GboardPatchesSettingsContract.showMessage(host, "Digite um inteiro entre 0 e 20");
+                                }
+                            })));
+            int specular = GboardFrostedGlassSettings.readSpecularIntensity(preferences);
+            rows.add(new GboardPatchesSettingsContract.SelectorRow(
+                    "Intensidade da iluminação especular",
+                    "Luminância da borda superior/lateral iluminada (0–100%, padrão 35%).",
+                    specular + "%", enabled,
+                    () -> GboardPatchesSettingsContract.showTextInputDialog(host,
+                            "Iluminação especular (0–100%)", "ex.: 35",
+                            Integer.toString(specular), value -> {
+                                try {
+                                    int parsed = Integer.parseInt(value.trim());
+                                    GboardFrostedGlassSettings.writeSpecularIntensity(context, parsed);
+                                    GboardPatchesSettingsContract.refresh(host);
+                                } catch (NumberFormatException invalid) {
+                                    GboardPatchesSettingsContract.showMessage(host, "Digite um inteiro entre 0 e 100");
+                                }
+                            })));
+            int spread = GboardFrostedGlassSettings.readEdgeSpread(preferences);
+            rows.add(new GboardPatchesSettingsContract.SelectorRow(
+                    "Dispersão e suavidade da borda iluminada",
+                    "Largura do chanfro iluminado no topo sem invadir o corpo das teclas (0–100%, padrão 40%).",
+                    spread + "%", enabled,
+                    () -> GboardPatchesSettingsContract.showTextInputDialog(host,
+                            "Dispersão da borda (0–100%)", "ex.: 40",
+                            Integer.toString(spread), value -> {
+                                try {
+                                    int parsed = Integer.parseInt(value.trim());
+                                    GboardFrostedGlassSettings.writeEdgeSpread(context, parsed);
+                                    GboardPatchesSettingsContract.refresh(host);
+                                } catch (NumberFormatException invalid) {
+                                    GboardPatchesSettingsContract.showMessage(host, "Digite um inteiro entre 0 e 100");
+                                }
+                            })));
             rows.add(new GboardPatchesSettingsContract.ToggleRow(
                     seamlessTitle, seamlessSummary, enabled,
                     GboardFrostedGlassSettings.readSeamlessNavBarEnabled(preferences), value -> {
@@ -153,7 +203,16 @@ public final class GboardFrostedGlassSettingsFeature
                             Log.w(TAG, "Failed to persist seamless navigation bar state");
                         }
                         GboardPatchesSettingsContract.refresh(host);
-                        requestRestart(host);
+                    }));
+            rows.add(new GboardPatchesSettingsContract.ToggleRow(
+                    "Efeito de pressão no vidro (Glass Press Effect)",
+                    "Brilho suave e leve afundamento das teclas ao toque (sincronizado com Feedback -> Glass Press Effect).",
+                    true,
+                    preferences.getBoolean(dev.jason.gboardpatches.extension.glasspress.PressEffect.PREF_ENABLED, false),
+                    value -> {
+                        preferences.edit().putBoolean(
+                                dev.jason.gboardpatches.extension.glasspress.PressEffect.PREF_ENABLED, value).commit();
+                        GboardPatchesSettingsContract.refresh(host);
                     }));
             rows.add(new GboardPatchesSettingsContract.ToggleRow(
                     "Performance diagnostics", "Record aggregate IME timings and counts; no editor or clipboard text.",

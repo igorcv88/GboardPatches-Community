@@ -14,6 +14,10 @@ public final class GboardCursorTrackpad1803Runtime {
     }
 
     public static boolean applyResourceBooleanPreference(int key, boolean stock) {
+        if (key == dev.jason.gboardpatches.extension.keyboardstyle.KeyboardStyleThemeCoordinator.RES_ENABLE_KEY_BORDER) {
+            return dev.jason.gboardpatches.extension.keyboardstyle.KeyboardStyleThemeCoordinator
+                    .applyResourceBooleanPreference(key, stock);
+        }
         if (key != 0x7f14096a || stock) return stock;
         return isEnabledOrStock(stock);
     }

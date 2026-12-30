@@ -139,6 +139,14 @@ public final class ClipboardPinned1803Runtime {
         });
     }
 
+    /** A thumbnail changes neither the model nor the projection. Rebind just its visual row. */
+    static void notifyPreviewChanged(Object adapter, int canonical) {
+        if (canonical < 0) return;
+        int visual = enabledAdapters.containsKey(adapter) ? visualPosition(adapter, canonical) : canonical;
+        try { invoke(adapter, "gP", new Class<?>[]{int.class}, new Object[]{visual}); }
+        catch (Throwable ignored) { }
+    }
+
     public static void notifyChanged(Object adapter, int position) { notify(adapter, "gP", new Class<?>[]{int.class}, position); }
     public static void notifyInserted(Object adapter, int position) { notify(adapter, "gR", new Class<?>[]{int.class}, position); }
     public static void notifyRemoved(Object adapter, int position) { notify(adapter, "n", new Class<?>[]{int.class}, position); }

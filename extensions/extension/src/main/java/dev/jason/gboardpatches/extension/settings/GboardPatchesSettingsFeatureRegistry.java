@@ -7,15 +7,23 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import dev.jason.gboardpatches.extension.backuprestore.GboardBackupRestoreSettingsFeature;
-import dev.jason.gboardpatches.extension.clipboard.GboardClipboardSettingsFeature;
-import dev.jason.gboardpatches.extension.developeroptions.GboardDeveloperOptionsSettingsFeature;
+import dev.jason.gboardpatches.extension.keyboard.GboardAdvancedSettingsGroupFeature;
 import dev.jason.gboardpatches.extension.keyboard.GboardAiVoiceSettingsGroupFeature;
+import dev.jason.gboardpatches.extension.keyboard.GboardFeedbackSettingsGroupFeature;
 import dev.jason.gboardpatches.extension.keyboard.GboardKeyboardLayoutSettingsGroupFeature;
 import dev.jason.gboardpatches.extension.keyboard.GboardKeyboardToolsSettingsGroupFeature;
-import dev.jason.gboardpatches.extension.lanftp.settings.GboardLanFtpSettingsFeature;
-import dev.jason.gboardpatches.extension.settingshomepage.GboardSettingsHomepageSettingsFeature;
+import dev.jason.gboardpatches.extension.keyboardstyle.StyleDeprecationMigrator;
 
+/**
+ * Root registry organized into 5 cohesive native Community sections:
+ * <ol>
+ *   <li>Voz e inteligência artificial (direct 1-tap access to Rambler + Writing Tools)</li>
+ *   <li>Digitação e produtividade</li>
+ *   <li>Aparência</li>
+ *   <li>Feedback</li>
+ *   <li>Avançado</li>
+ * </ol>
+ */
 public final class GboardPatchesSettingsFeatureRegistry {
     private static final String TAG = "GboardPatches";
 
@@ -23,16 +31,14 @@ public final class GboardPatchesSettingsFeatureRegistry {
     }
 
     public static List<GboardPatchesSettingsContract.Feature> features(Context context) {
+        StyleDeprecationMigrator.migrateIfNeeded(context);
         List<GboardPatchesSettingsContract.Feature> features =
                 new ArrayList<GboardPatchesSettingsContract.Feature>();
         addIfAvailable(context, features, new GboardAiVoiceSettingsGroupFeature(context));
         addIfAvailable(context, features, new GboardKeyboardToolsSettingsGroupFeature(context));
         addIfAvailable(context, features, new GboardKeyboardLayoutSettingsGroupFeature(context));
-        addIfAvailable(context, features, new GboardClipboardSettingsFeature());
-        addIfAvailable(context, features, new GboardLanFtpSettingsFeature(context));
-        addIfAvailable(context, features, new GboardSettingsHomepageSettingsFeature());
-        addIfAvailable(context, features, new GboardBackupRestoreSettingsFeature(context));
-        addIfAvailable(context, features, new GboardDeveloperOptionsSettingsFeature(context));
+        addIfAvailable(context, features, new GboardFeedbackSettingsGroupFeature(context));
+        addIfAvailable(context, features, new GboardAdvancedSettingsGroupFeature(context));
         return Collections.unmodifiableList(features);
     }
 

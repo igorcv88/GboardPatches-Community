@@ -86,10 +86,18 @@ class GboardBackupRestorePatchContractTest {
             repositoryRoot.resolve(SETTINGS_REGISTRY_PATH),
             StandardCharsets.UTF_8,
         )
-        val homepage = registry.indexOf("new GboardSettingsHomepageSettingsFeature()")
-        val backup = registry.indexOf("new GboardBackupRestoreSettingsFeature(context)")
-        val developer = registry.indexOf("new GboardDeveloperOptionsSettingsFeature(context)")
-        assertTrue(homepage >= 0 && homepage < backup && backup < developer)
+        assertTrue(registry.contains("new GboardAdvancedSettingsGroupFeature(context)"))
+        val advancedGroup = Files.readString(
+            repositoryRoot.resolve(
+                "extensions/extension/src/main/java/dev/jason/gboardpatches/extension/keyboard/" +
+                    "GboardAdvancedSettingsGroupFeature.java",
+            ),
+            StandardCharsets.UTF_8,
+        )
+        val backup = advancedGroup.indexOf("new GboardBackupRestoreSettingsFeature(context)")
+        val homepage = advancedGroup.indexOf("new GboardSettingsHomepageSettingsFeature()")
+        val developer = advancedGroup.indexOf("new GboardDeveloperOptionsSettingsFeature(context)")
+        assertTrue(backup >= 0 && backup < homepage && homepage < developer)
 
         val text = Files.readString(
             repositoryRoot.resolve(SETTINGS_TEXT_PATH),

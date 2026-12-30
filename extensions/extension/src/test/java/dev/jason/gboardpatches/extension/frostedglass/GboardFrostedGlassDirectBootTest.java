@@ -37,6 +37,7 @@ public final class GboardFrostedGlassDirectBootTest {
 
     @Before
     public void setUp() {
+        GboardFlagRuntimeContext.resetForTesting();   // the Application is cached process-wide
         application = RuntimeEnvironment.getApplication();
         UserManager userManager = (UserManager) application.getSystemService(Context.USER_SERVICE);
         shadowUserManager = Shadow.extract(userManager);

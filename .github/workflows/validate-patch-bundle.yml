@@ -25,15 +25,22 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -x "$SDKMANAGER"
           "$SDKMANAGER" "platform-tools"
+      - name: Identify build
+        id: build
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # The About page "Patch Version" and the first-start log show this exact string.
+          echo "version=0.0.0-review.${{ github.run_number }}.g${HEAD_SHA:0:7}" >> "$GITHUB_OUTPUT"
       - name: Test and build review bundle
         env:
           GITHUB_ACTOR: ${{ github.repository_owner }}
           GITHUB_TOKEN: ${{ secrets.MORPHE_PACKAGES_TOKEN }}
         run: |
           test -n "$GITHUB_TOKEN" || { echo 'MORPHE_PACKAGES_TOKEN is required for the Morphe registry.'; exit 1; }
-          bash gradlew --continue --build-cache -Pversion=0.0.0-review.${{ github.run_number }} \
+          bash gradlew --continue --build-cache -Pversion=${{ steps.build.outputs.version }} \
             :extensions:extension:testDebugUnitTest :extensions:calculator:testDebugUnitTest \
-            :patches:check :patches:buildAndroid :patches:verifyReleaseBundleImport
+            :patches:check :patches:buildAndroid :patches:verifyReleaseBundleImport :patches:generatePatchesList
       - name: Print failed unit test details
         if: failure()
         run: |
@@ -56,7 +63,7 @@ jobs:
         id: review
         uses: actions/upload-artifact@v7
         with:
-          path: patches/build/libs/patches-0.0.0-review.${{ github.run_number }}.mpp
+          path: patches/build/libs/patches-${{ steps.build.outputs.version }}.mpp
           archive: false
           if-no-files-found: error
           retention-days: 1
@@ -64,6 +71,7 @@ jobs:
       - name: Link device test download
         env:
           DOWNLOAD_URL: ${{ steps.review.outputs.artifact-url }}
+          BUILD_VERSION: ${{ steps.build.outputs.version }}
         run: |
-          echo "### [Download patches-0.0.0-review.$GITHUB_RUN_NUMBER.mpp]($DOWNLOAD_URL)" >> "$GITHUB_STEP_SUMMARY"
-          echo "Import directly into Morphe. Expires after 24 hours." >> "$GITHUB_STEP_SUMMARY"
+          echo "### [Download patches-${BUILD_VERSION}.mpp]($DOWNLOAD_URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Build id (About > Patch Version): \`${BUILD_VERSION}\`. Import directly into Morphe. Expires after 24 hours." >> "$GITHUB_STEP_SUMMARY"

@@ -80,6 +80,20 @@ public final class GboardManualIncognitoRuntime {
         }
     }
 
+    /**
+     * True while the user's manual incognito toggle is applied to the current session. Manual
+     * incognito does not add IME_FLAG_NO_PERSONALIZED_LEARNING to the app's EditorInfo, so every
+     * personalized-learning path must consult this as well as the editor flags.
+     */
+    public static boolean isManualIncognitoActive() {
+        try {
+            GboardManualIncognitoSessionPolicy session = activeSession;
+            return session != null && session.manualApplied;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     public static boolean applyIncognitoPredicate(boolean stockIncognito) {
         return stockIncognito || activeSession.manualApplied;
     }

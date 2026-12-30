@@ -279,7 +279,8 @@ public final class TermuxClipboardSuggestion {
                     || !current.text.equals(expected.text) || !TICKET.claim(ticket)) return;
             clearSurface();
             // One invocation, no retry on false/exception, no key events and no synthetic Enter.
-            current.connection.commitText(current.text, 1);
+            current.connection.commitText(
+                    dev.jason.gboardpatches.extension.clipboard.links.ClipboardLinks.forPaste(current.text), 1);
         } catch (Throwable ignored) { clearSurface(); }
     }
 

@@ -31,7 +31,7 @@ public final class GboardCustomThemeOfficialImportRuntime {
                 return false;
             }
             Object[] stockArgs = new Object[]{peer, adapter, position};
-            new AlertDialog.Builder(activity)
+            new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                     .setTitle(text(activity,
                             R.string.gboard_patches_custom_theme_source_chooser_title))
                     .setItems(new CharSequence[]{
@@ -70,10 +70,14 @@ public final class GboardCustomThemeOfficialImportRuntime {
                                 GboardCustomThemeTargetContract.deliverImportedTheme(
                                         peer, new Intent().putExtra(
                                                 NEW_THEME_FILE_EXTRA, fileName));
-                                Toast.makeText(activity,
-                                        text(activity,
-                                                R.string.gboard_patches_custom_theme_imported),
-                                        Toast.LENGTH_SHORT).show();
+                                String message = text(activity,
+                                        R.string.gboard_patches_custom_theme_imported);
+                                if (dev.jason.gboardpatches.extension.keyboardstyle.KeyboardStyleThemeCoordinator
+                                        .shouldNeutralizeNativeTheme(activity)) {
+                                    message = message
+                                            + " (Temas nativos/ZIP atuam nos estilos Nativo e Frosted Glass.)";
+                                }
+                                Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
                             } catch (Throwable failure) {
                                 showFailure(activity);
                             }

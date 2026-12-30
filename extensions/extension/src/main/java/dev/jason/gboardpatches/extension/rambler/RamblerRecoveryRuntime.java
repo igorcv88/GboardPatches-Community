@@ -1,0 +1,1389 @@
+package dev.jason.gboardpatches.extension.rambler;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.inputmethodservice.InputMethodService;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.lang.ref.WeakReference;
+import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.LongSupplier;
+
+/**
+ * Headless audio recovery coordinator for Gboard Rambler dictation (P0-A).
+ *
+ * <p>Preserves drained S3 Opus and Jetson Lite PCM audio streams synchronously inside
+ * {@code Lslz;->c()V} immediately before Gboard clears them, re-runs Gboard's own
+ * {@code Lfkg} batch recognizer on {@code Lfjh.d} without depending on the original editor
+ * remaining active, saves every recovered transcript to {@link VoiceHistory}, and enforces
+ * strict live-{@link InputConnection} continuity so text is never auto-committed into another
+ * app or another chat conversation.</p>
+ */
+public final class RamblerRecoveryRuntime {
+    static final int KEYCODE_RAMBLE_CLOSE = -10066; // -0x2752
+    static final int DEFAULT_PCM_RAM_THRESHOLD_BYTES = 16 * 1024 * 1024; // 16 MB (~8.7 min)
+    static final int MIN_RECOVERABLE_PCM_BYTES = 32_000; // ~1 s of 16 kHz 16-bit mono PCM
+    static final long WATCHDOG_DELAY_MS = 1_200L;
+    static final long TICKET_TTL_MS = 30L * 60L * 1000L;
+    static final String SPILL_DIR_NAME = "rambler_recovery_tmp";
+    private static final String BANNER_TAG = "community_rambler_recovery_banner";
+
+    public enum State {
+        PENDING_BUFFER_DETACH,
+        RECOGNIZING_HEADLESS,
+        RECOVERED_AWAITING_USER,
+        AUTO_COMMITTED,
+        RETRY_AVAILABLE,
+        CANCELLED_OR_CLEANED
+    }
+
+    static final class AudioPayload {
+        private byte[] s3OpusBytes;
+        private byte[] pcmRamBytes;
+        private File pcmSpillFile;
+        private final int pcmLengthBytes;
+
+        AudioPayload(byte[] s3OpusBytes, byte[] pcmRamBytes, File pcmSpillFile, int pcmLengthBytes) {
+            this.s3OpusBytes = s3OpusBytes;
+            this.pcmRamBytes = pcmRamBytes;
+            this.pcmSpillFile = pcmSpillFile;
+            this.pcmLengthBytes = pcmLengthBytes;
+        }
+
+        int s3Length() {
+            return s3OpusBytes == null ? 0 : s3OpusBytes.length;
+        }
+
+        int pcmLength() {
+            return pcmLengthBytes;
+        }
+
+        boolean hasSpillFile() {
+            return pcmSpillFile != null;
+        }
+
+        File spillFile() {
+            return pcmSpillFile;
+        }
+
+        boolean hasAnyAudio() {
+            return s3Length() > 0 || pcmLengthBytes > 0;
+        }
+
+        synchronized byte[] s3Bytes() {
+            return s3OpusBytes;
+        }
+
+        synchronized byte[] loadPcmBytesOnDemand() {
+            if (pcmRamBytes != null) {
+                return pcmRamBytes;
+            }
+            if (pcmSpillFile == null || !pcmSpillFile.isFile()) {
+                return null;
+            }
+            try (BufferedInputStream in = new BufferedInputStream(new FileInputStream(pcmSpillFile))) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream(
+                        Math.max(1024, (int) Math.min(pcmSpillFile.length(), 64L * 1024L * 1024L)));
+                byte[] buf = new byte[16 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                }
+                return out.toByteArray();
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+
+        synchronized void release() {
+            if (s3OpusBytes != null) {
+                Arrays.fill(s3OpusBytes, (byte) 0);
+                s3OpusBytes = null;
+            }
+            if (pcmRamBytes != null) {
+                Arrays.fill(pcmRamBytes, (byte) 0);
+                pcmRamBytes = null;
+            }
+            if (pcmSpillFile != null) {
+                try {
+                    if (pcmSpillFile.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        pcmSpillFile.delete();
+                    }
+                } catch (Throwable ignored) {
+                }
+                pcmSpillFile = null;
+            }
+        }
+    }
+
+    static final class RecoveryTicket {
+        final long sessionGen;
+        final WeakReference<Object> fiuRef;
+        final Object fjhRef;
+        final Bundle sessionBundle;
+        final RamblerEditorSession.Identity originIdentity;
+        final WeakReference<InputConnection> originIcRef;
+        final long originStartInputSeq;
+        final long createdElapsedMs;
+        volatile String lastPartialText;
+        volatile AudioPayload audio;
+        volatile State state;
+
+        RecoveryTicket(
+                long sessionGen,
+                Object fiu,
+                Object fjh,
+                Bundle sessionBundle,
+                RamblerEditorSession.Identity originIdentity,
+                InputConnection originIc,
+                long originStartInputSeq,
+                String lastPartialText,
+                long createdElapsedMs) {
+            this.sessionGen = sessionGen;
+            this.fiuRef = new WeakReference<>(fiu);
+            this.fjhRef = fjh;
+            this.sessionBundle = sessionBundle == null ? new Bundle() : new Bundle(sessionBundle);
+            this.originIdentity = originIdentity;
+            this.originIcRef = new WeakReference<>(originIc);
+            this.originStartInputSeq = originStartInputSeq;
+            this.lastPartialText = lastPartialText;
+            this.createdElapsedMs = createdElapsedMs;
+            this.state = State.PENDING_BUFFER_DETACH;
+        }
+    }
+
+    public static final class PendingRecoverySlot {
+        public final long sessionGen;
+        public final State state;
+        public final String text;
+        public final String originPackage;
+        public final long timestampMs;
+
+        PendingRecoverySlot(long sessionGen, State state, String text, String originPackage, long timestampMs) {
+            this.sessionGen = sessionGen;
+            this.state = state;
+            this.text = text;
+            this.originPackage = originPackage;
+            this.timestampMs = timestampMs;
+        }
+    }
+
+    interface HeadlessLauncher {
+        boolean launch(RecoveryTicket ticket, byte[] s3Bytes, byte[] liteBytes);
+    }
+
+    private static final Object LOCK = new Object();
+    private static final AtomicBoolean COLD_START_CLEANED = new AtomicBoolean(false);
+    private static final ThreadLocal<Boolean> HEADLESS_THREAD_ACTIVE = new ThreadLocal<>();
+
+    private static volatile int pcmRamThresholdBytes = DEFAULT_PCM_RAM_THRESHOLD_BYTES;
+    private static volatile LongSupplier clock = RamblerRecoveryRuntime::defaultElapsedRealtime;
+    private static volatile HeadlessLauncher testLauncher;
+    private static volatile Boolean testNetworkAvailable;
+
+    // Session snapshot captured at Lfiu.u(Lkts;)Bundle
+    private static volatile Bundle lastSessionBundle;
+    private static volatile WeakReference<Object> lastFiuRef = new WeakReference<>(null);
+    private static volatile WeakReference<InputConnection> lastOriginIcRef = new WeakReference<>(null);
+    private static volatile long lastOriginStartInputSeq = -1L;
+    private static volatile RamblerEditorSession.Identity lastOriginIdentity;
+    private static volatile String lastObservedPartialText;
+    private static volatile long activeSessionGen = 0L;
+
+    // Explicit X cancel & anti-duplication guards
+    private static volatile long explicitUserCancelGen = -1L;
+    private static volatile long lastCommittedOrRecoveredGen = -1L;
+    private static volatile long lastHistorySavedGen = -1L;
+
+    // Active recovery ticket & user-facing pending slot
+    private static volatile RecoveryTicket activeTicket;
+    private static volatile PendingRecoverySlot pendingSlot;
+    private static volatile Runnable pendingWatchdog;
+    private static volatile WeakReference<View> activeBannerView = new WeakReference<>(null);
+
+    // Cached reflection handles for Lfjh / Lfkg / Lfkz
+    private static volatile Field cachedFjhField;
+    private static volatile Field cachedExecutorField;
+    private static volatile Constructor<?> cachedBatchCtor;
+    private static volatile Object cachedNoOpListener;
+
+    private RamblerRecoveryRuntime() {
+    }
+
+    // ------------------------------------------------------------------ lifecycle & ABI hooks
+
+    static void onVoiceStart(long gen, RamblerEditorSession.Identity origin) {
+        ensureColdStartCleanup(RamblerEnhancementsSettings.context());
+        synchronized (LOCK) {
+            activeSessionGen = gen;
+            lastObservedPartialText = null;
+            if (origin != null) {
+                lastOriginIdentity = origin;
+            }
+            InputMethodService ims = RamblerEditorSession.currentService();
+            if (ims != null) {
+                try {
+                    lastOriginIcRef = new WeakReference<>(ims.getCurrentInputConnection());
+                } catch (Throwable ignored) {
+                }
+            }
+            lastOriginStartInputSeq = RamblerEditorSession.currentStartInputSeq();
+        }
+    }
+
+    static void onNormalCommit(long gen) {
+        synchronized (LOCK) {
+            lastCommittedOrRecoveredGen = gen;
+            if (activeTicket != null && activeTicket.sessionGen == gen) {
+                cancelTicketLocked("normal-commit");
+            }
+        }
+    }
+
+    static boolean isExplicitUserCancel(long gen) {
+        return explicitUserCancelGen == gen;
+    }
+
+    /**
+     * Hook: exit of {@code Lfiu;->u(Lkts;)Landroid/os/Bundle;}.
+     * Captures a defensive copy of the session Bundle, live InputConnection and startInputSeq.
+     */
+    public static void onSessionBundleBuilt(Object fiu, Object kts, Bundle bundle) {
+        try {
+            ensureColdStartCleanup(RamblerEnhancementsSettings.context());
+            if (bundle == null) return;
+            Bundle copy = new Bundle(bundle);
+            InputMethodService ims = RamblerEditorSession.currentService();
+            InputConnection ic = null;
+            if (ims != null) {
+                try {
+                    ic = ims.getCurrentInputConnection();
+                } catch (Throwable ignored) {
+                }
+            }
+            synchronized (LOCK) {
+                lastSessionBundle = copy;
+                if (fiu != null) {
+                    lastFiuRef = new WeakReference<>(fiu);
+                }
+                if (ic != null) {
+                    lastOriginIcRef = new WeakReference<>(ic);
+                }
+                lastOriginStartInputSeq = RamblerEditorSession.currentStartInputSeq();
+                RamblerEditorSession.Identity id = RamblerEditorSession.current();
+                if (id != null) {
+                    lastOriginIdentity = id;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Hook: entry of {@code Lfiu;->m(Lojj;)Z}.
+     * Detects explicit close-button ({@code X}, keycode {@code -10066}) and immediately
+     * invalidates any pending tickets, retries, and audio buffers.
+     */
+    public static void onVoiceConsumeKeyEvent(Object fiu, Object event) {
+        try {
+            if (event == null) return;
+            if (containsKeyCode(event, KEYCODE_RAMBLE_CLOSE)) {
+                markExplicitUserCancel(activeSessionGen, "keycode-10066");
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    static void markExplicitUserCancel(long gen, String source) {
+        synchronized (LOCK) {
+            explicitUserCancelGen = gen;
+            lastObservedPartialText = null;
+            cancelTicketLocked("explicit-user-cancel:" + source);
+            pendingSlot = null;
+        }
+        dismissBannerOnMain();
+        RamblerEditorSession.log("recovery explicit-cancel gen=" + gen + " source=" + source);
+    }
+
+    /**
+     * Hook: prologue index 0 of {@code Lfiu;->y()V} (abortVoiceSession).
+     * Creates a {@link RecoveryTicket} when the abort is involuntary, non-sensitive/non-incognito,
+     * and audio/speech was captured.
+     */
+    public static void onBeforeVoiceAbort(Object fiu) {
+        try {
+            if (!RamblerEnhancementsSettings.enabled("retry", true)) {
+                return;
+            }
+            long gen = activeSessionGen;
+            if (explicitUserCancelGen == gen) {
+                synchronized (LOCK) {
+                    cancelTicketLocked("already-explicit-cancel");
+                }
+                return;
+            }
+            String via = callerSummary();
+            if (isExplicitCloseCaller(via)) {
+                markExplicitUserCancel(gen, "stack:" + via);
+                return;
+            }
+
+            Context ctx = RamblerEnhancementsSettings.context();
+            RamblerEditorSession.Identity origin = lastOriginIdentity != null
+                    ? lastOriginIdentity : RamblerEditorSession.current();
+            EditorInfo originInfo = origin == null ? null : origin.info;
+            if (RamblerEditorSession.isSensitiveOrIncognito(originInfo, ctx)) {
+                RamblerEditorSession.log("recovery skipped gen=" + gen + " reason=sensitive-or-incognito");
+                return;
+            }
+
+            boolean monitorActive = RamblerCaptureMonitor.isActive();
+            boolean hasSpeech = RamblerCaptureMonitor.maxLevel() > 0
+                    || RamblerCaptureMonitor.shouldIgnoreSosForCurrentSession();
+            int pcmBytes = RamblerCacheProbe.totalBufferedPcmBytes();
+            boolean hasAudio = RamblerCacheProbe.hasBufferedAudio();
+            RamblerTextPipeline.AbortReason reason = RamblerTextPipeline.classifyAbort(via);
+
+            if (reason == RamblerTextPipeline.AbortReason.NO_SPEECH_DETECTED
+                    && !hasSpeech && pcmBytes < MIN_RECOVERABLE_PCM_BYTES) {
+                RamblerEditorSession.log("recovery skipped gen=" + gen + " reason=silent-no-speech");
+                return;
+            }
+            if (!monitorActive && !hasAudio && !hasSpeech) {
+                return;
+            }
+            if (lastCommittedOrRecoveredGen == gen) {
+                return;
+            }
+
+            Object targetFiu = fiu != null ? fiu : lastFiuRef.get();
+            Object fjh = resolveFjhFromFiu(targetFiu);
+            RecoveryTicket ticket;
+            synchronized (LOCK) {
+                if (activeTicket != null && activeTicket.sessionGen == gen
+                        && activeTicket.state != State.CANCELLED_OR_CLEANED) {
+                    return;
+                }
+                cancelTicketLocked("replaced-by-gen-" + gen);
+                ticket = new RecoveryTicket(
+                        gen,
+                        targetFiu,
+                        fjh,
+                        lastSessionBundle,
+                        origin,
+                        lastOriginIcRef.get(),
+                        lastOriginStartInputSeq,
+                        lastObservedPartialText,
+                        clock.getAsLong());
+                activeTicket = ticket;
+            }
+            RamblerEditorSession.log("recovery ticket-opened gen=" + gen
+                    + " reason=" + reason.name()
+                    + " hasAudio=" + hasAudio
+                    + " pcmBytes=" + pcmBytes
+                    + " maxLevel=" + RamblerCaptureMonitor.maxLevel());
+            scheduleWatchdog(ticket);
+        } catch (Throwable t) {
+            RamblerEditorSession.log("recovery onBeforeVoiceAbort failed: " + t.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Called from {@link RamblerCacheProbe#onAudioCacheClear(Object)} at the prologue of
+     * {@code Lslz;->c()V}, inside {@code synchronized(slz)} immediately before {@code b} and
+     * {@code c} are nulled. Extracts audio buffers once with zero extra copy.
+     */
+    static void onBeforeAudioCacheClear(Object slz) {
+        if (slz == null) return;
+        RecoveryTicket ticket;
+        synchronized (LOCK) {
+            ticket = activeTicket;
+            if (ticket == null || ticket.state != State.PENDING_BUFFER_DETACH) {
+                return;
+            }
+        }
+        if (isExpired(ticket)) {
+            synchronized (LOCK) {
+                cancelTicketLocked("expired-before-detach");
+            }
+            return;
+        }
+        AudioPayload payload = extractPayloadFromCache(slz, ticket.sessionGen, RamblerEnhancementsSettings.context());
+        if (payload == null || !payload.hasAnyAudio()) {
+            return;
+        }
+        synchronized (LOCK) {
+            if (activeTicket != ticket || ticket.state != State.PENDING_BUFFER_DETACH) {
+                payload.release();
+                return;
+            }
+            ticket.audio = payload;
+            ticket.state = State.RECOGNIZING_HEADLESS;
+            cancelWatchdogLocked();
+        }
+        RamblerEditorSession.log("recovery audio-detached gen=" + ticket.sessionGen
+                + " s3Bytes=" + payload.s3Length()
+                + " pcmBytes=" + payload.pcmLength()
+                + " spilled=" + payload.hasSpillFile());
+        startHeadlessRecognition(ticket);
+    }
+
+    /**
+     * Hook: {@code Lfjg;->c()Lpfg;} (or {@code Lfkg.run()} surrounding-text lookup).
+     * Returns {@code true} when headless recovery is running and the original editor is no longer
+     * continuous, preventing {@code Lfkg} from reading text from another app or conversation.
+     */
+    public static boolean shouldSuppressSurroundingTextForHeadlessRecovery() {
+        try {
+            RecoveryTicket ticket = activeTicket;
+            if (ticket == null || ticket.state != State.RECOGNIZING_HEADLESS) {
+                return false;
+            }
+            boolean onHeadlessThread = Boolean.TRUE.equals(HEADLESS_THREAD_ACTIVE.get());
+            if (!onHeadlessThread && ticket.state != State.RECOGNIZING_HEADLESS) {
+                return false;
+            }
+            return !isEditorContinuous(ticket);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Hook: prologue index 0 of {@code Lfiu;->j(Labhx;Lsmg;Ljava/lang/String;)V}, BEFORE
+     * {@code this.ai()}. Returns {@code true} when the transcript has been consumed by recovery.
+     */
+    public static boolean onInterceptVoiceText(Object fiu, Object voiceTextProto) {
+        try {
+            if (voiceTextProto == null) return false;
+            String partial = extractPartialVoiceText(voiceTextProto);
+            String finalized = RamblerTextPipeline.extractFinalVoiceText(voiceTextProto);
+
+            RecoveryTicket ticket;
+            synchronized (LOCK) {
+                ticket = activeTicket;
+                if (ticket == null) {
+                    // Normal live session: record partial text for last-resort fallback if non-sensitive.
+                    if (partial != null && !partial.trim().isEmpty()) {
+                        RamblerEditorSession.Identity cur = RamblerEditorSession.current();
+                        if (!RamblerEditorSession.isSensitiveOrIncognito(
+                                cur == null ? null : cur.info, RamblerEnhancementsSettings.context())) {
+                            lastObservedPartialText = partial;
+                        }
+                    }
+                    // Anti-duplication guard if a late callback arrives for an already-recovered gen.
+                    if (finalized != null && !finalized.trim().isEmpty()
+                            && lastCommittedOrRecoveredGen == activeSessionGen
+                            && activeSessionGen > 0) {
+                        RamblerEditorSession.log("recovery dedup-suppressed gen=" + activeSessionGen);
+                        return true;
+                    }
+                    return false;
+                }
+                if (ticket.state != State.RECOGNIZING_HEADLESS
+                        && ticket.state != State.PENDING_BUFFER_DETACH) {
+                    return false;
+                }
+            }
+
+            if (explicitUserCancelGen == ticket.sessionGen) {
+                synchronized (LOCK) {
+                    cancelTicketLocked("late-text-after-explicit-cancel");
+                }
+                return true;
+            }
+
+            if (finalized == null || finalized.trim().isEmpty()) {
+                if (partial != null && !partial.trim().isEmpty()) {
+                    ticket.lastPartialText = partial;
+                }
+                return true;
+            }
+
+            handleRecoveredTranscript(ticket, finalized);
+            return true;
+        } catch (Throwable t) {
+            RamblerEditorSession.log("recovery onInterceptVoiceText failed: " + t.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    /**
+     * Hook: entry of {@code Lfiu;->d(Lsna;)V} (onVoiceError).
+     * When a headless recovery fails (e.g. network down), preserves the {@link AudioPayload}
+     * in {@link State#RETRY_AVAILABLE} and offers manual retry without re-recording.
+     */
+    public static boolean onInterceptVoiceError(Object fiu, Object sna) {
+        try {
+            RecoveryTicket ticket;
+            synchronized (LOCK) {
+                ticket = activeTicket;
+                if (ticket == null || ticket.state != State.RECOGNIZING_HEADLESS) {
+                    return false;
+                }
+                if (explicitUserCancelGen == ticket.sessionGen || isExpired(ticket)) {
+                    cancelTicketLocked("error-after-cancel-or-ttl");
+                    return true;
+                }
+                if (ticket.audio == null || !ticket.audio.hasAnyAudio()) {
+                    String fallbackPartial = ticket.lastPartialText;
+                    cancelTicketLocked("error-without-audio");
+                    if (fallbackPartial != null && !fallbackPartial.trim().isEmpty()) {
+                        publishRecoveredSlot(ticket, fallbackPartial);
+                    }
+                    return true;
+                }
+                ticket.state = State.RETRY_AVAILABLE;
+                pendingSlot = new PendingRecoverySlot(
+                        ticket.sessionGen,
+                        State.RETRY_AVAILABLE,
+                        ticket.lastPartialText,
+                        ticket.originIdentity == null ? "" : ticket.originIdentity.packageName,
+                        System.currentTimeMillis());
+            }
+            RamblerEditorSession.log("recovery headless-error gen=" + ticket.sessionGen
+                    + " -> RETRY_AVAILABLE sna=" + (sna == null ? "null" : sna.toString()));
+            showToastSafe("Falha na recuperação do ditado. Abra o teclado para tentar novamente.");
+            showBannerIfInputVisible();
+            return true;
+        } catch (Throwable t) {
+            RamblerEditorSession.log("recovery onInterceptVoiceError failed: " + t.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    /** Called when InputMethodService.onStartInputView runs. Shows pending banner if appropriate. */
+    static void onInputViewStarted(InputMethodService ims, RamblerEditorSession.Identity currentEditor) {
+        ensureColdStartCleanup(ims);
+        PendingRecoverySlot slot = pendingSlot;
+        if (slot == null || ims == null) return;
+        RecoveryTicket ticket = activeTicket;
+        if (ticket != null && isExpired(ticket)) {
+            synchronized (LOCK) {
+                cancelTicketLocked("ttl-expired-on-start-input");
+                pendingSlot = null;
+            }
+            return;
+        }
+        EditorInfo info = currentEditor == null ? ims.getCurrentInputEditorInfo() : currentEditor.info;
+        if (RamblerEditorSession.isSensitiveOrIncognito(info, ims)) {
+            dismissBannerOnMain();
+            return;
+        }
+        showBannerOnMain(ims, slot);
+    }
+
+    // ------------------------------------------------------------------ core recovery logic
+
+    private static void handleRecoveredTranscript(RecoveryTicket ticket, String rawText) {
+        Context ctx = RamblerEnhancementsSettings.context();
+        RamblerEditorSession.Identity origin = ticket.originIdentity;
+        String originPkg = origin == null ? "" : (origin.packageName == null ? "" : origin.packageName);
+        EditorInfo originInfo = origin == null ? null : origin.info;
+
+        String transformed = rawText;
+        if (ctx != null && !RamblerEditorSession.isSensitiveOrIncognito(originInfo, ctx)) {
+            try {
+                // Transform text (Snippets, Find & Replace, Strip Trailing Period) — NEVER fire
+                // performEditorAction (Hands-Free SEND/SEARCH) on recovered text.
+                RamblerTextPipeline.ProcessedCommit processed =
+                        RamblerTextPipeline.transformText(ctx, rawText, originInfo, originPkg);
+                if (processed != null && !processed.text.trim().isEmpty()) {
+                    transformed = processed.text;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        // 1. Save immediately to VoiceHistory (deduplicated by sessionGen) & release audio buffers.
+        synchronized (LOCK) {
+            if (lastHistorySavedGen != ticket.sessionGen
+                    && ctx != null
+                    && !RamblerEditorSession.isSensitiveOrIncognito(originInfo, ctx)
+                    && RamblerEnhancementsSettings.enabled("history", true)) {
+                VoiceHistory.add(ctx, originPkg, transformed);
+                lastHistorySavedGen = ticket.sessionGen;
+            }
+            if (ticket.audio != null) {
+                ticket.audio.release();
+                ticket.audio = null;
+            }
+            lastCommittedOrRecoveredGen = ticket.sessionGen;
+        }
+
+        // 2. Strict live-InputConnection continuity check.
+        InputMethodService ims = RamblerEditorSession.currentService();
+        boolean canAutoInsert = isEditorContinuous(ticket);
+        if (canAutoInsert && ims != null) {
+            InputConnection ic = ims.getCurrentInputConnection();
+            if (ic != null && ic.commitText(transformed, 1)) {
+                synchronized (LOCK) {
+                    ticket.state = State.AUTO_COMMITTED;
+                    if (activeTicket == ticket) {
+                        activeTicket = null;
+                    }
+                    pendingSlot = null;
+                }
+                dismissBannerOnMain();
+                RamblerEditorSession.log("commit_recovered_auto gen=" + ticket.sessionGen
+                        + " chars=" + transformed.length());
+                return;
+            }
+        }
+
+        // 3. Default safe path: do NOT auto-commit into another app or conversation.
+        publishRecoveredSlot(ticket, transformed);
+    }
+
+    private static void publishRecoveredSlot(RecoveryTicket ticket, String text) {
+        String pkg = ticket.originIdentity == null || ticket.originIdentity.packageName == null
+                ? "" : ticket.originIdentity.packageName;
+        PendingRecoverySlot slot = new PendingRecoverySlot(
+                ticket.sessionGen,
+                State.RECOVERED_AWAITING_USER,
+                text,
+                pkg,
+                System.currentTimeMillis());
+        synchronized (LOCK) {
+            ticket.state = State.RECOVERED_AWAITING_USER;
+            pendingSlot = slot;
+        }
+        RamblerEditorSession.log("recovery awaiting-user gen=" + ticket.sessionGen
+                + " chars=" + text.length());
+        showToastSafe("Ditado recuperado e salvo no histórico");
+        showBannerIfInputVisible();
+    }
+
+    static boolean isEditorContinuous(RecoveryTicket ticket) {
+        if (ticket == null) return false;
+        InputMethodService ims = RamblerEditorSession.currentService();
+        if (ims == null) return false;
+        try {
+            if (!ims.isInputViewShown()) return false;
+            if (RamblerEditorSession.currentStartInputSeq() != ticket.originStartInputSeq) return false;
+            InputConnection liveIc = ims.getCurrentInputConnection();
+            InputConnection originIc = ticket.originIcRef.get();
+            if (liveIc == null || originIc == null || liveIc != originIc) return false;
+            return RamblerEditorSession.matchesContinuity(
+                    ticket.originIdentity, ims.getCurrentInputEditorInfo());
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    static AudioPayload extractPayloadFromCache(Object slz, long sessionGen, Context ctx) {
+        ByteArrayOutputStream s3Stream = RamblerCacheProbe.readServerStream(slz);
+        ByteArrayOutputStream pcmStream = RamblerCacheProbe.readPcmStream(slz);
+        int s3Size = s3Stream == null ? 0 : s3Stream.size();
+        int pcmSize = pcmStream == null ? 0 : pcmStream.size();
+        if (s3Size <= 0 && pcmSize <= 0) {
+            return null;
+        }
+        byte[] s3Bytes = s3Size > 0 ? s3Stream.toByteArray() : null;
+        byte[] pcmRam = null;
+        File pcmSpill = null;
+        if (pcmSize > 0) {
+            if (pcmSize <= pcmRamThresholdBytes) {
+                pcmRam = pcmStream.toByteArray();
+            } else {
+                pcmSpill = spillPcmStreamToFile(pcmStream, sessionGen, ctx);
+            }
+        }
+        return new AudioPayload(s3Bytes, pcmRam, pcmSpill, pcmSize);
+    }
+
+    private static File spillPcmStreamToFile(ByteArrayOutputStream pcmStream, long sessionGen, Context ctx) {
+        if (ctx == null) return null;
+        try {
+            File dir = new File(ctx.getNoBackupFilesDir(), SPILL_DIR_NAME);
+            if (!dir.exists() && !dir.mkdirs()) {
+                return null;
+            }
+            File target = new File(dir, "pcm_" + sessionGen + ".raw");
+            try (BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(target))) {
+                pcmStream.writeTo(out);
+                out.flush();
+            }
+            return target;
+        } catch (Throwable t) {
+            RamblerEditorSession.log("recovery spill-failed: " + t.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    private static void scheduleWatchdog(RecoveryTicket ticket) {
+        Handler handler = new Handler(Looper.getMainLooper());
+        Runnable r = () -> {
+            synchronized (LOCK) {
+                if (activeTicket != ticket || ticket.state != State.PENDING_BUFFER_DETACH) {
+                    return;
+                }
+            }
+            // Fallback if Lslz.c() did not run within 1200ms: read synchronized from registered Lslz.
+            for (Object cache : RamblerCacheProbe.snapshotCaches()) {
+                if (cache == null) continue;
+                AudioPayload payload;
+                synchronized (cache) {
+                    payload = extractPayloadFromCache(cache, ticket.sessionGen, RamblerEnhancementsSettings.context());
+                }
+                if (payload != null && payload.hasAnyAudio()) {
+                    synchronized (LOCK) {
+                        if (activeTicket != ticket || ticket.state != State.PENDING_BUFFER_DETACH) {
+                            payload.release();
+                            return;
+                        }
+                        ticket.audio = payload;
+                        ticket.state = State.RECOGNIZING_HEADLESS;
+                    }
+                    RamblerEditorSession.log("recovery watchdog-detached gen=" + ticket.sessionGen
+                            + " s3Bytes=" + payload.s3Length() + " pcmBytes=" + payload.pcmLength());
+                    startHeadlessRecognition(ticket);
+                    return;
+                }
+            }
+            RamblerEditorSession.log("recovery watchdog-no-audio gen=" + ticket.sessionGen);
+            synchronized (LOCK) {
+                if (activeTicket == ticket && ticket.state == State.PENDING_BUFFER_DETACH) {
+                    cancelTicketLocked("watchdog-empty");
+                }
+            }
+        };
+        synchronized (LOCK) {
+            cancelWatchdogLocked();
+            pendingWatchdog = r;
+        }
+        handler.postDelayed(r, WATCHDOG_DELAY_MS);
+    }
+
+    private static void cancelWatchdogLocked() {
+        pendingWatchdog = null;
+    }
+
+    private static void startHeadlessRecognition(RecoveryTicket ticket) {
+        AudioPayload payload = ticket.audio;
+        if (payload == null || !payload.hasAnyAudio()) {
+            return;
+        }
+        byte[] s3Bytes = payload.s3Bytes();
+        boolean online = isNetworkAvailable(RamblerEnhancementsSettings.context());
+        // If spilled to disk and online, avoid loading huge PCM into RAM unless offline or retrying.
+        byte[] liteBytes = (!online || !payload.hasSpillFile())
+                ? payload.loadPcmBytesOnDemand()
+                : new byte[0];
+
+        HeadlessLauncher launcher = testLauncher;
+        if (launcher != null) {
+            boolean ok = launcher.launch(ticket, s3Bytes, liteBytes);
+            if (!ok) {
+                onInterceptVoiceError(ticket.fiuRef.get(), "launcher-false");
+            }
+            return;
+        }
+
+        try {
+            Object fjh = ticket.fjhRef != null ? ticket.fjhRef : resolveFjhFromFiu(ticket.fiuRef.get());
+            if (fjh == null) {
+                RamblerEditorSession.log("recovery dispatch-failed: fjh=null");
+                onInterceptVoiceError(ticket.fiuRef.get(), "fjh-null");
+                return;
+            }
+            Executor executor = resolveExecutorFromFjh(fjh);
+            Runnable batchRunnable = createBatchRecognizerRunnable(fjh, s3Bytes, liteBytes, ticket.sessionBundle);
+            if (executor == null || batchRunnable == null) {
+                RamblerEditorSession.log("recovery dispatch-failed: executor=" + (executor != null)
+                        + " runnable=" + (batchRunnable != null));
+                onInterceptVoiceError(ticket.fiuRef.get(), "reflection-unavailable");
+                return;
+            }
+            RamblerEditorSession.log("recovery dispatch-headless gen=" + ticket.sessionGen
+                    + " online=" + online
+                    + " s3Bytes=" + (s3Bytes == null ? 0 : s3Bytes.length)
+                    + " liteBytes=" + (liteBytes == null ? 0 : liteBytes.length));
+            executor.execute(() -> {
+                HEADLESS_THREAD_ACTIVE.set(Boolean.TRUE);
+                try {
+                    batchRunnable.run();
+                } catch (Throwable err) {
+                    RamblerEditorSession.log("recovery batch-runnable threw: " + err.getClass().getSimpleName());
+                    onInterceptVoiceError(ticket.fiuRef.get(), err.getClass().getSimpleName());
+                } finally {
+                    HEADLESS_THREAD_ACTIVE.remove();
+                }
+            });
+        } catch (Throwable t) {
+            RamblerEditorSession.log("recovery dispatch threw: " + t.getClass().getSimpleName());
+            onInterceptVoiceError(ticket.fiuRef.get(), t.getClass().getSimpleName());
+        }
+    }
+
+    // ------------------------------------------------------------------ user actions (banner & settings)
+
+    public static PendingRecoverySlot pendingSlot() {
+        RecoveryTicket ticket = activeTicket;
+        if (ticket != null && isExpired(ticket)) {
+            synchronized (LOCK) {
+                cancelTicketLocked("ttl-expired-on-read");
+                pendingSlot = null;
+            }
+        }
+        return pendingSlot;
+    }
+
+    public static boolean insertPendingHere() {
+        PendingRecoverySlot slot = pendingSlot;
+        if (slot == null || slot.state != State.RECOVERED_AWAITING_USER
+                || slot.text == null || slot.text.isEmpty()) {
+            return false;
+        }
+        InputMethodService ims = RamblerEditorSession.currentService();
+        if (ims == null) return false;
+        InputConnection ic = ims.getCurrentInputConnection();
+        if (ic == null) return false;
+        boolean ok = ic.commitText(slot.text, 1);
+        if (ok) {
+            clearPendingSlot("user-insert-here");
+        }
+        return ok;
+    }
+
+    public static boolean copyPending(Context context) {
+        PendingRecoverySlot slot = pendingSlot;
+        if (slot == null || slot.text == null || slot.text.isEmpty() || context == null) {
+            return false;
+        }
+        try {
+            ClipboardManager cm = context.getSystemService(ClipboardManager.class);
+            if (cm == null) return false;
+            cm.setPrimaryClip(ClipData.newPlainText("Rambler", slot.text));
+            clearPendingSlot("user-copy");
+            showToastSafe("Texto recuperado copiado");
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static boolean retryPendingRecovery() {
+        RecoveryTicket ticket;
+        synchronized (LOCK) {
+            ticket = activeTicket;
+            if (ticket == null || ticket.state != State.RETRY_AVAILABLE || ticket.audio == null) {
+                return false;
+            }
+            if (isExpired(ticket)) {
+                cancelTicketLocked("ttl-expired-on-retry");
+                pendingSlot = null;
+                return false;
+            }
+            ticket.state = State.RECOGNIZING_HEADLESS;
+            pendingSlot = null;
+        }
+        dismissBannerOnMain();
+        // On manual retry, load PCM on demand too so offline/parallel batch has full audio.
+        AudioPayload payload = ticket.audio;
+        byte[] s3 = payload.s3Bytes();
+        byte[] lite = payload.loadPcmBytesOnDemand();
+        HeadlessLauncher launcher = testLauncher;
+        if (launcher != null) {
+            return launcher.launch(ticket, s3, lite);
+        }
+        startHeadlessRecognition(ticket);
+        return true;
+    }
+
+    public static void discardPending() {
+        clearPendingSlot("user-discard");
+    }
+
+    private static void clearPendingSlot(String reason) {
+        synchronized (LOCK) {
+            pendingSlot = null;
+            cancelTicketLocked(reason);
+        }
+        dismissBannerOnMain();
+    }
+
+    private static void cancelTicketLocked(String reason) {
+        cancelWatchdogLocked();
+        RecoveryTicket t = activeTicket;
+        if (t != null) {
+            t.state = State.CANCELLED_OR_CLEANED;
+            if (t.audio != null) {
+                t.audio.release();
+                t.audio = null;
+            }
+            activeTicket = null;
+            RamblerEditorSession.log("recovery ticket-cleaned gen=" + t.sessionGen + " reason=" + reason);
+        }
+    }
+
+    // ------------------------------------------------------------------ lightweight recovery banner
+
+    private static void showBannerIfInputVisible() {
+        InputMethodService ims = RamblerEditorSession.currentService();
+        PendingRecoverySlot slot = pendingSlot;
+        if (ims == null || slot == null) return;
+        try {
+            if (!ims.isInputViewShown()) return;
+            if (RamblerEditorSession.isSensitiveOrIncognito(ims.getCurrentInputEditorInfo(), ims)) {
+                return;
+            }
+            showBannerOnMain(ims, slot);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void showBannerOnMain(InputMethodService ims, PendingRecoverySlot slot) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                Window window = ims.getWindow() == null ? null : ims.getWindow().getWindow();
+                if (window == null) return;
+                View decor = window.getDecorView();
+                if (!(decor instanceof ViewGroup root)) return;
+
+                removeBannerFrom(root);
+
+                LinearLayout bar = new LinearLayout(ims);
+                bar.setTag(BANNER_TAG);
+                bar.setOrientation(LinearLayout.HORIZONTAL);
+                bar.setGravity(Gravity.CENTER_VERTICAL);
+                int padH = dp(ims, 10);
+                int padV = dp(ims, 6);
+                bar.setPadding(padH, padV, padH, padV);
+                GradientDrawable bg = new GradientDrawable();
+                bg.setColor(0xE6202124);
+                bg.setCornerRadius(dp(ims, 18));
+                bg.setStroke(dp(ims, 1), 0x44FFFFFF);
+                bar.setBackground(bg);
+
+                TextView label = new TextView(ims);
+                label.setText(slot.state == State.RETRY_AVAILABLE
+                        ? "Áudio salvo"
+                        : "Ditado recuperado");
+                label.setTextColor(Color.WHITE);
+                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+                label.setSingleLine(true);
+                label.setEllipsize(TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams lpLabel = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                bar.addView(label, lpLabel);
+
+                if (slot.state == State.RETRY_AVAILABLE) {
+                    bar.addView(makeActionChip(ims, "Tentar novamente", 0xFF8AB4F8, v -> retryPendingRecovery()));
+                    bar.addView(makeActionChip(ims, "Descartar", 0xFFBDC1C6, v -> discardPending()));
+                } else {
+                    bar.addView(makeActionChip(ims, "Inserir aqui", 0xFF8AB4F8, v -> insertPendingHere()));
+                    bar.addView(makeActionChip(ims, "Copiar", 0xFFE8EAED, v -> copyPending(ims)));
+                    bar.addView(makeActionChip(ims, "Descartar", 0xFFBDC1C6, v -> discardPending()));
+                }
+
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                int margin = dp(ims, 8);
+                lp.setMargins(margin, margin, margin, 0);
+                root.addView(bar, lp);
+                activeBannerView = new WeakReference<>(bar);
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    private static TextView makeActionChip(Context ctx, String text, int color, View.OnClickListener click) {
+        TextView tv = new TextView(ctx);
+        tv.setText(text);
+        tv.setTextColor(color);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        int h = dp(ctx, 8);
+        int v = dp(ctx, 4);
+        tv.setPadding(h, v, h, v);
+        tv.setOnClickListener(click);
+        return tv;
+    }
+
+    private static void dismissBannerOnMain() {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                View v = activeBannerView.get();
+                activeBannerView = new WeakReference<>(null);
+                if (v != null && v.getParent() instanceof ViewGroup parent) {
+                    parent.removeView(v);
+                }
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    private static void removeBannerFrom(ViewGroup root) {
+        for (int i = root.getChildCount() - 1; i >= 0; i--) {
+            View child = root.getChildAt(i);
+            if (BANNER_TAG.equals(child.getTag())) {
+                root.removeViewAt(i);
+            }
+        }
+    }
+
+    private static int dp(Context ctx, int dp) {
+        return Math.round(dp * ctx.getResources().getDisplayMetrics().density);
+    }
+
+    // ------------------------------------------------------------------ reflection & helpers
+
+    private static Object resolveFjhFromFiu(Object fiu) {
+        if (fiu == null) return null;
+        try {
+            Field f = cachedFjhField;
+            if (f != null && f.getDeclaringClass().isAssignableFrom(fiu.getClass())) {
+                return f.get(fiu);
+            }
+            String fieldName = RamblerDynamicConfig.AGENTIC_FJH_FIELD;
+            if (fieldName != null && !fieldName.isEmpty()) {
+                f = fiu.getClass().getDeclaredField(fieldName);
+                f.setAccessible(true);
+                cachedFjhField = f;
+                return f.get(fiu);
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static Executor resolveExecutorFromFjh(Object fjh) {
+        if (fjh == null) return null;
+        try {
+            Field f = cachedExecutorField;
+            if (f != null && f.getDeclaringClass().isAssignableFrom(fjh.getClass())) {
+                Object val = f.get(fjh);
+                if (val instanceof Executor) return (Executor) val;
+            }
+            String prefName = RamblerDynamicConfig.FJH_EXECUTOR_FIELD;
+            if (prefName != null && !prefName.isEmpty()) {
+                try {
+                    Field named = fjh.getClass().getDeclaredField(prefName);
+                    named.setAccessible(true);
+                    Object val = named.get(fjh);
+                    if (val instanceof Executor) {
+                        cachedExecutorField = named;
+                        return (Executor) val;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            for (Field cand : fjh.getClass().getDeclaredFields()) {
+                if (Modifier.isStatic(cand.getModifiers())) continue;
+                if (Executor.class.isAssignableFrom(cand.getType())) {
+                    cand.setAccessible(true);
+                    Object val = cand.get(fjh);
+                    if (val instanceof Executor) {
+                        cachedExecutorField = cand;
+                        return (Executor) val;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static Runnable createBatchRecognizerRunnable(
+            Object fjh, byte[] s3Audio, byte[] liteAudio, Bundle sessionBundle) {
+        try {
+            Constructor<?> ctor = cachedBatchCtor;
+            Object listener = cachedNoOpListener;
+            ClassLoader cl = fjh.getClass().getClassLoader();
+            if (ctor == null) {
+                String batchClassName = RamblerDynamicConfig.BATCH_RECOGNIZER_RUNNABLE_CLASS;
+                if (batchClassName == null || batchClassName.isEmpty()) return null;
+                Class<?> batchCls = Class.forName(batchClassName, false, cl);
+                for (Constructor<?> c : batchCls.getDeclaredConstructors()) {
+                    Class<?>[] p = c.getParameterTypes();
+                    if (p.length == 6
+                            && p[0].isInstance(fjh)
+                            && p[1] == byte[].class
+                            && p[2] == byte[].class
+                            && p[3] == Bundle.class
+                            && p[5] == int.class) {
+                        c.setAccessible(true);
+                        ctor = c;
+                        break;
+                    }
+                }
+                cachedBatchCtor = ctor;
+            }
+            if (ctor == null) return null;
+            if (listener == null) {
+                Class<?> listenerType = ctor.getParameterTypes()[4];
+                String noOpClass = RamblerDynamicConfig.BATCH_LISTENER_NOOP_CLASS;
+                if (noOpClass != null && !noOpClass.isEmpty()) {
+                    try {
+                        Constructor<?> lc = Class.forName(noOpClass, false, cl).getDeclaredConstructor();
+                        lc.setAccessible(true);
+                        listener = lc.newInstance();
+                    } catch (Throwable ignored) {
+                    }
+                }
+                if (listener == null && listenerType.isInterface()) {
+                    listener = Proxy.newProxyInstance(
+                            cl,
+                            new Class<?>[]{listenerType},
+                            (proxy, method, args) -> {
+                                Class<?> ret = method.getReturnType();
+                                if (ret == boolean.class) return Boolean.FALSE;
+                                if (ret == int.class) return 0;
+                                if (ret == long.class) return 0L;
+                                return null;
+                            });
+                }
+                cachedNoOpListener = listener;
+            }
+            Object instance = ctor.newInstance(
+                    fjh,
+                    s3Audio == null ? new byte[0] : s3Audio,
+                    liteAudio == null ? new byte[0] : liteAudio,
+                    sessionBundle == null ? new Bundle() : new Bundle(sessionBundle),
+                    listener,
+                    Integer.valueOf(1));
+            return instance instanceof Runnable ? (Runnable) instance : null;
+        } catch (Throwable t) {
+            RamblerEditorSession.log("recovery batch-ctor failed: " + t.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** Inspects Gboard {@code Lojj} Event to see if its primary {@code Llhj} keyData has keycode {@code code}. */
+    static boolean containsKeyCode(Object event, int code) {
+        if (event == null) return false;
+        try {
+            for (Field f : event.getClass().getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers())) continue;
+                Class<?> ft = f.getType();
+                if (ft == int.class) {
+                    f.setAccessible(true);
+                    if (f.getInt(event) == code) return true;
+                } else if (ft.isArray() && !ft.getComponentType().isPrimitive()) {
+                    f.setAccessible(true);
+                    Object arr = f.get(event);
+                    if (arr != null && Array.getLength(arr) > 0) {
+                        Object first = Array.get(arr, 0);
+                        if (hasIntFieldValue(first, code)) return true;
+                    }
+                } else if (List.class.isAssignableFrom(ft)) {
+                    f.setAccessible(true);
+                    Object list = f.get(event);
+                    if (list instanceof List<?> l && !l.isEmpty()) {
+                        if (hasIntFieldValue(l.get(0), code)) return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static boolean hasIntFieldValue(Object obj, int target) {
+        if (obj == null) return false;
+        try {
+            for (Field f : obj.getClass().getDeclaredFields()) {
+                if (!Modifier.isStatic(f.getModifiers()) && f.getType() == int.class) {
+                    f.setAccessible(true);
+                    if (f.getInt(obj) == target) return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static String extractPartialVoiceText(Object voiceTextProto) {
+        try {
+            Field listField = voiceTextProto.getClass().getField("b");
+            Object listObj = listField.get(voiceTextProto);
+            if (!(listObj instanceof List<?> spans) || spans.isEmpty()) return null;
+            StringBuilder out = new StringBuilder();
+            for (Object span : spans) {
+                if (span == null) continue;
+                boolean isFinal = span.getClass().getField("d").getBoolean(span);
+                if (isFinal) continue;
+                Object t = span.getClass().getField("c").get(span);
+                if (t instanceof String s && !s.isEmpty()) out.append(s);
+            }
+            return out.length() > 0 ? out.toString() : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static boolean isExplicitCloseCaller(String via) {
+        if (via == null) return false;
+        return via.contains("okc.x") || via.contains("myl.m");
+    }
+
+    private static String callerSummary() {
+        try {
+            StackTraceElement[] frames = new Throwable().getStackTrace();
+            StringBuilder out = new StringBuilder();
+            int taken = 0;
+            for (StackTraceElement frame : frames) {
+                String cls = frame.getClassName();
+                if (cls.startsWith("dev.jason.gboardpatches")) continue;
+                if (taken > 0) out.append('<');
+                out.append(cls.substring(cls.lastIndexOf('.') + 1)).append('.').append(frame.getMethodName());
+                if (++taken == 4) break;
+            }
+            return out.toString();
+        } catch (Throwable ignored) {
+            return "?";
+        }
+    }
+
+    private static boolean isNetworkAvailable(Context ctx) {
+        Boolean override = testNetworkAvailable;
+        if (override != null) return override;
+        if (ctx == null) return true;
+        try {
+            ConnectivityManager cm = ctx.getSystemService(ConnectivityManager.class);
+            if (cm == null) return true;
+            Network net = cm.getActiveNetwork();
+            if (net == null) return false;
+            NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    private static boolean isExpired(RecoveryTicket ticket) {
+        long age = clock.getAsLong() - ticket.createdElapsedMs;
+        return age < 0L || age > TICKET_TTL_MS;
+    }
+
+    static void ensureColdStartCleanup(Context ctx) {
+        if (ctx == null || !COLD_START_CLEANED.compareAndSet(false, true)) return;
+        try {
+            File dir = new File(ctx.getNoBackupFilesDir(), SPILL_DIR_NAME);
+            if (!dir.isDirectory()) return;
+            File[] files = dir.listFiles();
+            if (files == null) return;
+            for (File f : files) {
+                if (f != null && f.isFile() && f.getName().startsWith("pcm_")) {
+                    //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void showToastSafe(String message) {
+        try {
+            Context ctx = RamblerEnhancementsSettings.context();
+            if (ctx == null) return;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                try {
+                    Toast.makeText(ctx, message, Toast.LENGTH_SHORT).show();
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static long defaultElapsedRealtime() {
+        try {
+            return SystemClock.elapsedRealtime();
+        } catch (Throwable ignored) {
+            return System.nanoTime() / 1_000_000L;
+        }
+    }
+
+    // ------------------------------------------------------------------ test seams
+
+    static RecoveryTicket activeTicketForTesting() {
+        return activeTicket;
+    }
+
+    static void setPcmRamThresholdForTesting(int bytes) {
+        pcmRamThresholdBytes = bytes;
+    }
+
+    static void setClockForTesting(LongSupplier customClock) {
+        clock = customClock == null ? RamblerRecoveryRuntime::defaultElapsedRealtime : customClock;
+    }
+
+    static void setHeadlessLauncherForTesting(HeadlessLauncher launcher) {
+        testLauncher = launcher;
+    }
+
+    static void setNetworkAvailableForTesting(Boolean available) {
+        testNetworkAvailable = available;
+    }
+
+    static void setHeadlessThreadActiveForTesting(boolean active) {
+        if (active) HEADLESS_THREAD_ACTIVE.set(Boolean.TRUE);
+        else HEADLESS_THREAD_ACTIVE.remove();
+    }
+
+    static void resetForTesting() {
+        synchronized (LOCK) {
+            cancelTicketLocked("test-reset");
+            pendingSlot = null;
+            lastSessionBundle = null;
+            lastFiuRef = new WeakReference<>(null);
+            lastOriginIcRef = new WeakReference<>(null);
+            lastOriginStartInputSeq = -1L;
+            lastOriginIdentity = null;
+            lastObservedPartialText = null;
+            activeSessionGen = 0L;
+            explicitUserCancelGen = -1L;
+            lastCommittedOrRecoveredGen = -1L;
+            lastHistorySavedGen = -1L;
+        }
+        COLD_START_CLEANED.set(false);
+        HEADLESS_THREAD_ACTIVE.remove();
+        pcmRamThresholdBytes = DEFAULT_PCM_RAM_THRESHOLD_BYTES;
+        clock = RamblerRecoveryRuntime::defaultElapsedRealtime;
+        testLauncher = null;
+        testNetworkAvailable = null;
+        cachedFjhField = null;
+        cachedExecutorField = null;
+        cachedBatchCtor = null;
+        cachedNoOpListener = null;
+    }
+}

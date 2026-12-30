@@ -93,12 +93,19 @@ final class GboardPatchesRestorePreviewFeature
         String current = key.getCurrentValue() == null
                 ? text(R.string.gboard_patches_backup_restore_preview_absent)
                 : key.getCurrentValue();
+        current = abbreviate(current);
         String backup = key.getBackupValue() == null
                 ? text(R.string.gboard_patches_backup_restore_preview_absent)
                 : key.getBackupValue();
+        backup = abbreviate(backup);
         return changeStatus(key.getStatus())
                 + "\n" + text(R.string.gboard_patches_backup_restore_preview_current, current)
                 + "\n" + text(R.string.gboard_patches_backup_restore_preview_backup, backup);
+    }
+
+    /** Bulk values (such as the learned-words blob) must not flood the preview. */
+    private static String abbreviate(String value) {
+        return value.length() <= 160 ? value : value.substring(0, 80) + "… (" + value.length() + ")";
     }
 
     private String changeStatus(GboardPatchesBackupManager.ChangeStatus status) {

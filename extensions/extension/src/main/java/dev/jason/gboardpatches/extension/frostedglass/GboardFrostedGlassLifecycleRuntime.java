@@ -18,6 +18,10 @@ public final class GboardFrostedGlassLifecycleRuntime {
     public static void onInputViewStarted(Object receiver) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         try {
+            if (receiver instanceof android.content.Context ctx) {
+                dev.jason.gboardpatches.extension.keyboardstyle.StyleDeprecationMigrator
+                        .migrateIfNeeded(ctx);
+            }
             GboardFrostedGlassRuntime.onWindowShown(receiver);
         } catch (Throwable ignored) {
             // Leave the stock IME lifecycle in effect.

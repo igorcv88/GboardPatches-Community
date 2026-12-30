@@ -46,6 +46,13 @@ internal enum class GboardSoftKeyFamilyFeature(
             RuntimeCallId.TOP_ROW_SWIPE_RUNTIME_AFTER_SOFT_KEY_BOUND,
         ),
     ),
+    CUSTOM_HOLD_POPUPS(
+        beforeOrder = 225,
+        afterOrder = null,
+        beforeRuntimeCalls = listOf(
+            RuntimeCallId.CUSTOM_HOLD_POPUPS_TRANSFORM_SOFT_KEY_DEF,
+        ),
+    ),
     HIDE_LONG_PRESS_ACCENTS(
         beforeOrder = 250,
         afterOrder = null,
@@ -99,6 +106,27 @@ internal enum class GboardSoftKeyFamilyFeature(
         afterOrder = 300,
         afterRuntimeCalls = listOf(
             RuntimeCallId.ZHUYIN_BOTTOM_ROW_WEIGHT_RUNTIME_AFTER_SOFT_KEY_BOUND,
+        ),
+    ),
+    THEME_BUILDER(
+        beforeOrder = null,
+        afterOrder = 600,
+        afterRuntimeCalls = listOf(
+            RuntimeCallId.THEME_BUILDER_AFTER_SOFT_KEY_BOUND,
+        ),
+    ),
+    ICON_PACK(
+        beforeOrder = null,
+        afterOrder = 650,
+        afterRuntimeCalls = listOf(
+            RuntimeCallId.ICON_PACK_AFTER_SOFT_KEY_BOUND,
+        ),
+    ),
+    TOOLBAR_ROUND_CHIPS(
+        beforeOrder = null,
+        afterOrder = 910,
+        afterRuntimeCalls = listOf(
+            RuntimeCallId.TOOLBAR_ROUND_CHIPS_RUNTIME_AFTER_SOFT_KEY_BIND,
         ),
     ),
     ;
@@ -342,6 +370,7 @@ internal fun MutableMethod.applySelectedSoftKeyFamily(
 internal fun GboardSoftKeyFamilyFeature.beforeDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.ZHUYIN_TOGGLE,
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
+    GboardSoftKeyFamilyFeature.CUSTOM_HOLD_POPUPS,
     GboardSoftKeyFamilyFeature.HIDE_LONG_PRESS_ACCENTS,
     GboardSoftKeyFamilyFeature.ZHUYIN_SLIDE,
     GboardSoftKeyFamilyFeature.CUSTOM_SYMBOLS,
@@ -356,16 +385,22 @@ internal fun GboardSoftKeyFamilyFeature.beforeDelegate(): String = when (this) {
 
         move-result-object p1
     """.trimIndent().replace("->\n            ", "->")
-    GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW ->
-        error("$this has no before-stock contribution")
+    GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,
+    GboardSoftKeyFamilyFeature.THEME_BUILDER,
+    GboardSoftKeyFamilyFeature.ICON_PACK,
+    GboardSoftKeyFamilyFeature.TOOLBAR_ROUND_CHIPS,
+    -> error("$this has no before-stock contribution")
 }
 
 internal fun GboardSoftKeyFamilyFeature.afterDelegate(): String = when (this) {
-    GboardSoftKeyFamilyFeature.SPACEBAR_LOGO ->
-        emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0, p1")
+    GboardSoftKeyFamilyFeature.SPACEBAR_LOGO,
+    GboardSoftKeyFamilyFeature.THEME_BUILDER,
+    GboardSoftKeyFamilyFeature.ICON_PACK,
+    -> emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0, p1")
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,
     GboardSoftKeyFamilyFeature.ZHUYIN_TOGGLE,
+    GboardSoftKeyFamilyFeature.TOOLBAR_ROUND_CHIPS,
     -> emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0")
     else -> error("$this has no after-stock contribution")
 }

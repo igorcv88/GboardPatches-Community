@@ -249,6 +249,25 @@ public final class GboardAiWritingToolsRuntimeTest {
     }
 
     @Test
+    public void legacyV3PromptTemplatePromotesToV10OnServerBackend() {
+        Assert.assertEquals("v10", GboardAiWritingToolsRuntime.computeOverrideValue(
+                GboardAiWritingToolsRuntime.FLAG_FALLBACK_PROMPT_TEMPLATE_VERSION,
+                "v3",
+                serverSettings(false),
+                official(true, true)));
+        Assert.assertEquals("v10", GboardAiWritingToolsRuntime.computeOverrideValue(
+                GboardAiWritingToolsRuntime.FLAG_FALLBACK_PROMPT_TEMPLATE_VERSION,
+                "",
+                serverSettings(false),
+                official(true, true)));
+        Assert.assertEquals("v14", GboardAiWritingToolsRuntime.computeOverrideValue(
+                GboardAiWritingToolsRuntime.FLAG_PROMPT_TEMPLATE_VERSION,
+                "v14",
+                serverSettings(false),
+                official(true, true)));
+    }
+
+    @Test
     public void backendDecisionReturnsOneAtomicThreeValueTuple() {
         assertBackend(
                 GboardAiWritingToolsSettings.BACKEND_GBOARD_SERVER,

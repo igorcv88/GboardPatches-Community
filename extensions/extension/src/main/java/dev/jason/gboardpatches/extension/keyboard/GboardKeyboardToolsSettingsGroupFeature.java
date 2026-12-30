@@ -5,51 +5,55 @@ import android.content.Context;
 import java.util.Arrays;
 import java.util.List;
 
-import dev.jason.gboardpatches.extension.R;
-import dev.jason.gboardpatches.extension.editingaccesspoints.GboardEditingAccessPointsSettingsFeature;
 import dev.jason.gboardpatches.extension.calculator.GboardCalculatorSettingsFeature;
+import dev.jason.gboardpatches.extension.clipboard.GboardClipboardSettingsFeature;
 import dev.jason.gboardpatches.extension.cursortrackpad.GboardCursorTrackpadSettingsFeature;
+import dev.jason.gboardpatches.extension.customholdpopups.GboardCustomHoldPopupsSettingsFeature;
+import dev.jason.gboardpatches.extension.editingaccesspoints.GboardEditingAccessPointsSettingsFeature;
+import dev.jason.gboardpatches.extension.hidelongpressaccents.GboardHideLongPressAccentsSettingsFeature;
 import dev.jason.gboardpatches.extension.longpressquickactions.GboardLongPressQuickActionsSettingsFeature;
 import dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoSettingsFeature;
 import dev.jason.gboardpatches.extension.ocr.GboardOcrSettingsFeature;
+import dev.jason.gboardpatches.extension.secondtoolbar.SecondToolbarFeature;
 import dev.jason.gboardpatches.extension.settings.GboardFeatureGroup;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract;
-import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
+import dev.jason.gboardpatches.extension.shiftdelete.GboardShiftDeleteSettingsFeature;
+import dev.jason.gboardpatches.extension.swipedismiss.GboardSwipeDismissSettingsFeature;
 import dev.jason.gboardpatches.extension.toprowswipe.GboardTopRowSwipeSettingsFeature;
+import dev.jason.gboardpatches.extension.toprowswipe.Snippets;
 import dev.jason.gboardpatches.extension.websearch.GboardFloatingWebSearchSettingsFeature;
+import dev.jason.gboardpatches.extension.accesspointcount.GboardAccessPointCountSettingsFeature;
 
+/** Unified Section 2: Digitação e produtividade. */
 public final class GboardKeyboardToolsSettingsGroupFeature
         implements GboardPatchesSettingsContract.Feature {
     private final GboardFeatureGroup delegate;
 
     public GboardKeyboardToolsSettingsGroupFeature(Context context) {
         delegate = new GboardFeatureGroup(
-                GboardSettingsText.get(context,
-                        R.string.gboard_patches_group_keyboard_tools_title),
-                GboardSettingsText.get(context,
-                        R.string.gboard_patches_group_keyboard_tools_summary),
-                GboardSettingsText.get(context, R.string.gboard_patches_header_badge),
-                GboardSettingsText.get(context,
-                        R.string.gboard_patches_group_keyboard_header_summary),
-                GboardSettingsText.get(context,
-                        R.string.gboard_patches_group_keyboard_empty_title),
-                GboardSettingsText.get(context,
-                        R.string.gboard_patches_group_keyboard_empty_summary),
+                "Digitação e produtividade",
+                "Clipboard, Clean Links, barra de edição, atalhos, gestos e assistentes de digitação.",
+                "Gboard",
+                "Ferramentas de produtividade, área de transferência e assistentes de digitação.",
+                "Nenhum recurso de produtividade disponível",
+                "Esta compilação não inclui recursos de produtividade.",
                 Arrays.asList(
-                        new GboardTopRowSwipeSettingsFeature(context),
-                        new GboardManualIncognitoSettingsFeature(context),
-                        new GboardLongPressQuickActionsSettingsFeature(context),
+                        new GboardClipboardSettingsFeature(),
                         new GboardEditingAccessPointsSettingsFeature(context),
-                        new dev.jason.gboardpatches.extension.secondtoolbar.SecondToolbarFeature(),
-                        new dev.jason.gboardpatches.extension.toprowswipe.Snippets(),
+                        new SecondToolbarFeature(),
+                        new GboardLongPressQuickActionsSettingsFeature(context),
+                        new GboardAccessPointCountSettingsFeature(context),
+                        new Snippets(),
+                        new GboardEnglishUppercaseToggleSettingsFeature(context),
+                        new GboardCustomHoldPopupsSettingsFeature(context),
+                        new GboardTopRowSwipeSettingsFeature(context),
                         new GboardCursorTrackpadSettingsFeature(context),
+                        new GboardShiftDeleteSettingsFeature(context),
+                        new GboardSwipeDismissSettingsFeature(context),
+                        new GboardHideLongPressAccentsSettingsFeature(context),
                         new GboardOcrSettingsFeature(context),
                         new GboardFloatingWebSearchSettingsFeature(context),
-                        new dev.jason.gboardpatches.extension.shiftdelete.GboardShiftDeleteSettingsFeature(context),
-                        new dev.jason.gboardpatches.extension.swipedismiss.GboardSwipeDismissSettingsFeature(context),
-                        new dev.jason.gboardpatches.extension.hidelongpressaccents.GboardHideLongPressAccentsSettingsFeature(context),
-                        new dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettingsFeature(context),
-                        new dev.jason.gboardpatches.extension.languagemodels.GboardLanguageModelSettingsFeature(context),
+                        new GboardManualIncognitoSettingsFeature(context),
                         new GboardCalculatorSettingsFeature(context)));
     }
 

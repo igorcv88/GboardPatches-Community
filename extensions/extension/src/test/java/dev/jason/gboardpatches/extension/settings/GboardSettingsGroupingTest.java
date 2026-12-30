@@ -91,37 +91,61 @@ public final class GboardSettingsGroupingTest {
         String layoutGroupSource = readSource(
                 "src/main/java/dev/jason/gboardpatches/extension/keyboard/"
                         + "GboardKeyboardLayoutSettingsGroupFeature.java");
+        String feedbackGroupSource = readSource(
+                "src/main/java/dev/jason/gboardpatches/extension/keyboard/"
+                        + "GboardFeedbackSettingsGroupFeature.java");
+        String advancedGroupSource = readSource(
+                "src/main/java/dev/jason/gboardpatches/extension/keyboard/"
+                        + "GboardAdvancedSettingsGroupFeature.java");
 
         assertInOrder(registrySource,
                 "new GboardAiVoiceSettingsGroupFeature(context)",
                 "new GboardKeyboardToolsSettingsGroupFeature(context)",
                 "new GboardKeyboardLayoutSettingsGroupFeature(context)",
-                "new GboardClipboardSettingsFeature()",
-                "new GboardSettingsHomepageSettingsFeature()",
-                "new GboardDeveloperOptionsSettingsFeature(context)");
+                "new GboardFeedbackSettingsGroupFeature(context)",
+                "new GboardAdvancedSettingsGroupFeature(context)");
         assertInOrder(aiVoiceGroupSource.substring(aiVoiceGroupSource.indexOf("Arrays.asList(")),
+                "RamblerSettingsPages.rootFeature()",
                 "new GboardAiWritingToolsSettingsFeature(context)",
+                "RamblerSettingsPages.promptsFeature()",
                 "new GboardAdvancedVoiceSettingsFeature(context)",
-                "new GboardBluetoothMicrophoneSettingsFeature(context)");
+                "new GboardBluetoothMicrophoneSettingsFeature(context)",
+                "new GboardLanguageModelSettingsFeature(context)");
         assertInOrder(toolsGroupSource.substring(toolsGroupSource.indexOf("Arrays.asList(")),
-                "new GboardTopRowSwipeSettingsFeature(context)",
-                "new GboardManualIncognitoSettingsFeature(context)",
+                "new GboardClipboardSettingsFeature()",
+                "new GboardEditingAccessPointsSettingsFeature(context)",
                 "new GboardLongPressQuickActionsSettingsFeature(context)",
+                "new GboardTopRowSwipeSettingsFeature(context)",
                 "new GboardCursorTrackpadSettingsFeature(context)",
                 "new GboardOcrSettingsFeature(context)",
-                "new GboardFloatingWebSearchSettingsFeature(context)");
+                "new GboardFloatingWebSearchSettingsFeature(context)",
+                "new GboardManualIncognitoSettingsFeature(context)");
         assertInOrder(layoutGroupSource.substring(layoutGroupSource.indexOf("Arrays.asList(")),
+                "new GboardCustomThemeSettingsFeature(context)",
+                "new ThemeBuilderSettingsFeature(context)",
+                "new GboardFrostedGlassSettingsFeature(context)",
+                "new GboardAmoledSettingsFeature()",
+                "new IconPackSettingsFeature(context)",
+                "new GboardToolbarRoundChipsSettingsFeature(context)",
+                "new GboardSmoothSuggestionsSettingsFeature(context)",
+                "new GboardRoundedKeyboardSettingsFeature(context)",
                 "new GboardSpacebarLogoSettingsFeature(context)",
+                "new GboardSymbolFooterOrderSettingsFeature(context)",
                 "new GboardFlowModeSettingsFeature(context)",
                 "new GboardCloseProactiveSuggestionsSettingsFeature(context)",
-                "new GboardLatinGlobeKeyIgnoreIntervalSettingsFeature(context)",
-                "new GboardEnglishUppercaseToggleSettingsFeature(context)",
-                "new GboardZhuyinBottomRowWeightSettingsFeature(context)",
-                "new GboardSymbolFooterOrderSettingsFeature(context)",
                 "new GboardSplitKeyboardSettingsFeature(context)",
                 "new GboardAccessibilityLayoutSettingsFeature(context)",
-                "new GboardRoundedKeyboardSettingsFeature(context)",
-                "new GboardAccessPointCountSettingsFeature(context)");
+                "new GboardLatinGlobeKeyIgnoreIntervalSettingsFeature(context)",
+                "new GboardZhuyinBottomRowWeightSettingsFeature(context)");
+        assertInOrder(feedbackGroupSource.substring(feedbackGroupSource.indexOf("Arrays.asList(")),
+                "new GboardKeypressHapticsSettingsFeature(context)",
+                "new GboardBackspaceRepeatHapticsSettingsFeature()",
+                "new GboardGlassPressEffectSettingsFeature()");
+        assertInOrder(advancedGroupSource.substring(advancedGroupSource.indexOf("Arrays.asList(")),
+                "new GboardBackupRestoreSettingsFeature(context)",
+                "new GboardLanFtpSettingsFeature(context)",
+                "new GboardSettingsHomepageSettingsFeature()",
+                "new GboardDeveloperOptionsSettingsFeature(context)");
         Assert.assertFalse(registrySource.contains("GboardKeyboardSettingsGroupFeature"));
     }
 

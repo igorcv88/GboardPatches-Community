@@ -53,7 +53,12 @@ class GboardDeveloperOptionsPatchContractSourceTest {
 
         assertTrue(availability.contains("FEATURE_DEVELOPER_OPTIONS"))
         assertTrue(availability.contains("dev.jason.gboardpatches.feature.developer_options"))
-        assertTrue(featureRegistry.contains("new GboardDeveloperOptionsSettingsFeature("))
+        assertTrue(featureRegistry.contains("new GboardAdvancedSettingsGroupFeature(context)"))
+        val advancedGroup = readSource(
+            "extensions/extension/src/main/java/dev/jason/gboardpatches/extension/keyboard/" +
+                "GboardAdvancedSettingsGroupFeature.java",
+        )
+        assertTrue(advancedGroup.contains("new GboardDeveloperOptionsSettingsFeature("))
         assertTrue("Developer options settings feature missing", Files.isRegularFile(featurePath))
 
         val feature = readSource(FEATURE_PATH)

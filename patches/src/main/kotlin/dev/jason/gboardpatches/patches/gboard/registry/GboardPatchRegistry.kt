@@ -4,6 +4,22 @@ import dev.jason.gboardpatches.patches.gboard.features.emojikitchenbrowse.gboard
 import dev.jason.gboardpatches.patches.gboard.features.emojikitchenbrowse.gboardEmojiKitchenBrowseFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.hidelongpressaccents.gboardHideLongPressAccentsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.hidelongpressaccents.gboardHideLongPressAccentsSoftKeyPatch
+import dev.jason.gboardpatches.patches.gboard.features.atmention.gboardAtMentionSuggestionStripPatch
+import dev.jason.gboardpatches.patches.gboard.features.cleanlinks.gboardCleanLinksPastePatch
+import dev.jason.gboardpatches.patches.gboard.features.amoledsettings.gboardAmoledSettingsPatch
+import dev.jason.gboardpatches.patches.gboard.features.glasspress.gboardGlassPressEffectPatch
+import dev.jason.gboardpatches.patches.gboard.features.themebuilder.gboardThemeBuilderManifestPatch
+import dev.jason.gboardpatches.patches.gboard.features.themebuilder.gboardThemeBuilderSoftKeyPatch
+import dev.jason.gboardpatches.patches.gboard.features.iconpack.gboardIconPackFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.iconpack.gboardIconPackSoftKeyPatch
+import dev.jason.gboardpatches.patches.gboard.features.customholdpopups.gboardCustomHoldPopupsBytecodePatch
+import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardToolbarRoundChipsFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardSmoothSuggestionsFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardToolbarRoundChipsSoftKeyPatch
+import dev.jason.gboardpatches.patches.gboard.features.keyboardstyle.gboardKeyboardStyleThemePatch
+import dev.jason.gboardpatches.patches.gboard.features.backspacehaptics.gboardBackspaceRepeatHapticsPatch
+import dev.jason.gboardpatches.patches.gboard.features.learntypedwords.gboardLearnTypedWordsPatch
+import dev.jason.gboardpatches.patches.gboard.features.translatelimit.gboardTranslateLimitPatch
 import dev.jason.gboardpatches.patches.gboard.features.swipedismiss.gboardSwipeDismissBytecodePatch
 import dev.jason.gboardpatches.patches.gboard.features.swipedismiss.gboardSwipeDismissFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.shiftdelete.gboardShiftDeleteBytecodePatch
@@ -222,6 +238,21 @@ val gboardEditingAccessPointsPatch = gboardPublicResourcePatch(
         gboardTermuxClipboardDiagnosticsPatch,
         gboardTermuxClipboardSuggestionPatch,
         gboardQuickToolbar1803Patch,
+        gboardTranslateLimitPatch,
+        gboardAtMentionSuggestionStripPatch,
+        gboardLearnTypedWordsPatch,
+        gboardAmoledSettingsPatch,
+        gboardKeyboardStyleThemePatch,
+        gboardGlassPressEffectPatch,
+        gboardThemeBuilderManifestPatch,
+        gboardThemeBuilderSoftKeyPatch,
+        gboardIconPackFeatureMarkerPatch,
+        gboardIconPackSoftKeyPatch,
+        gboardCustomHoldPopupsBytecodePatch,
+        gboardToolbarRoundChipsFeatureMarkerPatch,
+        gboardSmoothSuggestionsFeatureMarkerPatch,
+        gboardToolbarRoundChipsSoftKeyPatch,
+        gboardBackspaceRepeatHapticsPatch,
         gboardAccessPointContributions1803Patch,
     )
 }
@@ -555,7 +586,8 @@ val gboardClipboardEnhancementsPatch = gboardPublicResourcePatch(
         gboardClipboardPrunePatch,
         gboardClipboardColumnCountPatch,
         gboardClipboardAdapterTrimPatch,
-        gboardClipboardItemBindPatch
+        gboardClipboardItemBindPatch,
+        gboardCleanLinksPastePatch
     )
 }
 

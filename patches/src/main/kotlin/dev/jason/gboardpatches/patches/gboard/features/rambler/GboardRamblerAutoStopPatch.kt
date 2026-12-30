@@ -43,6 +43,7 @@ internal val gboardRamblerAutoStopPatch = bytecodePatch(
     compatibleWith(COMPATIBILITY_GBOARD)
     dependsOn(gboardPatchesExtensionCarrierPatch)
     execute {
+        installVoiceTools(this)
         installRamblerAutoStop()
     }
 }

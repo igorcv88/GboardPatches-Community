@@ -74,4 +74,28 @@ public final class GboardFrostedGlassSettingsRuntime {
             return false;
         }
     }
+
+    public static int specularIntensity() {
+        try {
+            return GboardFrostedGlassSettings.readSpecularIntensity(prefs());
+        } catch (Throwable ignored) {
+            return GboardFrostedGlassSettings.DEFAULT_SPECULAR_INTENSITY;
+        }
+    }
+
+    public static int edgeSpread() {
+        try {
+            return GboardFrostedGlassSettings.readEdgeSpread(prefs());
+        } catch (Throwable ignored) {
+            return GboardFrostedGlassSettings.DEFAULT_EDGE_SPREAD;
+        }
+    }
+
+    public static float engraveWidthDp() {
+        try {
+            return GboardFrostedGlassSettings.readEngraveWidthTenthsDp(prefs()) / 10f;
+        } catch (Throwable ignored) {
+            return GboardFrostedGlassSettings.DEFAULT_ENGRAVE_WIDTH_TENTHS_DP / 10f;
+        }
+    }
 }

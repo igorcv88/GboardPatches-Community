@@ -106,6 +106,7 @@ public final class GboardClipboardRuntime {
     }
 
     public static void beforeItemBind(Object receiver, Object holderObject, int position) {
+        ClipboardLazyThumbnailRuntime.beforeBind(receiver, holderObject, position);
         UI_HOOK_ADAPTER.beforeItemBind(receiver, holderObject, position);
     }
 

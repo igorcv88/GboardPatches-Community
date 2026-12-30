@@ -156,6 +156,19 @@ public final class GboardClipboardSettingsFeature
                                         value)
                                 .apply()));
 
+                generalRows.add(new GboardPatchesSettingsContract.ToggleRow(
+                        "Clean links",
+                        "Show and paste copied links without tracking parameters. "
+                                + "The clipboard keeps the original link.",
+                        clipboardEnabled,
+                        GboardClipboardSettings.readBooleanPreference(preferences,
+                                GboardClipboardSettings.PREF_KEY_CLIPBOARD_CLEAN_LINKS, true),
+                        value -> preferences.edit()
+                                .putBoolean(
+                                        GboardClipboardSettings.PREF_KEY_CLIPBOARD_CLEAN_LINKS,
+                                        value)
+                                .apply()));
+
                 appendSelectAllRows(generalRows, host, context, preferences, clipboardEnabled);
 
                 List<GboardPatchesSettingsContract.Row> metadataRows =

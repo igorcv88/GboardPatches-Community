@@ -145,6 +145,11 @@ public final class GboardRamblerAutoStopRuntime {
             return false;
         }
         try {
+            RamblerCaptureMonitor.onLevel(level);
+        } catch (Throwable ignored) {
+            // Diagnostics only.
+        }
+        try {
             return shouldRestartOnSpeech(level);
         } catch (Throwable failed) {
             return false;
