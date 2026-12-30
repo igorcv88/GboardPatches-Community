@@ -51,10 +51,10 @@ public final class GboardKeyboardToolsSettingsGroupFeature
                         new GboardShiftDeleteSettingsFeature(context),
                         new GboardSwipeDismissSettingsFeature(context),
                         new GboardHideLongPressAccentsSettingsFeature(context),
-                        new GboardCalculatorSettingsFeature(context),
                         new GboardOcrSettingsFeature(context),
                         new GboardFloatingWebSearchSettingsFeature(context),
-                        new GboardManualIncognitoSettingsFeature(context)));
+                        new GboardManualIncognitoSettingsFeature(context),
+                        new GboardCalculatorSettingsFeature(context)));
     }
 
     @Override

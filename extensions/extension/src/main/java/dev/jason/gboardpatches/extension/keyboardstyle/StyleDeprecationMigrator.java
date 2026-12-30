@@ -36,6 +36,10 @@ public final class StyleDeprecationMigrator {
             return;
         }
         try {
+            if (!dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext
+                    .isUserUnlocked(context)) {
+                return;
+            }
             SharedPreferences prefs = GboardPatchesSettings.preferences(context);
             migrateIfNeeded(prefs);
         } catch (Throwable ignored) {

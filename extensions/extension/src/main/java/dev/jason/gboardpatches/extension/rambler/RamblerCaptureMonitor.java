@@ -27,7 +27,7 @@ public final class RamblerCaptureMonitor {
         synchronized (LOCK) {
             generation = gen;
             active = true;
-            startMs = SystemClock.elapsedRealtime();
+            startMs = nowMs();
             firstSpeechMs = 0;
             levels = 0;
             speechLevels = 0;
@@ -73,7 +73,7 @@ public final class RamblerCaptureMonitor {
             if (level > maxLevel) maxLevel = level;
             if (level >= GboardRamblerAutoStopRuntime.SPEECH_LEVEL) {
                 speechLevels++;
-                if (firstSpeechMs == 0) firstSpeechMs = SystemClock.elapsedRealtime();
+                if (firstSpeechMs == 0) firstSpeechMs = nowMs();
             }
         }
     }
@@ -111,10 +111,18 @@ public final class RamblerCaptureMonitor {
             if (!active) {
                 return "capture=idle lastGen=" + generation;
             }
-            long now = SystemClock.elapsedRealtime();
+            long now = nowMs();
             return "capture gen=" + generation + " levels=" + levels + " speechLevels=" + speechLevels
                     + " maxLevel=" + maxLevel + " ageMs=" + (startMs == 0 ? -1 : now - startMs)
                     + " firstSpeechMs=" + (firstSpeechMs == 0 ? -1 : firstSpeechMs - startMs);
+        }
+    }
+
+    private static long nowMs() {
+        try {
+            return SystemClock.elapsedRealtime();
+        } catch (Throwable notOnDevice) {
+            return System.nanoTime() / 1_000_000L;
         }
     }
 

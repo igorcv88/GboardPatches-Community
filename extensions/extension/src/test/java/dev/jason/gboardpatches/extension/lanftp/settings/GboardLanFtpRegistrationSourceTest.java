@@ -12,9 +12,12 @@ public final class GboardLanFtpRegistrationSourceTest {
     public void featureIsRegisteredAtTheSettingsRoot() throws Exception {
         String registry = read("src/main/java/dev/jason/gboardpatches/extension/"
                 + "settings/GboardPatchesSettingsFeatureRegistry.java");
+        String advancedGroup = read("src/main/java/dev/jason/gboardpatches/extension/"
+                + "keyboard/GboardAdvancedSettingsGroupFeature.java");
 
-        Assert.assertTrue(registry.contains("new GboardLanFtpSettingsFeature(context)"));
-        Assert.assertFalse(registry.contains("GboardClipboardFamilySettingsFeature(context), "
+        Assert.assertTrue(registry.contains("new GboardAdvancedSettingsGroupFeature(context)"));
+        Assert.assertTrue(advancedGroup.contains("new GboardLanFtpSettingsFeature(context)"));
+        Assert.assertFalse(advancedGroup.contains("GboardClipboardFamilySettingsFeature(context), "
                 + "new GboardLanFtpSettingsFeature"));
     }
 
@@ -22,18 +25,18 @@ public final class GboardLanFtpRegistrationSourceTest {
     public void markerRegistryOrderAndDynamicProviderAuthorityAreDeclared() throws Exception {
         String availability = read("src/main/java/dev/jason/gboardpatches/extension/"
                 + "settings/GboardPatchesFeatureAvailability.java");
-        String registry = read("src/main/java/dev/jason/gboardpatches/extension/"
-                + "settings/GboardPatchesSettingsFeatureRegistry.java");
+        String advancedGroup = read("src/main/java/dev/jason/gboardpatches/extension/"
+                + "keyboard/GboardAdvancedSettingsGroupFeature.java");
         String provider = read("src/main/java/dev/jason/gboardpatches/extension/"
                 + "lanftp/android/LanFtpStatusProvider.java");
 
         Assert.assertTrue(availability.contains(
                 "dev.jason.gboardpatches.feature.lan_ftp_server"));
-        int clipboard = registry.indexOf("new GboardClipboardSettingsFeature()");
-        int ftp = registry.indexOf("new GboardLanFtpSettingsFeature(context)");
-        int settingsHomepage = registry.indexOf("new GboardSettingsHomepageSettingsFeature()");
-        Assert.assertTrue(clipboard >= 0);
-        Assert.assertTrue(clipboard < ftp);
+        int backup = advancedGroup.indexOf("new GboardBackupRestoreSettingsFeature(context)");
+        int ftp = advancedGroup.indexOf("new GboardLanFtpSettingsFeature(context)");
+        int settingsHomepage = advancedGroup.indexOf("new GboardSettingsHomepageSettingsFeature()");
+        Assert.assertTrue(backup >= 0);
+        Assert.assertTrue(backup < ftp);
         Assert.assertTrue(ftp < settingsHomepage);
         Assert.assertTrue(provider.contains("AUTHORITY_SUFFIX = \".lan_ftp_status\""));
         Assert.assertTrue(provider.contains("context.getPackageName() + AUTHORITY_SUFFIX"));

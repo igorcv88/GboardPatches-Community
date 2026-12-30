@@ -21,8 +21,17 @@ public class RamblerWritingToolsPromptsRecoveryTest {
         final AtomicReference<String> f = new AtomicReference<>("session-uuid-123");
     }
 
+    private boolean originalFeatureFlag;
+
+    @org.junit.Before
+    public void setUp() {
+        originalFeatureFlag = WritingBindings.FEATURE_WRITING_TOOLS;
+        WritingBindings.FEATURE_WRITING_TOOLS = true;
+    }
+
     @After
     public void tearDown() {
+        WritingBindings.FEATURE_WRITING_TOOLS = originalFeatureFlag;
         RamblerWritingToolsRuntime.resetInvocationContextForTesting();
     }
 
