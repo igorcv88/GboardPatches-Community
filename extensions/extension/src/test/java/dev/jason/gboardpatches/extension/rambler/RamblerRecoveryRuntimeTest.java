@@ -80,7 +80,7 @@ public final class RamblerRecoveryRuntimeTest {
     @Before
     public void setUp() {
         appContext = RuntimeEnvironment.getApplication();
-        GboardFlagRuntimeContext.bindApplicationContext(appContext);
+        GboardFlagRuntimeContext.resetForTesting();
         RamblerCaptureMonitor.resetForTesting();
         RamblerCacheProbe.resetForTesting();
         RamblerTextPipeline.resetForTesting();
