@@ -1,5 +1,11 @@
 # Plano de execução — porting GLYPHCHEMY → Community (Gboard 18.8.3)
 
+> **Revisão Pós-Build 173 (`docs/HANDOFF_CARBON_POST173.md` — prevalece sobre decisões anteriores):**
+> - **P0-A (Rambler):** recuperação headless de áudio via `RamblerRecoveryRuntime` com extração síncrona antes de `Lslz.c()`, spill acima de `16 MB` em `noBackupFilesDir/rambler_recovery_tmp`, continuidade estrita de `InputConnection` viva + `startInputSeq`, cancelamento explícito pelo `X` (`-10066`), e cobertura do ramo `:cond_37` (`commitTextWithDiff`). `deactivation_delay_ms` mantido em `250 ms` (sem gravação em background).
+> - **P0-B (Writing Tools):** rota nativa (`Loso.e`/`Loso.f`) isolada, remoção do estado global `traceStyle`, promoção `"v3" -> "v10"` em `writing_tools_v2_fallback_prompt_template_version` quando `use_mdd == false`, e reset de `Lhzh.f` em chips personalizados e em respostas com `0` drafts (eliminando acúmulo `+237` chars).
+> - **P1-B (Simplificação & Configurações):** `Expressive Keyboard`, `Material 3 Expressive Look` e `iOS Style` arquivados em `archive/pr51-experimental-styles-202612` (`6057720`) e removidos do bundle de produção com `StyleDeprecationMigrator`. Configurações reorganizadas em **5 seções nativas** (`Voz e inteligência artificial`, `Digitação e produtividade`, `Aparência`, `Feedback`, `Avançado`).
+> - **P1-A (Frosted Glass):** efeito de superfície independente de tema com `FrostedGlassSheetDrawable` contínuo, iluminação especular direcional de borda, teclas discretamente gravadas e suporte opcional seguro a curva de cor `SemBlurInfo` na One UI (sem refração simulada e sem loop contínuo).
+
 Data: 21/12/2026 (rev. 2, com as decisões do usuário de 21/12). Implementador: Sonnet, em
 **rodadas cumulativas** (§3). Este documento é a versão executável do *Plano mestre atualizado*
 (catálogo de seis blocos). **Escopo = catálogo do plano mestre, completo.** Itens marcados

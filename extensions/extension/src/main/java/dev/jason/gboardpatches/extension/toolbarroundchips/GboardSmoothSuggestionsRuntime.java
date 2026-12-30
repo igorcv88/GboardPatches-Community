@@ -57,6 +57,10 @@ public final class GboardSmoothSuggestionsRuntime {
                 resetState(softKeyView);
                 return;
             }
+            if (areSystemAnimationsDisabled(softKeyView)) {
+                resetState(softKeyView);
+                return;
+            }
             String text = extractCandidateText(softKeyView);
             Object previous = softKeyView.getTag(TAG_LAST_CANDIDATE_TEXT);
             if (text == null || text.isEmpty()) {
@@ -263,7 +267,20 @@ public final class GboardSmoothSuggestionsRuntime {
         return null;
     }
 
+    private static boolean areSystemAnimationsDisabled(View view) {
+        try {
+            float scale = android.provider.Settings.Global.getFloat(
+                    view.getContext().getContentResolver(),
+                    android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1.0f);
+            return scale == 0f;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private static void resetState(View view) {
+        cancelRealTimeAnimation(view);
         if (view.getAlpha() < 0.99f || view.getScaleX() < 0.99f
                 || view.getTranslationY() != 0f || view.getTranslationX() != 0f
                 || view.getRotation() != 0f) {
