@@ -7,11 +7,9 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Date;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 final class GboardClipboardUiHookAdapter {
     private final GboardClipboardRuntimeSupport support;
@@ -93,7 +91,6 @@ final class GboardClipboardUiHookAdapter {
         GboardClipboardRuntimeSupport.RuntimeSettings settings = support.runtimeSettings();
         int recentCount = handles.adapterRecentCountField.getInt(receiver);
         int pinnedVisibleCount = handles.adapterPinnedVisibleCountField.getInt(receiver);
-        int stockGroupCount = distinctTimestampCountForAdapter(handles, items, recentCount);
         int allowedRecentCount = maxCountFeature.computeAdapterRecentLimit(
                 handles,
                 items,
@@ -121,7 +118,6 @@ final class GboardClipboardUiHookAdapter {
                 + ", stockGroupLimit=" + GboardClipboardRuntimeSupport.STOCK_CLIPBOARD_GROUP_LIMIT
                 + ", stockPinnedVisibleCount=" + pinnedVisibleCount
                 + ", stockRecentCount=" + recentCount
-                + ", stockDistinctRecentGroups=" + stockGroupCount
                 + ", overrideVisibleMax=" + settings.clipboardMaxCount
                 + ", overrideGroupLimit=" + settings.clipboardGroupLimit
                 + ", overrideRecentCount=" + handles.adapterRecentCountField.getInt(receiver)
@@ -600,16 +596,6 @@ final class GboardClipboardUiHookAdapter {
             ids.add(Long.valueOf(support.clipId(handles, clip)));
         }
         return ids;
-    }
-
-    private int distinctTimestampCountForAdapter(
-            GboardClipboardRuntimeSupport.ReflectionHandles handles, List<Object> items,
-            int recentCount) throws Throwable {
-        Set<Long> values = new HashSet<Long>();
-        for (int i = 1; i <= recentCount && i < items.size(); i++) {
-            values.add(Long.valueOf(support.clipTimestamp(handles, items.get(i))));
-        }
-        return values.size();
     }
 
     private String describeAdapterRecent(GboardClipboardRuntimeSupport.ReflectionHandles handles,

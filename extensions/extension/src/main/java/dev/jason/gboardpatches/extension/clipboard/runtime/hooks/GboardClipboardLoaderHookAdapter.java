@@ -1,11 +1,10 @@
 package dev.jason.gboardpatches.extension.clipboard;
 
 import android.content.Context;
+import android.os.SystemClock;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 final class GboardClipboardLoaderHookAdapter {
     private final GboardClipboardRuntimeSupport support;
@@ -59,63 +58,23 @@ final class GboardClipboardLoaderHookAdapter {
             return null;
         }
 
-        long now = System.currentTimeMillis();
-        GboardClipboardRuntimeSupport.RuntimeSettings settings = support.runtimeSettings();
-        long stockBaseCutoff = now - GboardClipboardRuntimeSupport.STOCK_CLIPBOARD_TTL_MS;
-        long lastVisibleTimestamp = support.readLastVisibleTimestamp(handles, context);
-        long stockEffectiveCutoff = Math.max(stockBaseCutoff, lastVisibleTimestamp);
-        List<Object> stockQueryResult = queryClips(handles, context, stockEffectiveCutoff);
-        GboardClipboardRuntimeSupport.ClipSections stockSections =
-                splitClipSections(handles, stockQueryResult);
-        long overrideEffectiveCutoff = retentionFeature.effectiveVisibleCutoff(
-                now, settings.clipboardTtlMs, lastVisibleTimestamp);
-        List<Object> overrideQueryResult = queryClips(handles, context, overrideEffectiveCutoff);
-        GboardClipboardRuntimeSupport.ClipSections overrideSections =
-                splitClipSections(handles, overrideQueryResult);
-        GboardClipboardRuntimeSupport.LoaderAssembly assembly = assembleVisibleSections(
-                handles,
-                context,
-                overrideSections,
-                settings);
-
-        int stockPinnedVisibleLimit = maxCountFeature.computePinnedVisibleLimit(
-                stockSections.pinned.size(),
-                !stockSections.recent.isEmpty(),
-                GboardClipboardRuntimeSupport.STOCK_CLIPBOARD_MAX_COUNT);
-        int stockVisibleRecentLimit = maxCountFeature.computeVisibleRecentLimit(
-                stockSections.recent.size(),
-                stockPinnedVisibleLimit,
-                GboardClipboardRuntimeSupport.STOCK_CLIPBOARD_MAX_COUNT);
-        int stockRecentGroups = distinctTimestampCount(handles, stockSections.recent);
-
-        int invocation = support.loaderInvocationCount.incrementAndGet();
+        long startedAt = SystemClock.uptimeMillis();
+        int imagesResolved;
+        GboardClipboardRuntimeSupport.LoaderAssembly assembly;
+        try (ClipboardImageMimeCache.Load load = new ClipboardImageMimeCache.Load(context,
+                receiver.getClass().getClassLoader(),
+                support.createClipboardUri(handles, context))) {
+            assembly = buildAssemblyForContext(handles, context);
+            imagesResolved = load.resolved;
+        }
+        ClipboardOpenTiming.loaded(startedAt, assembly.result.size(), imagesResolved);
         support.logInfo(GboardClipboardRuntimeSupport.LOG_PREFIX + " loader#"
-                + invocation
-                + " stockTtlMs=" + GboardClipboardRuntimeSupport.STOCK_CLIPBOARD_TTL_MS
-                + ", stockCutoff=" + stockEffectiveCutoff
-                + ", stockLastVisibleTimestamp=" + lastVisibleTimestamp
-                + ", stockQueryResultCount=" + stockQueryResult.size()
-                + ", stockRecentCount=" + stockSections.recent.size()
-                + ", stockPinnedCount=" + stockSections.pinned.size()
-                + ", stockSpecialCount=" + stockSections.special.size()
-                + ", stockVisibleMax=" + GboardClipboardRuntimeSupport.STOCK_CLIPBOARD_MAX_COUNT
-                + ", stockRecentGroupLimit=" + GboardClipboardRuntimeSupport.STOCK_CLIPBOARD_GROUP_LIMIT
-                + ", stockVisibleRecentLimit=" + stockVisibleRecentLimit
-                + ", stockVisiblePinnedLimit=" + stockPinnedVisibleLimit
-                + ", stockDistinctRecentGroups=" + stockRecentGroups
-                + ", overrideTtlMs=" + settings.clipboardTtlMs
-                + ", overrideCutoff=" + overrideEffectiveCutoff
-                + ", overrideVisibleMax=" + settings.clipboardMaxCount
-                + ", overrideGroupLimit=" + settings.clipboardGroupLimit
-                + ", overrideRecentCount=" + assembly.visibleRecentCount
-                + ", overridePinnedCount=" + assembly.visiblePinnedCount
-                + ", overrideSpecialCount=" + assembly.visibleSpecialCount
-                + ", primaryInserted=" + assembly.primaryInserted);
-        support.logInfo(GboardClipboardRuntimeSupport.LOG_PREFIX + " loader#"
-                + invocation
-                + " stockRecentSample=" + describeClips(handles, stockSections.recent, 3)
-                + ", stockPinnedSample=" + describeClips(handles, stockSections.pinned, 3)
-                + ", overrideRecentSample=" + describeClips(handles, assembly.visibleRecent, 3));
+                + support.loaderInvocationCount.incrementAndGet()
+                + " recentCount=" + assembly.visibleRecentCount
+                + ", pinnedCount=" + assembly.visiblePinnedCount
+                + ", specialCount=" + assembly.visibleSpecialCount
+                + ", primaryInserted=" + assembly.primaryInserted
+                + ", loadMs=" + (SystemClock.uptimeMillis() - startedAt));
         return new ArrayList<Object>(assembly.result);
     }
 
@@ -229,15 +188,6 @@ final class GboardClipboardLoaderHookAdapter {
         return new GboardClipboardRuntimeSupport.ClipSections(recent, pinned, special);
     }
 
-    private int distinctTimestampCount(GboardClipboardRuntimeSupport.ReflectionHandles handles,
-            List<Object> clips) throws Throwable {
-        Set<Long> values = new HashSet<Long>();
-        for (Object clip : clips) {
-            values.add(Long.valueOf(support.clipTimestamp(handles, clip)));
-        }
-        return values.size();
-    }
-
     private boolean containsTimestamp(GboardClipboardRuntimeSupport.ReflectionHandles handles,
             List<Object> clips, long timestamp) throws Throwable {
         for (Object clip : clips) {
@@ -246,22 +196,5 @@ final class GboardClipboardLoaderHookAdapter {
             }
         }
         return false;
-    }
-
-    private String describeClips(GboardClipboardRuntimeSupport.ReflectionHandles handles,
-            List<Object> clips, int limit) throws Throwable {
-        if (clips.isEmpty()) {
-            return "[]";
-        }
-        List<String> rows = new ArrayList<String>();
-        for (int i = 0; i < clips.size() && i < limit; i++) {
-            Object clip = clips.get(i);
-            rows.add("{id=" + support.clipId(handles, clip)
-                    + ", ts=" + support.clipTimestamp(handles, clip)
-                    + ", pinned=" + support.isPinned(handles, clip)
-                    + ", itemType=" + support.clipItemType(handles, clip)
-                    + "}");
-        }
-        return rows.toString();
     }
 }

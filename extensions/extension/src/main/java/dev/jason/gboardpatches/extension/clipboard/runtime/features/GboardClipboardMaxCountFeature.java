@@ -70,6 +70,8 @@ final class GboardClipboardMaxCountFeature {
             maxRecentCount = recentCount;
         }
         if (recentCount <= maxRecentCount) {
+            // There are never more timestamp groups than clips: nothing to count.
+            if (recentCount <= maxGroupCount) return recentCount;
             Set<Long> groups = new HashSet<Long>();
             for (int i = 1; i <= recentCount && i < items.size(); i++) {
                 Object clip = items.get(i);

@@ -68,6 +68,7 @@ public final class ClipboardLazyThumbnailRuntime {
             b.images(adapter).clear();
             ACTIVE.put(adapter, new State(b));
             CACHE.prune(SystemClock.elapsedRealtime());
+            ClipboardOpenTiming.listPublished();
             return false;
         } catch (Throwable ignored) {
             unsupported = true;

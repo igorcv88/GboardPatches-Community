@@ -117,6 +117,7 @@ public final class GboardClipboardRuntime {
 
     public static void afterItemBind(Object receiver, Object holderObject, int position) {
         UI_HOOK_ADAPTER.afterItemBind(receiver, holderObject, position);
+        ClipboardOpenTiming.rowBound();
     }
 
     public static int resolveColumnCount(Object receiver,int stock) {

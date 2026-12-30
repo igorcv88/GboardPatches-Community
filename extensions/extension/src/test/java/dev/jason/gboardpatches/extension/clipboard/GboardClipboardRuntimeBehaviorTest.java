@@ -168,6 +168,26 @@ public final class GboardClipboardRuntimeBehaviorTest {
     }
 
     @Test
+    public void loaderReadsTheClipTableOnceForAFullList() throws Throwable {
+        setRuntimePreferences(-1L, 3000, 5, false, false, false, "newest_first", 2);
+        long now = System.currentTimeMillis();
+        List<Object> clips = new ArrayList<Object>();
+        for (int i = 0; i < 3_200; i++) clips.add(newClip(i, now - i, 0, false, false));
+        setQueryItems(clips);
+        setStaticLong("fsl", "primaryTimestamp", now);
+        Field queries = targetClass("fsg").getDeclaredField("queries");
+        queries.setAccessible(true);
+        queries.setInt(null, 0);
+
+        List<?> result = (List<?>) newLoaderAdapter().maybeBuildLoaderResult(newLoaderReceiver());
+
+        Assert.assertEquals(1, queries.getInt(null));
+        Assert.assertEquals(3_003, result.size());
+        Assert.assertEquals(clips.subList(0, 3_000), result.subList(1, 3_001));
+        assertHeaderCounts(result);
+    }
+
+    @Test
     public void loaderStillAddsExpiredUnpinnedPrimaryClipToRecent() throws Throwable {
         setRuntimePreferences(60_000L, 100, 5, true, false, false,
                 "newest_first", 2);
