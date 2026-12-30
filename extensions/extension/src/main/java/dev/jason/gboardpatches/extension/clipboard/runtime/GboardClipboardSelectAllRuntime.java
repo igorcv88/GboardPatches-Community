@@ -39,6 +39,7 @@ public final class GboardClipboardSelectAllRuntime {
     private GboardClipboardSelectAllRuntime() { }
 
     public static void beforeOpenOrClose(Object keyboard) {
+        ClipboardLazyThumbnailRuntime.closeKeyboard(keyboard);
         try {
             GboardClipboardHeaderActions.close(keyboard);
         } catch (Throwable failure) {
