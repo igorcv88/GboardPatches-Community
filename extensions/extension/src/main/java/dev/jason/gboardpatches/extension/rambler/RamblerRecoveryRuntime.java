@@ -3,14 +3,19 @@ package dev.jason.gboardpatches.extension.rambler;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.Region;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -46,6 +51,8 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 
+import dev.jason.gboardpatches.extension.frostedglass.FrostedPanel;
+
 /**
  * Headless audio recovery coordinator for Gboard Rambler dictation (P0-A).
  *
@@ -65,6 +72,8 @@ public final class RamblerRecoveryRuntime {
     static final long TICKET_TTL_MS = 30L * 60L * 1000L;
     static final String SPILL_DIR_NAME = "rambler_recovery_tmp";
     private static final String BANNER_TAG = "community_rambler_recovery_banner";
+    private static final int BANNER_GAP_DP = 8;
+    private static final int BANNER_RADIUS_DP = 28;
 
     public enum State {
         PENDING_BUFFER_DETACH,
@@ -1141,17 +1150,42 @@ public final class RamblerRecoveryRuntime {
     /** Expand only the touch region, leaving the host app layout and keyboard insets intact. */
     public static void onBannerInsets(Object value) {
         try {
+            if (!(value instanceof InputMethodService.Insets insets)) return;
             View bar = activeBannerView.get();
-            if (!(value instanceof InputMethodService.Insets insets) || bar == null || !bar.isShown()
-                    || bar.getWidth() <= 0 || bar.getHeight() <= 0) return;
+            if (bar == null || !bar.isShown() || bar.getWidth() <= 0 || bar.getHeight() <= 0) return;
+            View root = bar.getRootView();
+            // Read the stock insets before the banner joins the touch region.
+            int top = bannerTop(keyboardTop(insets, root.getHeight(), bottomSystemInset(root)),
+                    bar.getHeight(), dp(bar.getContext(), BANNER_GAP_DP));
+            float shift = top - bar.getTop();
+            if (bar.getTranslationY() != shift) bar.setTranslationY(shift);
             int[] xy = new int[2];
             bar.getLocationInWindow(xy);
-            View root = bar.getRootView();
             Rect bounds = new Rect(xy[0], xy[1], xy[0] + bar.getWidth(), xy[1] + bar.getHeight());
             includeBanner(insets, bounds, root.getWidth(), root.getHeight());
         } catch (Throwable ignored) {
             // Never interrupt stock insets computation.
         }
+    }
+
+    /** Top edge of the visible keyboard in window coordinates, docked or floating. */
+    static int keyboardTop(InputMethodService.Insets insets, int height, int bottomInset) {
+        int top = Math.min(insets.contentTopInsets, insets.visibleTopInsets);
+        if (top >= height && !insets.touchableRegion.isEmpty()
+                && insets.touchableInsets == InputMethodService.Insets.TOUCHABLE_INSETS_REGION) {
+            top = insets.touchableRegion.getBounds().top; // floating keyboard
+        }
+        return Math.min(top, height - bottomInset);
+    }
+
+    /** Right above the keyboard; over its top edge only when the window has no room for that. */
+    static int bannerTop(int keyboardTop, int barHeight, int gap) {
+        return Math.max(0, keyboardTop - gap - barHeight);
+    }
+
+    private static int bottomSystemInset(View root) {
+        android.view.WindowInsets insets = root.getRootWindowInsets();
+        return insets == null ? 0 : insets.getStableInsetBottom();
     }
 
     static void includeBanner(InputMethodService.Insets insets, Rect bounds, int width, int height) {
@@ -1195,62 +1229,16 @@ public final class RamblerRecoveryRuntime {
 
                 removeBannerFrom(root);
 
-                LinearLayout bar = new LinearLayout(ims);
-                bar.setTag(BANNER_TAG);
-                bar.setClickable(true);
-                bar.setOrientation(LinearLayout.HORIZONTAL);
-                bar.setGravity(Gravity.CENTER_VERTICAL);
-                int padH = dp(ims, 10);
-                int padV = dp(ims, 6);
-                bar.setPadding(padH, padV, padH, padV);
-                GradientDrawable bg = new GradientDrawable();
-                bg.setColor(0xE6202124);
-                bg.setCornerRadius(dp(ims, 18));
-                bg.setStroke(dp(ims, 1), 0x44FFFFFF);
-                bar.setBackground(bg);
-
-                TextView label = new TextView(ims);
-                label.setText(slot.state == State.RETRY_AVAILABLE
-                        ? "Transcrição pendente"
-                        : slot.copied ? "Copiado" : "Ditado");
-                label.setTextColor(Color.WHITE);
-                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-                label.setSingleLine(true);
-                label.setEllipsize(TextUtils.TruncateAt.END);
-                LinearLayout.LayoutParams lpLabel = new LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                bar.addView(label, lpLabel);
-
-                if (slot.state == State.RETRY_AVAILABLE) {
-                    bar.addView(makeActionChip(ims, "Tentar novamente", 0xFF8AB4F8, v -> { if (pendingSlot == slot) retryPendingRecovery(); }));
-                    bar.addView(makeActionChip(ims, "Descartar", 0xFFBDC1C6, v -> { if (pendingSlot == slot) discardPending(); }));
-                } else {
-                    if (!manualOnly && slot.originPackage != null && !slot.originPackage.isEmpty()) {
-                        bar.addView(makeActionChip(ims, "Retomar", 0xFF8AB4F8, v -> {
-                            if (viewSeq != RamblerEditorSession.currentStartInputSeq() || pendingSlot != slot) return;
-                            resumeHere(ims, slot, () -> {
-                                try {
-                                    startNativeRambler(ims.getClassLoader());
-                                } catch (ReflectiveOperationException e) {
-                                    throw new IllegalStateException(e);
-                                }
-                            });
-                        }));
-                    }
-                    bar.addView(makeActionChip(ims, "Inserir", 0xFF8AB4F8, v -> {
-                        if (viewSeq != RamblerEditorSession.currentStartInputSeq() || pendingSlot != slot) return;
-                        if (!insertSlot(ims, slot, false)) showToastSafe("Toque no campo e tente inserir novamente.");
-                    }));
-                    if (!slot.copied) bar.addView(makeActionChip(ims, "Copiar", 0xFFE8EAED, v -> { if (pendingSlot == slot) copyPending(ims); }));
-                    bar.addView(makeActionChip(ims, "Descartar", 0xFFBDC1C6, v -> { if (pendingSlot == slot) discardPending(); }));
-                }
-
+                View bar = buildBanner(ims, slot, viewSeq);
+                // onBannerInsets moves the bar above the keyboard in the same frame as its layout.
+                int maxWidth = dp(ims, 480);
+                int margin = dp(ims, BANNER_GAP_DP);
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        root.getWidth() > maxWidth + 2 * margin
+                                ? maxWidth : ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-                int margin = dp(ims, 8);
-                lp.setMargins(margin, margin, margin, 0);
+                lp.setMargins(margin, 0, margin, 0);
                 root.addView(bar, lp);
                 activeBannerView = new WeakReference<>(bar);
                 RamblerEditorSession.log("recovery banner gen=" + slot.sessionGen
@@ -1260,18 +1248,99 @@ public final class RamblerRecoveryRuntime {
         });
     }
 
-    private static TextView makeActionChip(Context ctx, String text, int color, View.OnClickListener click) {
+    private static View buildBanner(InputMethodService ims, PendingRecoverySlot slot, long viewSeq) {
+        boolean dark = FrostedPanel.isNight(ims);
+        LinearLayout bar = new LinearLayout(ims);
+        bar.setTag(BANNER_TAG);
+        bar.setClickable(true);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPaddingRelative(dp(ims, 18), dp(ims, 4), dp(ims, 6), dp(ims, 4));
+        FrostedPanel.install(bar, BANNER_RADIUS_DP, dark);
+
+        TextView label = new TextView(ims);
+        label.setText(slot.state == State.RETRY_AVAILABLE
+                ? "Transcrição pendente"
+                : slot.copied ? "Copiado" : "Ditado");
+        label.setTextColor(dark ? 0xFFF1F3F4 : 0xFF1F1F1F);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams lpLabel = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        bar.addView(label, lpLabel);
+
+        if (slot.state == State.RETRY_AVAILABLE) {
+            bar.addView(makeAction(ims, "Tentar novamente", true, dark, v -> { if (pendingSlot == slot) retryPendingRecovery(); }));
+        } else {
+            boolean canResume = !manualOnly && slot.originPackage != null && !slot.originPackage.isEmpty();
+            if (canResume) {
+                bar.addView(makeAction(ims, "Retomar", true, dark, v -> {
+                    if (viewSeq != RamblerEditorSession.currentStartInputSeq() || pendingSlot != slot) return;
+                    resumeHere(ims, slot, () -> {
+                        try {
+                            startNativeRambler(ims.getClassLoader());
+                        } catch (ReflectiveOperationException e) {
+                            throw new IllegalStateException(e);
+                        }
+                    });
+                }));
+            }
+            bar.addView(makeAction(ims, "Inserir", !canResume, dark, v -> {
+                if (viewSeq != RamblerEditorSession.currentStartInputSeq() || pendingSlot != slot) return;
+                if (!insertSlot(ims, slot, false)) showToastSafe("Toque no campo e tente inserir novamente.");
+            }));
+            if (!slot.copied) bar.addView(makeAction(ims, "Copiar", false, dark, v -> { if (pendingSlot == slot) copyPending(ims); }));
+        }
+        TextView discard = makeAction(ims, "\u2715", false, dark, v -> { if (pendingSlot == slot) discardPending(); });
+        discard.setContentDescription("Descartar");
+        discard.setTextColor(dark ? 0xFFBDC1C6 : 0xFF5F6368);
+        discard.setMinWidth(dp(ims, 44));
+        bar.addView(discard);
+        return bar;
+    }
+
+    /** 48dp touch target around a 36dp pill; only the primary action is filled. */
+    private static TextView makeAction(Context ctx, String text, boolean primary, boolean dark,
+            View.OnClickListener click) {
+        int accent = accentColor(ctx, dark);
         TextView tv = new TextView(ctx);
         tv.setText(text);
-        tv.setTextColor(color);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        int h = dp(ctx, 8);
-        int v = dp(ctx, 4);
-        tv.setPadding(h, v, h, v);
+        tv.setTextColor(primary ? (dark ? 0xFF10233F : Color.WHITE) : accent);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tv.setMaxLines(1);
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(Color.WHITE);
+        mask.setCornerRadius(dp(ctx, 18));
+        GradientDrawable fill = null;
+        if (primary) {
+            fill = new GradientDrawable();
+            fill.setColor(accent);
+            fill.setCornerRadius(dp(ctx, 18));
+        }
+        RippleDrawable pill = new RippleDrawable(
+                ColorStateList.valueOf(dark ? 0x33FFFFFF : 0x1F000000), fill, mask);
+        tv.setBackground(new InsetDrawable(pill, 0, dp(ctx, 6), 0, dp(ctx, 6)));
+        int h = dp(ctx, primary ? 16 : 10);
+        tv.setPadding(h, 0, h, 0);
         tv.setMinHeight(dp(ctx, 48));
         tv.setGravity(Gravity.CENTER);
         tv.setOnClickListener(click);
         return tv;
+    }
+
+    private static int accentColor(Context ctx, boolean dark) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                return ctx.getColor(dark ? android.R.color.system_accent1_200
+                        : android.R.color.system_accent1_600);
+            } catch (Throwable ignored) {
+                // Fall through to the static accent.
+            }
+        }
+        return dark ? 0xFF8AB4F8 : 0xFF1A73E8;
     }
 
     private static void dismissBannerOnMain() {

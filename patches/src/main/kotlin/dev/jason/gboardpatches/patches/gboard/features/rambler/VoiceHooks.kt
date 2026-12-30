@@ -45,6 +45,7 @@ internal fun installVoiceTools(context: BytecodePatchContext) = with(RamblerDyna
     installRecoveryHooks(recovery)
     installExtensionActivateHook(activate)
     installEditorLifecycleHook(context, recovery.audioCacheClassType)
+    installOverlayPlacementHook(context)
     installPerAppCustomInstructionHook(ext, bundle)
     val configClass = context.mutableClassDefBy("Ldev/jason/gboardpatches/extension/rambler/RamblerDynamicConfig;")
     configClass.methods.removeAll { it.name == "<clinit>" }
@@ -180,6 +181,49 @@ internal fun installEditorLifecycleHook(context: BytecodePatchContext, audioCach
         ) ?: println("[Rambler] WARNING: $targetCacheType clear()V not found.")
     }.onFailure {
         println("[Rambler] WARNING: AudioCache $targetCacheType hooks skipped: ${it.message}")
+    }
+}
+
+/**
+ * 18.8.3 {@code Lnlu;->n()V} places the floating Rambler toolbar below the cursor line. Ask the
+ * extension for a position above the input field first; null keeps the stock placement.
+ */
+internal fun installOverlayPlacementHook(context: BytecodePatchContext) {
+    runCatching {
+        val toolbar = "Lcom/google/android/libraries/inputmethod/companionwidget/widget/RamblerAlWidgetSoftKeyboardView;"
+        val handler = context.mutableClass("Lnlu;")
+        check(handler.superclass == "Lnkf;" &&
+            handler.fields.any { it.name == "f" && it.type == "Landroid/graphics/Rect;" } &&
+            handler.fields.any { it.name == "g" && it.type == toolbar }) { "unexpected Lnlu; shape" }
+        val place = context.findMutableMethodOrThrow("Lnlu;", "n", "V", emptyList())
+        check(place.implementation!!.registerCount == 9) { "unexpected Lnlu;->n()V registers" }
+        place.addInstructions(
+            0,
+            """
+            iget-object v0, p0, Lnlu;->g:$toolbar
+            if-eqz v0, :community_stock_placement
+            iget-object v1, v0, $toolbar->e:Landroid/view/inputmethod/CursorAnchorInfo;
+            iget-object v2, p0, Lnlu;->f:Landroid/graphics/Rect;
+            iget-object v3, p0, Lnkf;->d:Landroid/graphics/Rect;
+            ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_OVERLAY_PLACE, "v0, v1, v2, v3")}
+            move-result-object v1
+            if-eqz v1, :community_stock_placement
+            const/high16 v2, 0x3f000000
+            const/high16 v3, 0x3f800000
+            invoke-virtual {v0, v2, v3}, Lcom/google/android/libraries/inputmethod/companionwidget/widget/WidgetSoftKeyboardView;->q(FF)V
+            iget v2, v1, Landroid/graphics/Point;->x:I
+            iget v3, v1, Landroid/graphics/Point;->y:I
+            new-instance v1, Lnlt;
+            const/4 v4, 0x0
+            invoke-direct {v1, p0, v2, v3, v4}, Lnlt;-><init>(Ljava/lang/Object;III)V
+            invoke-virtual {v0, v1}, $toolbar->h(Ljava/lang/Runnable;)V
+            return-void
+            :community_stock_placement
+            nop
+            """.trimIndent(),
+        )
+    }.onFailure {
+        println("[Rambler] WARNING: floating toolbar placement hook skipped: ${it.message}")
     }
 }
 

@@ -452,6 +452,13 @@ public final class GboardFrostedGlassRuntime {
         }
     }
 
+    /** Blur drawable bound to the window of {@code target}; null when it is not attached. */
+    static Object createPanelBlur(View target, int radiusPx, float[] corners)
+            throws ReflectiveOperationException {
+        ensureHiddenApiAccess();
+        return createBackgroundBlurDrawable(target, radiusPx, corners);
+    }
+
     private static Object createBackgroundBlurDrawable(View target, int radiusPx,
             float[] corners) throws ReflectiveOperationException {
         Method getViewRoot = View.class.getDeclaredMethod("getViewRootImpl");

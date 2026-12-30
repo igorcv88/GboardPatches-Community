@@ -65,6 +65,7 @@ internal enum class RuntimeCallId(internal val encodedAbi: String) {
     RAMBLER_RECOVERY_ON_INTERCEPT_VOICE_ERROR("Ldev/jason/gboardpatches/extension/rambler/RamblerRecoveryRuntime;->onInterceptVoiceError(Ljava/lang/Object;Ljava/lang/Object;)Z"),
     RAMBLER_ON_VOICE_ERROR("Ldev/jason/gboardpatches/extension/rambler/RamblerTextPipeline;->onVoiceError()V"),
     RAMBLER_BANNER_INSETS("Ldev/jason/gboardpatches/extension/rambler/RamblerRecoveryRuntime;->onBannerInsets(Ljava/lang/Object;)V"),
+    RAMBLER_OVERLAY_PLACE("Ldev/jason/gboardpatches/extension/rambler/RamblerOverlayRuntime;->place(Landroid/view/View;Landroid/view/inputmethod/CursorAnchorInfo;Landroid/graphics/Rect;Landroid/graphics/Rect;)Landroid/graphics/Point;"),
     RAMBLER_BINDING_CHANGED("Ldev/jason/gboardpatches/extension/rambler/RamblerRecoveryRuntime;->onBindingChanged()V"),
     RAMBLER_EDITOR_LEAVING("Ldev/jason/gboardpatches/extension/rambler/RamblerRecoveryRuntime;->onEditorLeaving()V"),
     RAMBLER_ON_INPUT_VIEW_STARTED("Ldev/jason/gboardpatches/extension/rambler/RamblerEditorSession;->onInputViewStarted(Ljava/lang/Object;)V"),

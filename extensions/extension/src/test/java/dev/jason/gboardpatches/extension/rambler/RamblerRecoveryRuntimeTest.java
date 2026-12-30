@@ -363,6 +363,23 @@ public final class RamblerRecoveryRuntimeTest {
     }
 
     @Test
+    public void bannerSitsRightAboveTheKeyboard() {
+        android.inputmethodservice.InputMethodService.Insets insets =
+                new android.inputmethodservice.InputMethodService.Insets();
+        insets.touchableInsets = android.inputmethodservice.InputMethodService.Insets.TOUCHABLE_INSETS_VISIBLE;
+        insets.contentTopInsets = 900;
+        insets.visibleTopInsets = 900;
+        int top = RamblerRecoveryRuntime.keyboardTop(insets, 1600, 40);
+        assertEquals(900, top);
+        assertEquals(780, RamblerRecoveryRuntime.bannerTop(top, 100, 20));
+        // Keyboard hidden: stay above the navigation bar, never outside the window.
+        insets.contentTopInsets = 1600;
+        insets.visibleTopInsets = 1600;
+        assertEquals(1560, RamblerRecoveryRuntime.keyboardTop(insets, 1600, 40));
+        assertEquals(0, RamblerRecoveryRuntime.bannerTop(60, 100, 20));
+    }
+
+    @Test
     public void nextInterruptedDictationKeepsOlderAudioRetryable() throws Exception {
         RamblerRecoveryRuntime.setHeadlessLauncherForTesting((t, s3, pcm) -> false);
         for (int id = 1; id <= 2; id++) {
