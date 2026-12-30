@@ -195,6 +195,7 @@ internal enum class RuntimeCallId(internal val encodedAbi: String) {
     CLIPBOARD_NATIVE_SEARCH_INSETS_BEGIN("Ldev/jason/gboardpatches/extension/clipboard/ClipboardNativeSearch1803;->beforeComputeInsets(Ljava/lang/Object;)V"),
     CLIPBOARD_NATIVE_SEARCH_INSETS("Ldev/jason/gboardpatches/extension/clipboard/ClipboardNativeSearch1803;->afterComputeInsets(Ljava/lang/Object;)V"),
     CLIPBOARD_RUNTIME_AFTER_ADAPTER_TRIM("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardRuntime;->afterAdapterTrim(Ljava/lang/Object;)V"),
+    CLIPBOARD_RUNTIME_EAGER_THUMBNAIL_LOOP("Ldev/jason/gboardpatches/extension/clipboard/ClipboardLazyThumbnailRuntime;->continueEagerLoop(Ljava/lang/Object;Z)Z"),
     CLIPBOARD_RUNTIME_AFTER_ITEM_BIND("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardRuntime;->afterItemBind(Ljava/lang/Object;Ljava/lang/Object;I)V"),
     CLIPBOARD_RUNTIME_BEFORE_ITEM_BIND("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardRuntime;->beforeItemBind(Ljava/lang/Object;Ljava/lang/Object;I)V"),
     CLIPBOARD_RUNTIME_HANDLE_CUSTOM_PRUNE("Ldev/jason/gboardpatches/extension/clipboard/GboardClipboardRuntime;->handleCustomPrune(Ljava/lang/Object;)Z"),

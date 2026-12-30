@@ -14,6 +14,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
+import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
@@ -43,7 +44,7 @@ internal fun installVoiceTools(context: BytecodePatchContext) = with(RamblerDyna
     installRecoveryHooks(recovery)
     installExtensionActivateHook(activate)
     installEditorLifecycleHook(context, recovery.audioCacheClassType)
-    installPerAppCustomInstructionHook(bundle)
+    installPerAppCustomInstructionHook(ext, bundle)
     val configClass = context.mutableClassDefBy("Ldev/jason/gboardpatches/extension/rambler/RamblerDynamicConfig;")
     configClass.methods.removeAll { it.name == "<clinit>" }
     val clinit = ImmutableMethod(
@@ -289,48 +290,37 @@ internal fun installVoiceLifecycleStatsHooks(targets: VoiceLifecycleTargets) {
     }
 }
 
-internal fun installPerAppCustomInstructionHook(targets: SessionBundleTargets) {
-    // Replace each `return-object vX` IN PLACE so any branch targeting that return's label
-    // (for example `if-eqz v4, :return_bundle` when App context is off and Default prompt is empty)
-    // lands on `applyPerAppCustomInstruction(vX)` before returning, then append `return-object vX`
-    // immediately after it. Iterating in reverse keeps earlier indices and index 0 stable.
-    val bundleImpl = targets.bundleMethod.implementation!!
-    val paramWords = targets.bundleMethod.parameterTypes.sumOf {
-        if (it.toString() == "J" || it.toString() == "D") 2 else 1
+internal const val RAMBLER_STOCK_SESSION_BUNDLE = "communityRamblerStockSessionBundle"
+
+internal fun installPerAppCustomInstructionHook(owner: MutableClass, targets: SessionBundleTargets) {
+    val original = targets.bundleMethod
+    val params = original.parameterTypes.map { it.toString() }
+    // On 18.8.3 this is fiu.u(kts). D8 reuses the incoming parameter registers
+    // in the stock body, so p0/p1 are not necessarily references at a return-object.
+    // Keep that body intact in a private helper and run both exit hooks in a
+    // fresh wrapper with unmodified receiver/session parameters (v1/v2).
+    check(original.definingClass == owner.type &&
+        original.accessFlags and AccessFlags.STATIC.value == 0 &&
+        original.returnType == "Landroid/os/Bundle;" &&
+        params.size == 1 && params.single().startsWith("L")) {
+        "Unexpected Rambler session Bundle signature: ${original.definingClass}->${original.name}"
     }
-    val thisReg = bundleImpl.registerCount - 1 - paramWords
-    val canPassKts = targets.bundleMethod.parameterTypes.size == 1 && (thisReg + 1) <= 15
-    for ((retIndex, bundleReg) in targets.returnIndicesAndRegisters.asReversed()) {
-        targets.bundleMethod.replaceInstruction(
-            retIndex,
-            "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_APPLY_PER_APP_CUSTOM_INSTRUCTION, "v$bundleReg")}",
-        )
-        val afterBundleHook = buildString {
-            if (canPassKts) {
-                appendLine(
-                    RuntimeCallEmitter.invoke(
-                        RuntimeCallId.RAMBLER_RECOVERY_ON_SESSION_BUNDLE_BUILT,
-                        "p0, p1, v$bundleReg",
-                    ),
-                )
-            } else {
-                appendLine(
-                    RuntimeCallEmitter.invoke(
-                        RuntimeCallId.RAMBLER_RECOVERY_ON_SESSION_BUNDLE_BUILT,
-                        "p0, p0, v$bundleReg",
-                    ),
-                )
-            }
-            append("return-object v$bundleReg")
-        }
-        targets.bundleMethod.addInstructions(
-            retIndex + 1,
-            afterBundleHook,
-        )
+    check(owner.methods.none { it.name == RAMBLER_STOCK_SESSION_BUNDLE }) {
+        "Rambler session Bundle helper collision"
     }
-    targets.bundleMethod.addInstructions(
-        0,
-        "${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CAPTURE_SESSION_CONTEXT, "p0")}",
+    val param = params.single()
+    owner.wrapInstanceMethod(
+        original = original,
+        helperName = RAMBLER_STOCK_SESSION_BUNDLE,
+        wrapperRegisters = 3,
+        wrapperBody = """
+            ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CAPTURE_SESSION_CONTEXT, "p0")}
+            invoke-direct {p0, p1}, ${owner.type}->$RAMBLER_STOCK_SESSION_BUNDLE($param)Landroid/os/Bundle;
+            move-result-object v0
+            ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_APPLY_PER_APP_CUSTOM_INSTRUCTION, "v0")}
+            ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_RECOVERY_ON_SESSION_BUNDLE_BUILT, "p0, p1, v0")}
+            return-object v0
+        """.trimIndent(),
     )
 }
 
