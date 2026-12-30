@@ -581,7 +581,7 @@ internal object RamblerDynamicResolver {
             audioCacheType = "Lslz;"
         }
 
-        // 2. Structurally locate batch recognizer runnable: Runnable with <init>(L<fjh>;, [B, [B, Bundle, L<fkz>;, I)V.
+        // 2. Structurally locate batch recognizer runnable: 18.8.3 fit.a passes a Bundle through an erased Object parameter.
         var batchRunnableDef: ClassDef? = null
         var fjhType: String? = null
         var fkzType: String? = null
@@ -595,7 +595,8 @@ internal object RamblerDynamicResolver {
                     params[0].startsWith("L") &&
                     params[1] == "[B" &&
                     params[2] == "[B" &&
-                    params[3] == BUNDLE_TYPE &&
+                    (params[3] == BUNDLE_TYPE || params[3] == "Ljava/lang/Object;") &&
+                    extensionClass.instanceFields.any { it.type == params[0] } &&
                     params[4].startsWith("L") &&
                     params[5] == "I"
                 ) {

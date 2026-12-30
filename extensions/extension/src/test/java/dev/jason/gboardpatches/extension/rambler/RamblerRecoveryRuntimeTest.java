@@ -240,4 +240,266 @@ public final class RamblerRecoveryRuntimeTest {
         assertTrue(RamblerRecoveryRuntime.retryPendingRecovery());
         assertEquals(2, launches.get());
     }
+
+    @Test
+    public void editorExitBeforeResetAndAbortLaunchesOnlyOnce() throws Exception {
+        RamblerEditorSession.setStartedForTesting(normalEditor("origin", 1));
+        RamblerTextPipeline.onVoiceStart();
+        FakeAudioCache cache = new FakeAudioCache();
+        RamblerCacheProbe.onAudioCacheReset(cache, true);
+        cache.c.write(new byte[32000]);
+        AtomicInteger launches = new AtomicInteger();
+        RamblerRecoveryRuntime.setHeadlessLauncherForTesting((ticket, server, pcm) -> {
+            launches.incrementAndGet();
+            assertEquals(32000, pcm.length);
+            return true;
+        });
+        RamblerRecoveryRuntime.onEditorLeaving();
+        RamblerRecoveryRuntime.onEditorLeaving();
+        RamblerCacheProbe.onAudioCacheReset(cache, true);
+        cache.c.reset();
+        RamblerCacheProbe.onAudioCacheClear(cache);
+        RamblerRecoveryRuntime.onBeforeVoiceAbort(new Object());
+        assertEquals(1, launches.get());
+        RamblerEditorSession.setStartedForTesting(normalEditor("other", 2));
+        assertTrue(RamblerRecoveryRuntime.onInterceptVoiceText(new Object(),
+                new FakeVoiceText(Collections.singletonList(new FakeSpan("ditado", true)))));
+        assertEquals("origin", RamblerRecoveryRuntime.pendingSlot().originPackage);
+        assertEquals("ditado", RamblerRecoveryRuntime.pendingSlot().text);
+    }
+
+    @Test
+    public void missingAudioKeepsPartialAsDraft() {
+        RamblerEditorSession.setStartedForTesting(normalEditor("origin", 1));
+        RamblerTextPipeline.onVoiceStart();
+        assertFalse(RamblerRecoveryRuntime.onInterceptVoiceText(new Object(),
+                new FakeVoiceText(Collections.singletonList(new FakeSpan("rascunho", false)))));
+        RamblerRecoveryRuntime.onEditorLeaving();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(
+                RamblerRecoveryRuntime.WATCHDOG_DELAY_MS + 10, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals("rascunho", RamblerRecoveryRuntime.pendingSlot().text);
+    }
+
+    @Test
+    public void explicitCancelBeforeExitDoesNotRecover() {
+        RamblerEditorSession.setStartedForTesting(normalEditor("origin", 1));
+        RamblerTextPipeline.onVoiceStart();
+        RamblerRecoveryRuntime.markExplicitUserCancel(RamblerCaptureMonitor.currentGeneration(), "test");
+        RamblerRecoveryRuntime.onEditorLeaving();
+        assertNull(RamblerRecoveryRuntime.activeTicketForTesting());
+        assertNull(RamblerRecoveryRuntime.pendingSlot());
+    }
+
+    @Test
+    public void overlapNeverPassesEitherResultToNewEditor() throws Exception {
+        for (boolean oldFirst : new boolean[]{true, false}) {
+            RamblerRecoveryRuntime.resetForTesting();
+            java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1);
+            RamblerRecoveryRuntime.setClockForTesting(now::get);
+            RamblerEditorSession.setStartedForTesting(normalEditor("first", 10));
+            RamblerTextPipeline.onVoiceStart();
+            Object sharedExtension = new Object();
+            FakeAudioCache cache = new FakeAudioCache();
+            RamblerCacheProbe.onAudioCacheReset(cache, true);
+            cache.c.write(new byte[32000]);
+            RamblerRecoveryRuntime.setHeadlessLauncherForTesting((t, s3, pcm) -> true);
+            RamblerRecoveryRuntime.onBeforeVoiceAbort(sharedExtension);
+            RamblerCacheProbe.onAudioCacheClear(cache);
+            RamblerEditorSession.setStartedForTesting(normalEditor("second", 20));
+            RamblerTextPipeline.onVoiceStart();
+            assertEquals(RamblerRecoveryRuntime.State.RETRY_AVAILABLE,
+                    RamblerRecoveryRuntime.pendingSlot().state);
+            FakeVoiceText old = new FakeVoiceText(Collections.singletonList(new FakeSpan("old", true)));
+            FakeVoiceText live = new FakeVoiceText(Collections.singletonList(new FakeSpan("live", true)));
+            assertTrue(RamblerRecoveryRuntime.onInterceptVoiceText(sharedExtension, oldFirst ? old : live));
+            now.addAndGet(RamblerRecoveryRuntime.RECOGNITION_TIMEOUT_MS + 1);
+            assertTrue(RamblerRecoveryRuntime.onInterceptVoiceText(sharedExtension, oldFirst ? live : old));
+            RamblerTextPipeline.onVoiceStart();
+            assertFalse(RamblerRecoveryRuntime.onInterceptVoiceText(sharedExtension, live));
+        }
+    }
+
+    public interface StatsListener { void accept(Object stats); }
+
+    public static final class Batch implements Runnable {
+        final Object session;
+        final int mode;
+        Batch(FakeAudioCache owner, byte[] s3, byte[] pcm, Object session, StatsListener listener, int mode) {
+            this.session = session;
+            this.mode = mode;
+        }
+        @Override public void run() {}
+    }
+
+    @Test
+    public void real1883ErasedBundleConstructorIsCallable() {
+        String previous = RamblerDynamicConfig.BATCH_RECOGNIZER_RUNNABLE_CLASS;
+        try {
+            RamblerDynamicConfig.BATCH_RECOGNIZER_RUNNABLE_CLASS = Batch.class.getName();
+            Bundle data = new Bundle();
+            data.putString("language", "pt-BR");
+            Batch batch = (Batch) RamblerRecoveryRuntime.createBatchRecognizerRunnable(
+                    new FakeAudioCache(), new byte[12], new byte[64], data);
+            assertNotNull(batch);
+            assertEquals(1, batch.mode);
+            assertEquals("pt-BR", ((Bundle) batch.session).getString("language"));
+        } finally {
+            RamblerDynamicConfig.BATCH_RECOGNIZER_RUNNABLE_CLASS = previous;
+        }
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void bannerAddsOnlyItsOwnTouchArea() {
+        android.inputmethodservice.InputMethodService.Insets insets =
+                new android.inputmethodservice.InputMethodService.Insets();
+        insets.touchableInsets = android.inputmethodservice.InputMethodService.Insets.TOUCHABLE_INSETS_VISIBLE;
+        insets.visibleTopInsets = 900;
+        RamblerRecoveryRuntime.includeBanner(insets, new android.graphics.Rect(20, 40, 980, 120), 1000, 1600);
+        assertTrue(insets.touchableRegion.contains(500, 60));
+        assertFalse(insets.touchableRegion.contains(500, 600));
+        assertTrue(insets.touchableRegion.contains(500, 1200));
+        assertEquals(900, insets.visibleTopInsets);
+    }
+
+    @Test
+    public void resumeButtonOpensOverTheInputFieldAtTheCaret() {
+        android.graphics.Point window = new android.graphics.Point(0, 100);
+        android.graphics.Rect caret = new android.graphics.Rect(400, 900, 400, 940);
+        // Field top 880 on screen, 14px bar clearance, 120x48px button, window 100px down.
+        assertEquals(new android.graphics.Point(340, 718), RamblerRecoveryRuntime.buttonPosition(
+                caret, 880, 120, 48, window, 1000, 1000, 8, 1f));
+        // A caret at the start of the line keeps the button inside the screen margin.
+        assertEquals(8, RamblerRecoveryRuntime.buttonPosition(
+                new android.graphics.Rect(20, 900, 20, 940), 880, 120, 48, window, 1000, 1000, 8, 1f).x);
+    }
+
+    @Test
+    public void resumeButtonFallsBackToTheKeyboardEdge() {
+        android.graphics.Point window = new android.graphics.Point(0, 100);
+        android.graphics.Point docked = new android.graphics.Point(440, 944);
+        assertEquals(docked, RamblerRecoveryRuntime.buttonPosition(null, null, 120, 48, window, 1000, 1000, 8, 1f));
+        // No room above the field inside the keyboard window.
+        assertEquals(docked, RamblerRecoveryRuntime.buttonPosition(
+                new android.graphics.Rect(400, 110, 400, 150), 105, 120, 48, window, 1000, 1000, 8, 1f));
+    }
+
+    @Test
+    public void bannerSitsRightAboveTheKeyboard() {
+        android.inputmethodservice.InputMethodService.Insets insets =
+                new android.inputmethodservice.InputMethodService.Insets();
+        insets.touchableInsets = android.inputmethodservice.InputMethodService.Insets.TOUCHABLE_INSETS_VISIBLE;
+        insets.contentTopInsets = 900;
+        insets.visibleTopInsets = 900;
+        int top = RamblerRecoveryRuntime.keyboardTop(insets, 1600, 40);
+        assertEquals(900, top);
+        assertEquals(780, RamblerRecoveryRuntime.bannerTop(top, 100, 20));
+        // Keyboard hidden: stay above the navigation bar, never outside the window.
+        insets.contentTopInsets = 1600;
+        insets.visibleTopInsets = 1600;
+        assertEquals(1560, RamblerRecoveryRuntime.keyboardTop(insets, 1600, 40));
+        assertEquals(0, RamblerRecoveryRuntime.bannerTop(60, 100, 20));
+    }
+
+    @Test
+    public void nextInterruptedDictationKeepsOlderAudioRetryable() throws Exception {
+        RamblerRecoveryRuntime.setHeadlessLauncherForTesting((t, s3, pcm) -> false);
+        for (int id = 1; id <= 2; id++) {
+            RamblerEditorSession.setStartedForTesting(normalEditor("app" + id, id));
+            RamblerTextPipeline.onVoiceStart();
+            FakeAudioCache cache = new FakeAudioCache();
+            RamblerCacheProbe.onAudioCacheReset(cache, true);
+            cache.c.write(new byte[32000]);
+            RamblerRecoveryRuntime.onEditorLeaving();
+            RamblerCacheProbe.onAudioCacheClear(cache);
+            RamblerTextPipeline.onVoiceStop();
+            assertEquals("app" + id, RamblerRecoveryRuntime.pendingSlot().originPackage);
+        }
+        RamblerRecoveryRuntime.discardPending();
+        assertEquals("app1", RamblerRecoveryRuntime.pendingSlot().originPackage);
+        assertEquals(32000, RamblerRecoveryRuntime.activeTicketForTesting().audio.pcmLength());
+    }
+
+    public static class ReturningIme extends android.inputmethodservice.InputMethodService {
+        EditorInfo info = normalEditor("com.openai.chatgpt", -1);
+        boolean visible;
+        int commits;
+        final android.view.inputmethod.InputConnection connection =
+                new android.view.inputmethod.BaseInputConnection(new android.view.View(
+                        RuntimeEnvironment.getApplication()), false) {
+                    @Override public boolean commitText(CharSequence text, int cursor) {
+                        commits++;
+                        return true;
+                    }
+                };
+        @Override public boolean isInputViewShown() { return visible; }
+        @Override public EditorInfo getCurrentInputEditorInfo() { return info; }
+        @Override public android.view.inputmethod.InputConnection getCurrentInputConnection() { return connection; }
+    }
+
+    private ReturningIme recoverHidden() {
+        ReturningIme ime = org.robolectric.Robolectric.buildService(ReturningIme.class).create().get();
+        RamblerEditorSession.setServiceForTesting(ime);
+        RamblerTextPipeline.onVoiceStart();
+        RamblerRecoveryRuntime.onEditorLeaving();
+        assertTrue(RamblerRecoveryRuntime.onInterceptVoiceText(new Object(),
+                new FakeVoiceText(Collections.singletonList(new FakeSpan("texto", true)))));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(0, ime.commits);
+        assertNotNull(RamblerRecoveryRuntime.pendingSlot());
+        ime.visible = true;
+        return ime;
+    }
+
+    @Test public void reopeningSameBindingDeliversExactlyOnce() {
+        ReturningIme ime = recoverHidden();
+        RamblerEditorSession.onInputViewStarted(ime);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(1, ime.commits);
+        assertNull(RamblerRecoveryRuntime.pendingSlot());
+        assertFalse(RamblerRecoveryRuntime.insertPendingHere());
+    }
+
+    @Test public void identicalMetadataAfterRebindRequiresExplicitInsertion() {
+        ReturningIme ime = recoverHidden();
+        RamblerRecoveryRuntime.onBindingChanged();
+        RamblerEditorSession.onInputViewStarted(ime);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(0, ime.commits);
+        ime.info = normalEditor("other", -1);
+        assertFalse(RamblerRecoveryRuntime.insertPendingHere());
+        ime.info = normalEditor("com.openai.chatgpt", -1);
+        ime.info.imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+        assertFalse(RamblerRecoveryRuntime.insertPendingHere());
+        ime.info.imeOptions = 0;
+        assertTrue(RamblerRecoveryRuntime.insertPendingHere());
+        assertEquals(1, ime.commits);
+    }
+
+    @Test public void clipboardReadyBeforeShowingKeyboardAndResumeAppendsOnce() {
+        ReturningIme ime = recoverHidden();
+        android.content.ClipboardManager clipboard = ime.getSystemService(android.content.ClipboardManager.class);
+        assertEquals("texto", clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+        RamblerRecoveryRuntime.PendingRecoverySlot slot = RamblerRecoveryRuntime.pendingSlot();
+        assertTrue(slot.copied);
+        RamblerTextPipeline.onVoiceStop();
+        AtomicInteger starts = new AtomicInteger();
+        RamblerRecoveryRuntime.resumeHere(ime, slot, starts::incrementAndGet);
+        assertEquals(1, ime.commits);
+        assertEquals(0, starts.get());
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(1, starts.get());
+        assertNull(RamblerRecoveryRuntime.pendingSlot());
+    }
+
+    @Test public void changingFieldAfterResumeTapPreventsMicStart() {
+        ReturningIme ime = recoverHidden();
+        RamblerTextPipeline.onVoiceStop();
+        AtomicInteger starts = new AtomicInteger();
+        RamblerRecoveryRuntime.resumeHere(ime, RamblerRecoveryRuntime.pendingSlot(), starts::incrementAndGet);
+        RamblerRecoveryRuntime.onBindingChanged();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(1, ime.commits);
+        assertEquals(0, starts.get());
+    }
 }

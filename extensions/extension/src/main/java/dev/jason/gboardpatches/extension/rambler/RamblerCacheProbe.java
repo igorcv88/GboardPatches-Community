@@ -43,6 +43,11 @@ public final class RamblerCacheProbe {
         if (cache == null) return;
         registerCache(cache);
         probe("before-reset pcmFlag=" + pcmEnabled);
+        try {
+            RamblerRecoveryRuntime.onBeforeAudioCacheClear(cache);
+        } catch (Throwable ignored) {
+            // A reset can replace the streams without a separate clear.
+        }
     }
 
     /** Direct ABI hook: entry of {@code Lslz;->c()V} (AudioCache clear). */
@@ -66,6 +71,7 @@ public final class RamblerCacheProbe {
     /** Hook: entry of onDeactivate (receiver = the extension). */
     public static void onDeactivate(Object ext) {
         remember(ext);
+        RamblerRecoveryRuntime.onEditorLeaving();
         probe("deactivate-entry");
         Handler handler = new Handler(Looper.getMainLooper());
         handler.postDelayed(() -> probe("after-deactivate-" + AFTER_DEACTIVATE_MS + "ms"),
