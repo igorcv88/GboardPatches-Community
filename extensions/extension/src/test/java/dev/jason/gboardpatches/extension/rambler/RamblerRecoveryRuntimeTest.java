@@ -380,4 +380,60 @@ public final class RamblerRecoveryRuntimeTest {
         assertEquals("app1", RamblerRecoveryRuntime.pendingSlot().originPackage);
         assertEquals(32000, RamblerRecoveryRuntime.activeTicketForTesting().audio.pcmLength());
     }
+
+    public static class ReturningIme extends android.inputmethodservice.InputMethodService {
+        EditorInfo info = normalEditor("com.openai.chatgpt", -1);
+        boolean visible;
+        int commits;
+        final android.view.inputmethod.InputConnection connection =
+                new android.view.inputmethod.BaseInputConnection(new android.view.View(
+                        RuntimeEnvironment.getApplication()), false) {
+                    @Override public boolean commitText(CharSequence text, int cursor) {
+                        commits++;
+                        return true;
+                    }
+                };
+        @Override public boolean isInputViewShown() { return visible; }
+        @Override public EditorInfo getCurrentInputEditorInfo() { return info; }
+        @Override public android.view.inputmethod.InputConnection getCurrentInputConnection() { return connection; }
+    }
+
+    private ReturningIme recoverHidden() {
+        ReturningIme ime = org.robolectric.Robolectric.buildService(ReturningIme.class).create().get();
+        RamblerEditorSession.setServiceForTesting(ime);
+        RamblerTextPipeline.onVoiceStart();
+        RamblerRecoveryRuntime.onEditorLeaving();
+        assertTrue(RamblerRecoveryRuntime.onInterceptVoiceText(new Object(),
+                new FakeVoiceText(Collections.singletonList(new FakeSpan("texto", true)))));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(0, ime.commits);
+        assertNotNull(RamblerRecoveryRuntime.pendingSlot());
+        ime.visible = true;
+        return ime;
+    }
+
+    @Test public void reopeningSameBindingDeliversExactlyOnce() {
+        ReturningIme ime = recoverHidden();
+        RamblerEditorSession.onInputViewStarted(ime);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(1, ime.commits);
+        assertNull(RamblerRecoveryRuntime.pendingSlot());
+        assertFalse(RamblerRecoveryRuntime.insertPendingHere());
+    }
+
+    @Test public void identicalMetadataAfterRebindRequiresExplicitInsertion() {
+        ReturningIme ime = recoverHidden();
+        RamblerRecoveryRuntime.onBindingChanged();
+        RamblerEditorSession.onInputViewStarted(ime);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(0, ime.commits);
+        ime.info = normalEditor("other", -1);
+        assertFalse(RamblerRecoveryRuntime.insertPendingHere());
+        ime.info = normalEditor("com.openai.chatgpt", -1);
+        ime.info.imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+        assertFalse(RamblerRecoveryRuntime.insertPendingHere());
+        ime.info.imeOptions = 0;
+        assertTrue(RamblerRecoveryRuntime.insertPendingHere());
+        assertEquals(1, ime.commits);
+    }
 }

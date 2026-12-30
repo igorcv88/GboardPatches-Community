@@ -134,6 +134,11 @@ internal fun installExtensionActivateHook(targets: ActivateHookTargets) {
 internal fun installEditorLifecycleHook(context: BytecodePatchContext, audioCacheType: String?) {
     context.findMutableMethodOrThrow(GboardManualIncognitoTargets.onStartInputView)
         .applyVoidExitLifecycleDelegate(RuntimeCallId.RAMBLER_ON_INPUT_VIEW_STARTED, "p0 .. p0")
+    // The keyboard can reopen without the host starting a new input connection.
+    context.findMutableMethodOrThrow(GboardManualIncognitoTargets.onStartInput)
+        .addInstructions(0, RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_BINDING_CHANGED, ""))
+    context.findMutableMethodOrThrow("Lpki;", "onFinishInput", "V", emptyList())
+        .addInstructions(0, RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_BINDING_CHANGED, ""))
     // Arm before the stock IME tears down the editor or clears the recording.
     val ime = context.mutableClass("Lpki;")
     for ((name, params) in listOf(
