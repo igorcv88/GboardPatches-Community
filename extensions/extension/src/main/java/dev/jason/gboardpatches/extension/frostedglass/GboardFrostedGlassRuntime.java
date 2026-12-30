@@ -452,6 +452,13 @@ public final class GboardFrostedGlassRuntime {
         }
     }
 
+    /** Blur drawable bound to the window of {@code target}; null when it is not attached. */
+    static Object createPanelBlur(View target, int radiusPx, float[] corners)
+            throws ReflectiveOperationException {
+        ensureHiddenApiAccess();
+        return createBackgroundBlurDrawable(target, radiusPx, corners);
+    }
+
     private static Object createBackgroundBlurDrawable(View target, int radiusPx,
             float[] corners) throws ReflectiveOperationException {
         Method getViewRoot = View.class.getDeclaredMethod("getViewRootImpl");
@@ -714,6 +721,12 @@ public final class GboardFrostedGlassRuntime {
     }
 
     private static void applyKeyOpacity(View view, Drawable source, State state) {
+        applyKeyOpacity(view, source, state, false);
+    }
+
+    /** @param scaleOriginal multiply the theme's own alpha instead of replacing it */
+    private static void applyKeyOpacity(
+            View view, Drawable source, State state, boolean scaleOriginal) {
         Drawable target = opacityTarget(source);
         if (target == null) return;
         SurfaceAlpha saved = state.originalKeyAlphas.get(target);
@@ -729,7 +742,8 @@ public final class GboardFrostedGlassRuntime {
             state.originalKeyAlphas.remove(target);
             return;
         }
-        int alpha = state.customKeyOpacity;
+        int alpha = scaleOriginal
+                ? scaledAlpha(saved.original, state.customKeyOpacity) : state.customKeyOpacity;
         if (saved.requested != alpha || saved.observed != current) {
             if (current != alpha) setSurfaceAlpha(target, alpha);
             saved.requested = alpha;
@@ -738,21 +752,27 @@ public final class GboardFrostedGlassRuntime {
         }
     }
 
+    static int scaledAlpha(int original, int opacity) {
+        return Math.round(original * opacity / 255f);
+    }
+
     /**
      * Fades every state fill except the selected one. Child alphas are set directly: the
      * container's own alpha is never set, so a state change does not copy it onto the
      * selected fill. Without a state list, the whole fill follows the key opacity.
+     * The theme's alpha is scaled, not replaced: dark themes draw the idle tab as 10% white,
+     * which a replaced alpha turns into a near-opaque white fill under the light icon.
      */
-    private static void applyIdleFillOpacity(View view, Drawable source, State state) {
+    static void applyIdleFillOpacity(View view, Drawable source, State state) {
         Drawable target = opacityTarget(source);
         List<Drawable> fills = idleFills(target);
         if (fills.isEmpty()) {
             if (!(target instanceof android.graphics.drawable.StateListDrawable)) {
-                applyKeyOpacity(view, source, state);
+                applyKeyOpacity(view, source, state, true);
             }
             return;
         }
-        for (int i = 0; i < fills.size(); i++) applyKeyOpacity(view, fills.get(i), state);
+        for (int i = 0; i < fills.size(); i++) applyKeyOpacity(view, fills.get(i), state, true);
     }
 
     /** State fills of a state list that are not drawn for the selected state. */
@@ -994,7 +1014,7 @@ public final class GboardFrostedGlassRuntime {
         state.applied = false;
     }
 
-    private static final class State {
+    static final class State {
         final Map<Drawable, SurfaceAlpha> originalKeyAlphas = new WeakHashMap<>();
         int customKeyOpacity = -1;
         final Drawable originalBackground;

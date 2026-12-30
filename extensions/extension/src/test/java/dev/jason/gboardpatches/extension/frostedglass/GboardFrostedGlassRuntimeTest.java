@@ -27,6 +27,38 @@ public class GboardFrostedGlassRuntimeTest {
         org.junit.Assert.assertEquals(2, GboardFrostedGlassRuntime.targetKinds(".side-frame-button"));
         org.junit.Assert.assertEquals(18, GboardFrostedGlassRuntime.targetKinds(".scrollable-expression-tab"));
     }
+    @Test public void idleExpressionTabKeepsTheThemeTranslucency() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        android.graphics.drawable.ColorDrawable selected =
+                new android.graphics.drawable.ColorDrawable(0x4CFFFFFF);
+        android.graphics.drawable.ColorDrawable idle =
+                new android.graphics.drawable.ColorDrawable(0x1AFFFFFF);
+        android.graphics.drawable.StateListDrawable tab =
+                new android.graphics.drawable.StateListDrawable();
+        tab.addState(new int[]{android.R.attr.state_selected}, selected);
+        tab.addState(new int[0], idle);
+        android.view.View view = new android.view.View(activity);
+        view.setBackground(tab);
+        GboardFrostedGlassRuntime.State state =
+                new GboardFrostedGlassRuntime.State(activity.getWindow());
+        state.customKeyOpacity = 230;
+        // Repeated layout passes must not compound the fade.
+        for (int i = 0; i < 3; i++) {
+            GboardFrostedGlassRuntime.applyIdleFillOpacity(view, tab, state);
+        }
+        assertEquals(0x17FFFFFF, idle.getColor());
+        assertEquals(0x4CFFFFFF, selected.getColor());
+        state.customKeyOpacity = 128;
+        GboardFrostedGlassRuntime.applyIdleFillOpacity(view, tab, state);
+        assertEquals(0x0DFFFFFF, idle.getColor());
+
+        // An opaque fill still follows the key opacity exactly.
+        android.graphics.drawable.ColorDrawable opaque =
+                new android.graphics.drawable.ColorDrawable(0xFF202124);
+        GboardFrostedGlassRuntime.applyIdleFillOpacity(view, opaque, state);
+        assertEquals(0x80202124, opaque.getColor());
+    }
+
     @Test public void softwarePreviewSkipsHardwareBlurWithOrWithoutOriginal() {
         android.graphics.Canvas canvas = new android.graphics.Canvas();
         int[] draws = {0};
