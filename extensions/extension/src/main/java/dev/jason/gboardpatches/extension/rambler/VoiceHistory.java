@@ -34,6 +34,29 @@ final class VoiceHistory {
             } catch (RuntimeException e) { android.util.Log.w("Rambler","History operation failed"); }
         });
     }
+    // The single IO executor serializes the initial partial and its final replacement.
+    static final class Draft {
+        private long id;
+        private final long stamp = System.currentTimeMillis();
+
+        void save(Context context, String pkg, String body) {
+            run(context, database -> {
+                ContentValues values = new ContentValues();
+                values.put("body", body);
+                if (id == 0) {
+                    values.put("stamp", stamp);
+                    values.put("app", pkg);
+                    id = database.insertOrThrow("history", null, values);
+                } else {
+                    // Respect a deletion while recognition was running.
+                    if (database.update("history", values, "id=? AND stamp=?",
+                            new String[]{Long.toString(id), Long.toString(stamp)}) == 0) return;
+                }
+                RamblerEditorSession.log("recovery history-written chars=" + body.length());
+            });
+        }
+    }
+
     static void add(Context c, String app, String text) {
         long now = System.currentTimeMillis();
         run(c, d -> d.execSQL("INSERT INTO history(stamp,app,body) VALUES(?,?,?)",new Object[]{now,app,text}));

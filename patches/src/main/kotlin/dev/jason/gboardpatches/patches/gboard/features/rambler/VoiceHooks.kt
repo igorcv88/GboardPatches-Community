@@ -20,6 +20,7 @@ import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import dev.jason.gboardpatches.patches.gboard.features.manualincognito.GboardManualIncognitoTargets
 import dev.jason.gboardpatches.patches.gboard.shared.applyVoidExitLifecycleDelegate
+import dev.jason.gboardpatches.patches.gboard.shared.applyVoidExitTargetSafeDelegate
 import dev.jason.gboardpatches.patches.gboard.shared.findMutableMethodOrThrow
 import dev.jason.gboardpatches.patches.gboard.shared.mutableClass
 
@@ -144,6 +145,9 @@ internal fun installEditorLifecycleHook(context: BytecodePatchContext, audioCach
             it.name == name && it.returnType == "V" && it.parameterTypes.map { type -> type.toString() } == params
         }.addInstructions(0, RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_EDITOR_LEAVING, ""))
     }
+    context.findMutableMethodOrThrow(
+        "Lpki;", "onComputeInsets", "V", listOf("Landroid/inputmethodservice/InputMethodService\$Insets;"),
+    ).applyVoidExitTargetSafeDelegate(RuntimeCallId.RAMBLER_BANNER_INSETS, "p1 .. p1", expectedReturns = 1)
     // Direct ABI hooks on native AudioCache (structurally resolved, Lslz; in 18.8.3) for zero-copy
     // exact stream sizes and synchronous buffer extraction right before clear().
     val targetCacheType = audioCacheType ?: "Lslz;"

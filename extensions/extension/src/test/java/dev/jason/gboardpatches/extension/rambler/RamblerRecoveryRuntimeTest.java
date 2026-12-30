@@ -318,4 +318,65 @@ public final class RamblerRecoveryRuntimeTest {
             assertFalse(RamblerRecoveryRuntime.onInterceptVoiceText(sharedExtension, live));
         }
     }
+
+    public interface StatsListener { void accept(Object stats); }
+
+    public static final class Batch implements Runnable {
+        final Object session;
+        final int mode;
+        Batch(FakeAudioCache owner, byte[] s3, byte[] pcm, Object session, StatsListener listener, int mode) {
+            this.session = session;
+            this.mode = mode;
+        }
+        @Override public void run() {}
+    }
+
+    @Test
+    public void real1883ErasedBundleConstructorIsCallable() {
+        String previous = RamblerDynamicConfig.BATCH_RECOGNIZER_RUNNABLE_CLASS;
+        try {
+            RamblerDynamicConfig.BATCH_RECOGNIZER_RUNNABLE_CLASS = Batch.class.getName();
+            Bundle data = new Bundle();
+            data.putString("language", "pt-BR");
+            Batch batch = (Batch) RamblerRecoveryRuntime.createBatchRecognizerRunnable(
+                    new FakeAudioCache(), new byte[12], new byte[64], data);
+            assertNotNull(batch);
+            assertEquals(1, batch.mode);
+            assertEquals("pt-BR", ((Bundle) batch.session).getString("language"));
+        } finally {
+            RamblerDynamicConfig.BATCH_RECOGNIZER_RUNNABLE_CLASS = previous;
+        }
+    }
+
+    @Test
+    public void bannerAddsOnlyItsOwnTouchArea() {
+        android.inputmethodservice.InputMethodService.Insets insets =
+                new android.inputmethodservice.InputMethodService.Insets();
+        insets.touchableInsets = android.inputmethodservice.InputMethodService.Insets.TOUCHABLE_INSETS_VISIBLE;
+        insets.visibleTopInsets = 900;
+        RamblerRecoveryRuntime.includeBanner(insets, new android.graphics.Rect(20, 40, 980, 120), 1000, 1600);
+        assertTrue(insets.touchableRegion.contains(500, 60));
+        assertFalse(insets.touchableRegion.contains(500, 600));
+        assertTrue(insets.touchableRegion.contains(500, 1200));
+        assertEquals(900, insets.visibleTopInsets);
+    }
+
+    @Test
+    public void nextInterruptedDictationKeepsOlderAudioRetryable() throws Exception {
+        RamblerRecoveryRuntime.setHeadlessLauncherForTesting((t, s3, pcm) -> false);
+        for (int id = 1; id <= 2; id++) {
+            RamblerEditorSession.setStartedForTesting(normalEditor("app" + id, id));
+            RamblerTextPipeline.onVoiceStart();
+            FakeAudioCache cache = new FakeAudioCache();
+            RamblerCacheProbe.onAudioCacheReset(cache, true);
+            cache.c.write(new byte[32000]);
+            RamblerRecoveryRuntime.onEditorLeaving();
+            RamblerCacheProbe.onAudioCacheClear(cache);
+            RamblerTextPipeline.onVoiceStop();
+            assertEquals("app" + id, RamblerRecoveryRuntime.pendingSlot().originPackage);
+        }
+        RamblerRecoveryRuntime.discardPending();
+        assertEquals("app1", RamblerRecoveryRuntime.pendingSlot().originPackage);
+        assertEquals(32000, RamblerRecoveryRuntime.activeTicketForTesting().audio.pcmLength());
+    }
 }
