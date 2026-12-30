@@ -141,6 +141,25 @@ public final class GboardFrostedGlassRuntime {
         ImePerformanceMetrics.reportAndReset();
     }
 
+    /** Applies or disables Frosted Glass live on the active IME window without requiring a restart. */
+    public static void applyLiveIfActive() {
+        InputMethodService service = activeService.get();
+        if (service == null) return;
+        Window window = windowOf(service);
+        if (window == null) return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try {
+                if (!GboardFrostedGlassSettingsRuntime.isEnabled()) {
+                    disable(window);
+                } else if (canUseBackgroundBlur(service)) {
+                    ensureHiddenApiAccess();
+                    scheduleApply(window, service);
+                }
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
     private static void queueApply(Window window, Context context, View decor, State state) {
         if (!state.active) return;
         if (state.pendingApply != null) {
@@ -239,6 +258,7 @@ public final class GboardFrostedGlassRuntime {
                     && !Arrays.equals(corners, state.appliedCorners);
             if (!foreignBackground && !geometryChanged && state.windowBlurApplied
                     && state.appliedRadius == radiusPx) {
+                updateSpecularSheetAndEngraving(decor, corners, state);
                 ImePerformanceMetrics.count(ImePerformanceMetrics.Event.UNCHANGED_BLUR);
                 return;
             }
@@ -253,6 +273,8 @@ public final class GboardFrostedGlassRuntime {
             }
             state.appliedCorners = corners;
             if (!state.windowBlurApplied || state.appliedRadius != radiusPx) window.setBackgroundBlurRadius(radiusPx);
+            applyOptionalOneUiColorCurve(decor, radiusPx, corners, state);
+            updateSpecularSheetAndEngraving(decor, corners, state);
             state.windowBlurApplied = true;
             state.applied = true;
             state.appliedRadius = radiusPx;
@@ -307,7 +329,9 @@ public final class GboardFrostedGlassRuntime {
             float density = keyboardRoot.getResources().getDisplayMetrics().density;
             if (state.localBlurDrawable != null && (state.localBlurView != keyboardRoot
                     || keyboardRoot.getBackground() != state.installedLayers)) {
-                restoreLocalBackground(state);
+                clearSpecularSheetAndEngraving(state);
+        clearOptionalOneUiColorCurve(window, state);
+        restoreLocalBackground(state);
             }
             updateTheme(decor, customOpacity, state);
             if (state.localBlurView == keyboardRoot && state.localBlurDrawable != null) {
@@ -956,6 +980,8 @@ public final class GboardFrostedGlassRuntime {
             }
             state.localRenderNode = null;
         }
+        clearSpecularSheetAndEngraving(state);
+        clearOptionalOneUiColorCurve(window, state);
         restoreLocalBackground(state);
         if (state.windowBackgroundChanged) {
             View decor = window.getDecorView();
@@ -999,6 +1025,12 @@ public final class GboardFrostedGlassRuntime {
         Drawable blurBackground;
         boolean decorLayoutObserverInstalled;
         View.OnLayoutChangeListener decorLayoutObserver;
+        View specularHostView;
+        FrostedGlassSheetDrawable specularSheetDrawable;
+        final Map<View, FrostedGlassSheetDrawable.EngravedKeyOutlineDrawable> engravedKeys =
+                new WeakHashMap<>();
+        boolean semBlurApplied;
+        View semBlurTarget;
 
         State(Window window) {
             WindowManager.LayoutParams attributes = window.getAttributes();
@@ -1062,6 +1094,160 @@ public final class GboardFrostedGlassRuntime {
         long start = ImePerformanceMetrics.begin();
         try { applyThemeOpacityNow(view, customOpacity, state); }
         finally { ImePerformanceMetrics.end(ImePerformanceMetrics.Event.THEME_OPACITY, start); }
+    }
+
+    // ---- Continuous specular sheet overlay, recessed key outlines & optional One UI SemBlurInfo ----
+
+    private static void updateSpecularSheetAndEngraving(View decor, float[] corners, State state) {
+        if (decor == null) return;
+        View panelRoot = findVisibleViewWithTag(decor, KEYBOARD_ROOT_TAG);
+        if (panelRoot == null) {
+            panelRoot = findVisibleViewWithTag(decor, FLOATING_KEYBOARD_ROOT_TAG);
+        }
+        if (panelRoot == null || panelRoot.getWidth() <= 0 || panelRoot.getHeight() <= 0) {
+            return;
+        }
+        boolean dark = (panelRoot.getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        float density = panelRoot.getResources().getDisplayMetrics().density;
+        int specular = GboardFrostedGlassSettingsRuntime.specularIntensity();
+        int spread = GboardFrostedGlassSettingsRuntime.edgeSpread();
+
+        if (state.specularHostView != panelRoot || state.specularSheetDrawable == null) {
+            clearSpecularSheetOnly(state);
+            FrostedGlassSheetDrawable sheet = new FrostedGlassSheetDrawable();
+            sheet.configure(density, corners, dark, specular, spread);
+            sheet.setBounds(0, 0, panelRoot.getWidth(), panelRoot.getHeight());
+            panelRoot.getOverlay().add(sheet);
+            state.specularHostView = panelRoot;
+            state.specularSheetDrawable = sheet;
+        } else {
+            state.specularSheetDrawable.configure(density, corners, dark, specular, spread);
+            state.specularSheetDrawable.setBounds(0, 0, panelRoot.getWidth(), panelRoot.getHeight());
+        }
+
+        float engraveDp = GboardFrostedGlassSettingsRuntime.engraveWidthDp();
+        if (engraveDp <= 0.05f) {
+            clearEngravedKeys(state);
+        } else {
+            applyEngravedKeyOutlines(panelRoot, density, engraveDp, dark, state);
+        }
+    }
+
+    private static void applyEngravedKeyOutlines(
+            View view, float density, float engraveDp, boolean dark, State state) {
+        if (view == null || view.getVisibility() != View.VISIBLE) return;
+        Object tag = view.getTag();
+        if (tag instanceof String selector) {
+            int kinds = targetKinds(selector);
+            if ((kinds & TARGET_KEY) != 0 && view.getWidth() > 0 && view.getHeight() > 0) {
+                FrostedGlassSheetDrawable.EngravedKeyOutlineDrawable outline =
+                        state.engravedKeys.get(view);
+                float keyRadius = Math.min(view.getHeight() * 0.22f, 8f * density);
+                if (outline == null) {
+                    outline = new FrostedGlassSheetDrawable.EngravedKeyOutlineDrawable();
+                    outline.configure(density, engraveDp, dark, keyRadius);
+                    outline.setBounds(0, 0, view.getWidth(), view.getHeight());
+                    view.getOverlay().add(outline);
+                    state.engravedKeys.put(view, outline);
+                } else {
+                    outline.configure(density, engraveDp, dark, keyRadius);
+                    outline.setBounds(0, 0, view.getWidth(), view.getHeight());
+                }
+            }
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                applyEngravedKeyOutlines(group.getChildAt(i), density, engraveDp, dark, state);
+            }
+        }
+    }
+
+    private static void clearSpecularSheetOnly(State state) {
+        if (state.specularHostView != null && state.specularSheetDrawable != null) {
+            try {
+                state.specularHostView.getOverlay().remove(state.specularSheetDrawable);
+            } catch (Throwable ignored) {
+            }
+        }
+        state.specularHostView = null;
+        state.specularSheetDrawable = null;
+    }
+
+    private static void clearEngravedKeys(State state) {
+        for (Map.Entry<View, FrostedGlassSheetDrawable.EngravedKeyOutlineDrawable> entry
+                : state.engravedKeys.entrySet()) {
+            View v = entry.getKey();
+            if (v != null && entry.getValue() != null) {
+                try {
+                    v.getOverlay().remove(entry.getValue());
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        state.engravedKeys.clear();
+    }
+
+    private static void clearSpecularSheetAndEngraving(State state) {
+        clearSpecularSheetOnly(state);
+        clearEngravedKeys(state);
+    }
+
+    /**
+     * Optional Samsung One UI {@code SemBlurInfo} color curve enrichment (saturation/luminance
+     * boost so the compositor blur never looks washed-out). Falls back cleanly to standard AOSP
+     * {@code Window.setBackgroundBlurRadius} on non-Samsung devices or if unavailable.
+     */
+    private static void applyOptionalOneUiColorCurve(
+            View decor, int radiusPx, float[] corners, State state) {
+        if (decor == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        try {
+            Class<?> builderClass = Class.forName("android.view.SemBlurInfo$Builder");
+            Class<?> infoClass = Class.forName("android.view.SemBlurInfo");
+            Method semSetBlurInfo = View.class.getMethod("semSetBlurInfo", infoClass);
+            Object builder = builderClass.getConstructor(int.class).newInstance(0); // BLUR_MODE_WINDOW = 0
+            builderClass.getMethod("setRadius", int.class).invoke(builder, radiusPx);
+            boolean dark = (decor.getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            try {
+                // COLOR_CURVE_PRESET_DIM_BACKGROUND_LIGHT (12) / DARK (15)
+                int preset = dark ? 15 : 12;
+                builderClass.getMethod("setColorCurvePreset", int.class).invoke(builder, preset);
+            } catch (Throwable ignored) {
+                // Optional on older One UI versions.
+            }
+            if (corners != null && corners.length == 4) {
+                try {
+                    builderClass.getMethod("setBackgroundCornerRadius", float.class, float.class,
+                            float.class, float.class).invoke(builder, corners[0], corners[1],
+                            corners[2], corners[3]);
+                } catch (Throwable ignored) {
+                }
+            }
+            Object blurInfo = builderClass.getMethod("build").invoke(builder);
+            semSetBlurInfo.invoke(decor, blurInfo);
+            state.semBlurApplied = true;
+            state.semBlurTarget = decor;
+        } catch (Throwable ignored) {
+            // Non-One UI or unsupported signature: AOSP Window.setBackgroundBlurRadius remains active.
+        }
+    }
+
+    private static void clearOptionalOneUiColorCurve(Window window, State state) {
+        if (!state.semBlurApplied) return;
+        try {
+            View target = state.semBlurTarget != null ? state.semBlurTarget : window.getDecorView();
+            if (target != null) {
+                Class<?> infoClass = Class.forName("android.view.SemBlurInfo");
+                Method semSetBlurInfo = View.class.getMethod("semSetBlurInfo", infoClass);
+                semSetBlurInfo.invoke(target, new Object[]{null});
+            }
+        } catch (Throwable ignored) {
+        }
+        state.semBlurApplied = false;
+        state.semBlurTarget = null;
     }
 
 }

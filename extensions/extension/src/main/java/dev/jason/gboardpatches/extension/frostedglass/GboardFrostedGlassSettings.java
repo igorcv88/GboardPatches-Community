@@ -14,6 +14,9 @@ public final class GboardFrostedGlassSettings {
     public static final String PREF_KEY_CUSTOM_OPACITY = "pref_frosted_glass_custom_opacity";
     public static final String PREF_KEY_KEY_TRANSPARENCY_MODE = "pref_frosted_glass_key_transparency_mode";
     public static final String PREF_KEY_KEY_CUSTOM_OPACITY = "pref_frosted_glass_key_custom_opacity";
+    public static final String PREF_KEY_SPECULAR_INTENSITY = "pref_frosted_glass_specular_intensity";
+    public static final String PREF_KEY_EDGE_SPREAD = "pref_frosted_glass_edge_spread";
+    public static final String PREF_KEY_ENGRAVE_WIDTH_TENTHS_DP = "pref_frosted_glass_engrave_width_tenths_dp";
     // Keep the seamless navigation bar preference in the Frosted Glass settings page.
     public static final String PREF_KEY_SEAMLESS_NAV_BAR_ENABLED = "pref_seamless_nav_bar_enabled";
     public static final boolean DEFAULT_SEAMLESS_NAV_BAR_ENABLED = true;
@@ -21,10 +24,13 @@ public final class GboardFrostedGlassSettings {
     private static final String PREF_KEY_BODY_ALPHA = "pref_frosted_glass_body_alpha";
     private static final String PREF_KEY_KEYTOP_ALPHA = "pref_frosted_glass_keytop_alpha";
     public static final boolean DEFAULT_ENABLED = false;
-    public static final int DEFAULT_BLUR_STRENGTH = 20;
+    public static final int DEFAULT_BLUR_STRENGTH = 28;
     public static final String TRANSPARENCY_MODE_THEME = "theme";
     public static final String TRANSPARENCY_MODE_CUSTOM = "custom";
-    public static final int DEFAULT_CUSTOM_OPACITY = 20;
+    public static final int DEFAULT_CUSTOM_OPACITY = 68;
+    public static final int DEFAULT_SPECULAR_INTENSITY = 35;
+    public static final int DEFAULT_EDGE_SPREAD = 40;
+    public static final int DEFAULT_ENGRAVE_WIDTH_TENTHS_DP = 8; // 0.8 dp
     public static final int MIN_BLUR_STRENGTH = 1;
     public static final int MAX_BLUR_STRENGTH = 100;
     public static final int MIN_BLUR_RADIUS_PX = 1;
@@ -125,6 +131,59 @@ public final class GboardFrostedGlassSettings {
         return Math.max(0, Math.min(100, value));
     }
 
+    public static int sanitizePercent(int value) {
+        return Math.max(0, Math.min(100, value));
+    }
+
+    public static int sanitizeEngraveTenthsDp(int value) {
+        return Math.max(0, Math.min(20, value));
+    }
+
+    public static int readSpecularIntensity(SharedPreferences preferences) {
+        return readBoundedInt(preferences, PREF_KEY_SPECULAR_INTENSITY, DEFAULT_SPECULAR_INTENSITY, 0, 100);
+    }
+
+    public static int readEdgeSpread(SharedPreferences preferences) {
+        return readBoundedInt(preferences, PREF_KEY_EDGE_SPREAD, DEFAULT_EDGE_SPREAD, 0, 100);
+    }
+
+    public static int readEngraveWidthTenthsDp(SharedPreferences preferences) {
+        return readBoundedInt(preferences, PREF_KEY_ENGRAVE_WIDTH_TENTHS_DP, DEFAULT_ENGRAVE_WIDTH_TENTHS_DP, 0, 20);
+    }
+
+    private static int readBoundedInt(SharedPreferences preferences, String key, int fallback, int min, int max) {
+        if (preferences == null) return fallback;
+        Object raw = preferences.getAll().get(key);
+        if (raw == null) return fallback;
+        try {
+            int val = raw instanceof Number n ? n.intValue() : Integer.parseInt(String.valueOf(raw));
+            return Math.max(min, Math.min(max, val));
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    public static boolean writeSpecularIntensity(Context context, int value) {
+        if (context == null) return false;
+        boolean ok = editor(context).putInt(PREF_KEY_SPECULAR_INTENSITY, sanitizePercent(value)).commit();
+        if (ok) GboardFrostedGlassRuntime.applyLiveIfActive();
+        return ok;
+    }
+
+    public static boolean writeEdgeSpread(Context context, int value) {
+        if (context == null) return false;
+        boolean ok = editor(context).putInt(PREF_KEY_EDGE_SPREAD, sanitizePercent(value)).commit();
+        if (ok) GboardFrostedGlassRuntime.applyLiveIfActive();
+        return ok;
+    }
+
+    public static boolean writeEngraveWidthTenthsDp(Context context, int tenthsDp) {
+        if (context == null) return false;
+        boolean ok = editor(context).putInt(PREF_KEY_ENGRAVE_WIDTH_TENTHS_DP, sanitizeEngraveTenthsDp(tenthsDp)).commit();
+        if (ok) GboardFrostedGlassRuntime.applyLiveIfActive();
+        return ok;
+    }
+
     public static int sanitizeBlurStrength(int value) {
         return Math.max(MIN_BLUR_STRENGTH, Math.min(MAX_BLUR_STRENGTH, value));
     }
@@ -172,7 +231,9 @@ public final class GboardFrostedGlassSettings {
             return false;
         }
         // Frosted Glass is an independent surface effect compatible with any active theme.
-        return editor(context).putBoolean(PREF_KEY_ENABLED, enabled).commit();
+        boolean ok = editor(context).putBoolean(PREF_KEY_ENABLED, enabled).commit();
+        if (ok) GboardFrostedGlassRuntime.applyLiveIfActive();
+        return ok;
     }
 
     public static boolean writeBlurStrength(Context context, int strength) {
@@ -182,7 +243,7 @@ public final class GboardFrostedGlassSettings {
         boolean committed = editor(context).putString(PREF_KEY_BLUR_RADIUS_PX,
                         Integer.toString(sanitizeBlurStrength(strength))).commit();
         if (committed) {
-
+            GboardFrostedGlassRuntime.applyLiveIfActive();
         }
         return committed;
     }
@@ -201,8 +262,10 @@ public final class GboardFrostedGlassSettings {
         }
         String value = TRANSPARENCY_MODE_CUSTOM.equals(mode)
                 ? TRANSPARENCY_MODE_CUSTOM : TRANSPARENCY_MODE_THEME;
-        return editor(context)
+        boolean ok = editor(context)
                 .putString(key, value).commit();
+        if (ok) GboardFrostedGlassRuntime.applyLiveIfActive();
+        return ok;
     }
 
     public static boolean writeCustomOpacity(Context context, int opacity) {
@@ -229,15 +292,19 @@ public final class GboardFrostedGlassSettings {
                     .putString(PREF_KEY_BODY_ALPHA, Integer.toString(alphaByte(opacity)))
                     .putString(PREF_KEY_KEYTOP_ALPHA, Integer.toString(alphaByte(opacity)));
         }
-        return editor.commit();
+        boolean ok = editor.commit();
+        if (ok) GboardFrostedGlassRuntime.applyLiveIfActive();
+        return ok;
     }
 
     public static boolean writeSeamlessNavBarEnabled(Context context, boolean enabled) {
         if (context == null) {
             return false;
         }
-        return editor(context)
+        boolean ok = editor(context)
                 .putBoolean(PREF_KEY_SEAMLESS_NAV_BAR_ENABLED, enabled).commit();
+        if (ok) GboardFrostedGlassRuntime.applyLiveIfActive();
+        return ok;
     }
 
     /** The settings page's single write path; runtime reads use the guarded runtime store. */
