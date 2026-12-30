@@ -873,7 +873,7 @@ private fun installMainPanelHooks(
  * [original]'s body with [wrapperBody], avoiding any register-reuse or register-width conflicts
  * with D8-compiled method bodies.
  */
-private fun MutableClass.wrapInstanceMethod(
+internal fun MutableClass.wrapInstanceMethod(
     original: MutableMethod,
     helperName: String,
     wrapperRegisters: Int,
