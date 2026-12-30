@@ -15,7 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ClipboardLazyThumbnailLoopTest {
-    private fun fixture(branchRegister: String = "v6"): MutableMethod =
+    private fun fixture(branchRegister: String = "v6", loopTarget: String = "loop"): MutableMethod =
         ImmutableMethod(
             "Lfdy;", "b", listOf(ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null)),
             "V", AccessFlags.PUBLIC.value, emptySet(), emptySet(),
@@ -27,9 +27,10 @@ class ClipboardLazyThumbnailLoopTest {
                 invoke-interface {v2}, Ljava/util/Iterator;->hasNext()Z
                 move-result v6
                 if-eqz $branchRegister, :publish
+                :decode
                 invoke-virtual {v13, v9}, Lfsc;->z(Ljava/lang/String;)Landroid/graphics/Bitmap;
                 move-result-object v11
-                goto :loop
+                goto :$loopTarget
                 :publish
                 invoke-interface {v14, v1}, Ljava/util/List;->removeAll(Ljava/util/Collection;)Z
                 invoke-interface {v0, v14}, Ljava/util/List;->addAll(Ljava/util/Collection;)Z
@@ -42,6 +43,10 @@ class ClipboardLazyThumbnailLoopTest {
     fun `only loop condition is intercepted and native publication remains reachable`() {
         val method = fixture()
         val before = method.implementation!!.instructions.size
+        assertTrue("stock exit must target publication",
+            method.implementation!!.instructions.hasExactBranchTarget(2, 6))
+        assertTrue("stock backedge must target the Iterator condition",
+            method.implementation!!.instructions.hasExactBranchTarget(5, 0))
         method.applyClipboardLazyThumbnailLoop()
         val code = method.implementation!!.instructions
         assertEquals(before + 2, code.size)
@@ -53,11 +58,11 @@ class ClipboardLazyThumbnailLoopTest {
         ))
         assertTrue(code[3].isRegisterOperation("MOVE_RESULT", 6))
         assertTrue(code[4].isRegisterOperation("IF_EQZ", 6))
-        assertTrue(code.hasExactBranchTarget(4, 8))
+        assertTrue("patched exit must target publication", code.hasExactBranchTarget(4, 8))
         assertTrue(code[5].isInvoke(
             "INVOKE_VIRTUAL", "Lfsc;->z(Ljava/lang/String;)Landroid/graphics/Bitmap;", 13, 9,
         ))
-        assertTrue(code.hasExactBranchTarget(7, 0))
+        assertTrue("patched backedge must pass through the hook", code.hasExactBranchTarget(7, 0))
         assertTrue(code[8].isInvoke(
             "INVOKE_INTERFACE", "Ljava/util/List;->removeAll(Ljava/util/Collection;)Z", 14, 1,
         ))
@@ -69,6 +74,13 @@ class ClipboardLazyThumbnailLoopTest {
         val before = wrong.implementation!!.instructions.size
         assertThrows(IllegalStateException::class.java) { wrong.applyClipboardLazyThumbnailLoop() }
         assertEquals(before, wrong.implementation!!.instructions.size)
+
+        val wrongBackedge = fixture(loopTarget = "decode")
+        val wrongBackedgeSize = wrongBackedge.implementation!!.instructions.size
+        assertThrows(IllegalStateException::class.java) {
+            wrongBackedge.applyClipboardLazyThumbnailLoop()
+        }
+        assertEquals(wrongBackedgeSize, wrongBackedge.implementation!!.instructions.size)
 
         val patched = fixture()
         patched.applyClipboardLazyThumbnailLoop()

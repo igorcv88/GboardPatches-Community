@@ -4,6 +4,9 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10t
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import dev.jason.gboardpatches.patches.gboard.shared.VerifiedTransformationPlan
 import dev.jason.gboardpatches.patches.gboard.shared.VerifiedTransformationState
@@ -120,6 +123,8 @@ internal fun MutableMethod.applyClipboardLazyThumbnailLoop() {
     check(insns[condition + 1].isRegisterOperation("MOVE_RESULT", 6) &&
         insns[condition + 2].isRegisterOperation("IF_EQZ", 6) &&
         insns.hasExactBranchTarget(condition + 2, publication) &&
+        insns[publication - 1].isOpcode("GOTO") &&
+        insns.hasExactBranchTarget(publication - 1, condition) &&
         insns[publication + 1].isInvoke("INVOKE_INTERFACE",
             "Ljava/util/List;->addAll(Ljava/util/Collection;)Z", 0, 14) &&
         insns[publication + 2].isInvoke("INVOKE_VIRTUAL", "Lfsc;->M(Z)V", 13, 8)) {
@@ -131,4 +136,21 @@ internal fun MutableMethod.applyClipboardLazyThumbnailLoop() {
         ${RuntimeCallEmitter.invoke(RuntimeCallId.CLIPBOARD_RUNTIME_EAGER_THUMBNAIL_LOOP, "v13, v6")}
         move-result v6
     """.trimIndent())
+
+    // Attach both reviewed edges to locations in the destination implementation.
+    // Label offsets from an assembled instruction list may become stale on insertion.
+    val exit = condition + 4
+    val publish = publication + 2
+    val patchedCode = checkNotNull(implementation)
+    patchedCode.replaceInstruction(exit, BuilderInstruction21t(
+        Opcode.IF_EQZ, 6, patchedCode.newLabelForIndex(publish),
+    ))
+    patchedCode.replaceInstruction(publish - 1, BuilderInstruction10t(
+        Opcode.GOTO, patchedCode.newLabelForIndex(condition),
+    ))
+    val patched = patchedCode.instructions
+    check(patched.hasExactBranchTarget(exit, publish) &&
+        patched.hasExactBranchTarget(publish - 1, condition)) {
+        "Clipboard lazy thumbnail loop branch relocation failed"
+    }
 }
