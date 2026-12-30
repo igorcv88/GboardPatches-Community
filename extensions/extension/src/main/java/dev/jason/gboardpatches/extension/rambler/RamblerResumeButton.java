@@ -3,21 +3,24 @@ package dev.jason.gboardpatches.extension.rambler;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.ImageView;
+import android.widget.TextView;
 
 import dev.jason.gboardpatches.extension.frostedglass.FrostedPanel;
 
-/** One round floating button. Tap runs it, dragging it away dismisses it. */
-final class RamblerResumeButton extends ImageView {
-    static final int SIZE_DP = 48;
-    private static final int GLYPH_DP = 24;
+/** One labelled floating button. Tap runs it, dragging it away dismisses it. */
+final class RamblerResumeButton extends TextView {
+    private static final int HEIGHT_DP = 48;
+    private static final int GLYPH_DP = 20;
     private static final int DISMISS_DP = 56;
 
     private final Runnable onDismiss;
@@ -28,22 +31,30 @@ final class RamblerResumeButton extends ImageView {
     private float startY;
     private boolean dragging;
 
-    RamblerResumeButton(Context context, RamblerGlyph.Shape shape, String description, int glyphColor,
+    RamblerResumeButton(Context context, RamblerGlyph.Shape shape, String label, int glyphColor,
             Runnable onDismiss) {
         super(context);
         this.onDismiss = onDismiss;
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         float density = getResources().getDisplayMetrics().density;
         boolean dark = FrostedPanel.isNight(context);
-        setImageDrawable(new RamblerGlyph(shape, Math.round(GLYPH_DP * density), glyphColor));
-        setScaleType(ScaleType.CENTER);
-        setContentDescription(description);
+        setText(label);
+        setTextColor(dark ? 0xFFE8EAED : 0xFF1F1F1F);
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        setMaxLines(1);
+        setGravity(Gravity.CENTER);
+        setMinHeight(Math.round(HEIGHT_DP * density));
+        setPaddingRelative(Math.round(16 * density), 0, Math.round(20 * density), 0);
+        setCompoundDrawablePadding(Math.round(8 * density));
+        setCompoundDrawablesRelativeWithIntrinsicBounds(
+                new RamblerGlyph(shape, Math.round(GLYPH_DP * density), glyphColor), null, null, null);
         GradientDrawable mask = new GradientDrawable();
-        mask.setShape(GradientDrawable.OVAL);
+        mask.setCornerRadius(HEIGHT_DP / 2f * density);
         mask.setColor(Color.WHITE);
         setForeground(new RippleDrawable(
                 ColorStateList.valueOf(dark ? 0x33FFFFFF : 0x1F000000), null, mask));
-        FrostedPanel.install(this, SIZE_DP / 2f, dark);
+        FrostedPanel.install(this, HEIGHT_DP / 2f, dark);
     }
 
     /** The finger owns the position until it is lifted. */

@@ -1152,7 +1152,8 @@ public final class RamblerRecoveryRuntime {
             int[] xy = new int[2];
             if (!(bar instanceof RamblerResumeButton button) || !button.isDragging()) {
                 root.getLocationOnScreen(xy);
-                Point at = buttonPosition(anchorCaret, anchorFieldTop, bar.getHeight(),
+                Point at = buttonPosition(anchorCaret, anchorFieldTop,
+                        bar.getWidth(), bar.getHeight(),
                         new Point(xy[0], xy[1]), root.getWidth(),
                         keyboardTop(insets, root.getHeight(), bottomSystemInset(root)),
                         dp(bar.getContext(), BANNER_GAP_DP),
@@ -1233,11 +1234,12 @@ public final class RamblerRecoveryRuntime {
 
                 View bar = buildBanner(ims, slot, viewSeq);
                 // onBannerInsets places the button in the same frame as its layout.
-                int size = dp(ims, RamblerResumeButton.SIZE_DP);
                 anchorCaret = null;
                 anchorFieldTop = null;
                 activeBannerView = new WeakReference<>(bar);
-                root.addView(bar, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.LEFT));
+                root.addView(bar, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                        Gravity.TOP | Gravity.LEFT));
                 // Appear once, at the final place, instead of jumping there from the keyboard.
                 bar.setAlpha(0f);
                 bar.animate().alpha(1f).setStartDelay(120L).setDuration(120L);
@@ -1250,7 +1252,7 @@ public final class RamblerRecoveryRuntime {
     }
 
     /**
-     * A single microphone where the native overlay will open: tap inserts the recovered text and
+     * A single "Retomar" button where the native overlay will open: tap inserts the recovered text and
      * starts recording. Holding it inserts without recording; dragging it away dismisses it.
      */
     private static View buildBanner(InputMethodService ims, PendingRecoverySlot slot, long viewSeq) {
@@ -1264,8 +1266,8 @@ public final class RamblerRecoveryRuntime {
         RamblerResumeButton button = new RamblerResumeButton(ims,
                 retry ? RamblerGlyph.Shape.RETRY
                         : canResume ? RamblerGlyph.Shape.MIC : RamblerGlyph.Shape.INSERT,
-                retry ? "Tentar transcrever novamente"
-                        : canResume ? "Retomar ditado" : "Inserir ditado",
+                retry ? "Tentar novamente"
+                        : canResume ? "Retomar" : "Inserir",
                 accentColor(ims, FrostedPanel.isNight(ims)),
                 () -> dismissByUser(slot));
         button.setTag(BANNER_TAG);
@@ -1330,17 +1332,17 @@ public final class RamblerRecoveryRuntime {
     }
 
     /** Position in the window: over the input field at the caret, else centered above the keyboard. */
-    static Point buttonPosition(Rect caret, Integer fieldTop, int size, Point windowOnScreen,
-            int windowWidth, int keyboardTop, int gap, float density) {
+    static Point buttonPosition(Rect caret, Integer fieldTop, int width, int height,
+            Point windowOnScreen, int windowWidth, int keyboardTop, int gap, float density) {
         if (caret != null) {
             Rect area = new Rect(windowOnScreen.x + gap, windowOnScreen.y,
                     windowOnScreen.x + windowWidth - gap, windowOnScreen.y + keyboardTop);
-            Point screen = RamblerOverlayRuntime.position(caret, fieldTop, size, size, area, density);
+            Point screen = RamblerOverlayRuntime.position(caret, fieldTop, width, height, area, density);
             if (screen != null) {
                 return new Point(screen.x - windowOnScreen.x, screen.y - windowOnScreen.y);
             }
         }
-        return new Point((windowWidth - size) / 2, bannerTop(keyboardTop, size, gap));
+        return new Point((windowWidth - width) / 2, bannerTop(keyboardTop, height, gap));
     }
 
     private static int accentColor(Context ctx, boolean dark) {

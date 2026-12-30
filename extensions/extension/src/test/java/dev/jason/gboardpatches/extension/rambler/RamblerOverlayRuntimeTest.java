@@ -143,9 +143,10 @@ public final class RamblerOverlayRuntimeTest {
         android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
         int[] calls = new int[2];
         RamblerResumeButton button = new RamblerResumeButton(context, RamblerGlyph.Shape.MIC,
-                "Retomar ditado", 0xFFFFFFFF, () -> calls[1]++);
+                "Retomar", 0xFFFFFFFF, () -> calls[1]++);
         button.setOnClickListener(v -> calls[0]++);
-        button.layout(0, 0, 48, 48);
+        assertEquals("Retomar", button.getText().toString());
+        button.layout(0, 0, 120, 48);
         touch(button, 0, 10);
         touch(button, 2, 30);
         touch(button, 1, 30);
