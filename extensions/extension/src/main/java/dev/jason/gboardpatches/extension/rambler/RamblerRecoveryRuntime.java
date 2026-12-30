@@ -164,6 +164,7 @@ public final class RamblerRecoveryRuntime {
         volatile String lastPartialText;
         volatile AudioPayload audio;
         volatile State state;
+        volatile int attempt;
 
         RecoveryTicket(
                 long sessionGen,
@@ -224,6 +225,7 @@ public final class RamblerRecoveryRuntime {
     private static volatile long lastOriginStartInputSeq = -1L;
     private static volatile RamblerEditorSession.Identity lastOriginIdentity;
     private static volatile String lastObservedPartialText;
+    private static volatile long leavingGen = -1L;
     private static volatile long activeSessionGen = 0L;
 
     // Explicit X cancel & anti-duplication guards
@@ -251,11 +253,18 @@ public final class RamblerRecoveryRuntime {
     static void onVoiceStart(long gen, RamblerEditorSession.Identity origin) {
         ensureColdStartCleanup(RamblerEnhancementsSettings.context());
         synchronized (LOCK) {
+            if (activeTicket != null && activeTicket.state == State.PENDING_BUFFER_DETACH) {
+                finishWithoutAudio(activeTicket);
+            }
+            // A new live recording shares the native callback. Park the previous audio
+            // for manual retry rather than consuming the new session's final result.
+            if (activeTicket != null && activeTicket.state == State.RECOGNIZING_HEADLESS) {
+                onInterceptVoiceError(activeTicket.fiuRef.get(), "new-recording");
+            }
             activeSessionGen = gen;
             lastObservedPartialText = null;
-            if (origin != null) {
-                lastOriginIdentity = origin;
-            }
+            lastOriginIdentity = origin;
+            lastOriginIcRef = new WeakReference<>(null);
             InputMethodService ims = RamblerEditorSession.currentService();
             if (ims != null) {
                 try {
@@ -341,6 +350,19 @@ public final class RamblerRecoveryRuntime {
         RamblerEditorSession.log("recovery explicit-cancel gen=" + gen + " source=" + source);
     }
 
+    /** Entry of IME teardown, before native clear/abort. Multiple callbacks share one ticket. */
+    public static void onEditorLeaving() {
+        try {
+            long gen = activeSessionGen;
+            if (gen <= 0 || !RamblerCaptureMonitor.isActiveFor(gen)
+                    || gen == lastCommittedOrRecoveredGen || gen == explicitUserCancelGen) return;
+            leavingGen = gen;
+            onBeforeVoiceAbort(null);
+        } catch (Throwable ignored) {
+            // Never interrupt the IME lifecycle.
+        }
+    }
+
     /**
      * Hook: prologue index 0 of {@code Lfiu;->y()V} (abortVoiceSession).
      * Creates a {@link RecoveryTicket} when the abort is involuntary, non-sensitive/non-incognito,
@@ -359,7 +381,7 @@ public final class RamblerRecoveryRuntime {
                 return;
             }
             String via = callerSummary();
-            if (isExplicitCloseCaller(via)) {
+            if (leavingGen != gen && isExplicitCloseCaller(via)) {
                 markExplicitUserCancel(gen, "stack:" + via);
                 return;
             }
@@ -368,7 +390,7 @@ public final class RamblerRecoveryRuntime {
             RamblerEditorSession.Identity origin = lastOriginIdentity != null
                     ? lastOriginIdentity : RamblerEditorSession.current();
             EditorInfo originInfo = origin == null ? null : origin.info;
-            if (RamblerEditorSession.isSensitiveOrIncognito(originInfo, ctx)) {
+            if (gen <= 0 || originInfo == null || RamblerEditorSession.isSensitiveOrIncognito(originInfo, ctx)) {
                 RamblerEditorSession.log("recovery skipped gen=" + gen + " reason=sensitive-or-incognito");
                 return;
             }
@@ -385,7 +407,7 @@ public final class RamblerRecoveryRuntime {
                 RamblerEditorSession.log("recovery skipped gen=" + gen + " reason=silent-no-speech");
                 return;
             }
-            if (!monitorActive && !hasAudio && !hasSpeech) {
+            if (!monitorActive && !hasAudio && !hasSpeech && lastObservedPartialText == null) {
                 return;
             }
             if (lastCommittedOrRecoveredGen == gen) {
@@ -396,6 +418,7 @@ public final class RamblerRecoveryRuntime {
             Object fjh = resolveFjhFromFiu(targetFiu);
             RecoveryTicket ticket;
             synchronized (LOCK) {
+                if (gen != activeSessionGen || explicitUserCancelGen == gen || lastCommittedOrRecoveredGen == gen) return;
                 if (activeTicket != null && activeTicket.sessionGen == gen
                         && activeTicket.state != State.CANCELLED_OR_CLEANED) {
                     return;
@@ -414,6 +437,7 @@ public final class RamblerRecoveryRuntime {
                 activeTicket = ticket;
             }
             RamblerEditorSession.log("recovery ticket-opened gen=" + gen
+                    + " leaving=" + (leavingGen == gen)
                     + " reason=" + reason.name()
                     + " hasAudio=" + hasAudio
                     + " pcmBytes=" + pcmBytes
@@ -498,12 +522,13 @@ public final class RamblerRecoveryRuntime {
             RecoveryTicket ticket;
             synchronized (LOCK) {
                 ticket = activeTicket;
-                if (ticket == null) {
+                if (ticket == null || (ticket.sessionGen != activeSessionGen && ticket.state != State.RECOGNIZING_HEADLESS)) {
                     // Normal live session: record partial text for last-resort fallback if non-sensitive.
                     if (partial != null && !partial.trim().isEmpty()) {
-                        RamblerEditorSession.Identity cur = RamblerEditorSession.current();
-                        if (!RamblerEditorSession.isSensitiveOrIncognito(
-                                cur == null ? null : cur.info, RamblerEnhancementsSettings.context())) {
+                        RamblerEditorSession.Identity cur = lastOriginIdentity;
+                        if (cur != null && cur.info != null && explicitUserCancelGen != activeSessionGen
+                                && !RamblerEditorSession.isSensitiveOrIncognito(
+                                cur.info, RamblerEnhancementsSettings.context())) {
                             lastObservedPartialText = partial;
                         }
                     }
@@ -633,6 +658,8 @@ public final class RamblerRecoveryRuntime {
 
         // 1. Save immediately to VoiceHistory (deduplicated by sessionGen) & release audio buffers.
         synchronized (LOCK) {
+            if (activeTicket != ticket || explicitUserCancelGen == ticket.sessionGen
+                    || lastCommittedOrRecoveredGen == ticket.sessionGen) return;
             if (lastHistorySavedGen != ticket.sessionGen
                     && ctx != null
                     && !RamblerEditorSession.isSensitiveOrIncognito(originInfo, ctx)
@@ -649,7 +676,7 @@ public final class RamblerRecoveryRuntime {
 
         // 2. Strict live-InputConnection continuity check.
         InputMethodService ims = RamblerEditorSession.currentService();
-        boolean canAutoInsert = isEditorContinuous(ticket);
+        boolean canAutoInsert = leavingGen != ticket.sessionGen && isEditorContinuous(ticket);
         if (canAutoInsert && ims != null) {
             InputConnection ic = ims.getCurrentInputConnection();
             if (ic != null && ic.commitText(transformed, 1)) {
@@ -686,7 +713,7 @@ public final class RamblerRecoveryRuntime {
         }
         RamblerEditorSession.log("recovery awaiting-user gen=" + ticket.sessionGen
                 + " chars=" + text.length());
-        showToastSafe("Ditado recuperado e salvo no histórico");
+        showToastSafe("Ditado recuperado. Abra o teclado para revisar.");
         showBannerIfInputVisible();
     }
 
@@ -747,6 +774,25 @@ public final class RamblerRecoveryRuntime {
         }
     }
 
+    // A partial is a draft. Never commit it into an editor or run voice commands.
+    private static void finishWithoutAudio(RecoveryTicket ticket) {
+        synchronized (LOCK) {
+            if (activeTicket != ticket || ticket.state != State.PENDING_BUFFER_DETACH) return;
+            String draft = ticket.lastPartialText;
+            Context ctx = RamblerEnhancementsSettings.context();
+            if (draft == null || draft.trim().isEmpty() || explicitUserCancelGen == ticket.sessionGen
+                    || ticket.originIdentity == null || ticket.originIdentity.info == null
+                    || RamblerEditorSession.isSensitiveOrIncognito(ticket.originIdentity.info, ctx)) {
+                cancelTicketLocked("watchdog-empty");
+                return;
+            }
+            if (ctx != null && RamblerEnhancementsSettings.enabled("history", true)) {
+                VoiceHistory.add(ctx, ticket.originIdentity.packageName, draft);
+            }
+            publishRecoveredSlot(ticket, draft);
+        }
+    }
+
     private static void scheduleWatchdog(RecoveryTicket ticket) {
         Handler handler = new Handler(Looper.getMainLooper());
         Runnable r = () -> {
@@ -778,11 +824,7 @@ public final class RamblerRecoveryRuntime {
                 }
             }
             RamblerEditorSession.log("recovery watchdog-no-audio gen=" + ticket.sessionGen);
-            synchronized (LOCK) {
-                if (activeTicket == ticket && ticket.state == State.PENDING_BUFFER_DETACH) {
-                    cancelTicketLocked("watchdog-empty");
-                }
-            }
+            finishWithoutAudio(ticket);
         };
         synchronized (LOCK) {
             cancelWatchdogLocked();
@@ -800,10 +842,20 @@ public final class RamblerRecoveryRuntime {
         if (payload == null || !payload.hasAnyAudio()) {
             return;
         }
+        int attempt = ++ticket.attempt;
+        WeakReference<RecoveryTicket> ref = new WeakReference<>(ticket);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            synchronized (LOCK) {
+                RecoveryTicket current = ref.get();
+                if (current == null || activeTicket != current || current.state != State.RECOGNIZING_HEADLESS
+                        || current.attempt != attempt) return;
+                onInterceptVoiceError(current.fiuRef.get(), "recognition-timeout");
+            }
+        }, 120_000L);
         byte[] s3Bytes = payload.s3Bytes();
         boolean online = isNetworkAvailable(RamblerEnhancementsSettings.context());
         // If spilled to disk and online, avoid loading huge PCM into RAM unless offline or retrying.
-        byte[] liteBytes = (!online || !payload.hasSpillFile())
+        byte[] liteBytes = (attempt > 1 || !online || !payload.hasSpillFile() || s3Bytes == null || s3Bytes.length == 0)
                 ? payload.loadPcmBytesOnDemand()
                 : new byte[0];
 
@@ -903,7 +955,8 @@ public final class RamblerRecoveryRuntime {
         RecoveryTicket ticket;
         synchronized (LOCK) {
             ticket = activeTicket;
-            if (ticket == null || ticket.state != State.RETRY_AVAILABLE || ticket.audio == null) {
+            if (ticket == null || ticket.state != State.RETRY_AVAILABLE || ticket.audio == null
+                    || RamblerCaptureMonitor.isActiveFor(activeSessionGen) && ticket.sessionGen != activeSessionGen) {
                 return false;
             }
             if (isExpired(ticket)) {
@@ -915,14 +968,6 @@ public final class RamblerRecoveryRuntime {
             pendingSlot = null;
         }
         dismissBannerOnMain();
-        // On manual retry, load PCM on demand too so offline/parallel batch has full audio.
-        AudioPayload payload = ticket.audio;
-        byte[] s3 = payload.s3Bytes();
-        byte[] lite = payload.loadPcmBytesOnDemand();
-        HeadlessLauncher launcher = testLauncher;
-        if (launcher != null) {
-            return launcher.launch(ticket, s3, lite);
-        }
         startHeadlessRecognition(ticket);
         return true;
     }
@@ -1371,6 +1416,7 @@ public final class RamblerRecoveryRuntime {
             lastOriginIdentity = null;
             lastObservedPartialText = null;
             activeSessionGen = 0L;
+            leavingGen = -1L;
             explicitUserCancelGen = -1L;
             lastCommittedOrRecoveredGen = -1L;
             lastHistorySavedGen = -1L;

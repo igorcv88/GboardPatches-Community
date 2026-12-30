@@ -240,4 +240,53 @@ public final class RamblerRecoveryRuntimeTest {
         assertTrue(RamblerRecoveryRuntime.retryPendingRecovery());
         assertEquals(2, launches.get());
     }
+
+    @Test
+    public void editorExitBeforeResetAndAbortLaunchesOnlyOnce() throws Exception {
+        RamblerEditorSession.setStartedForTesting(normalEditor("origin", 1));
+        RamblerTextPipeline.onVoiceStart();
+        FakeAudioCache cache = new FakeAudioCache();
+        RamblerCacheProbe.onAudioCacheReset(cache, true);
+        cache.c.write(new byte[32000]);
+        AtomicInteger launches = new AtomicInteger();
+        RamblerRecoveryRuntime.setHeadlessLauncherForTesting((ticket, server, pcm) -> {
+            launches.incrementAndGet();
+            assertEquals(32000, pcm.length);
+            return true;
+        });
+        RamblerRecoveryRuntime.onEditorLeaving();
+        RamblerRecoveryRuntime.onEditorLeaving();
+        RamblerCacheProbe.onAudioCacheReset(cache, true);
+        cache.c.reset();
+        RamblerCacheProbe.onAudioCacheClear(cache);
+        RamblerRecoveryRuntime.onBeforeVoiceAbort(new Object());
+        assertEquals(1, launches.get());
+        RamblerEditorSession.setStartedForTesting(normalEditor("other", 2));
+        assertTrue(RamblerRecoveryRuntime.onInterceptVoiceText(new Object(),
+                new FakeVoiceText(Collections.singletonList(new FakeSpan("ditado", true)))));
+        assertEquals("origin", RamblerRecoveryRuntime.pendingSlot().originPackage);
+        assertEquals("ditado", RamblerRecoveryRuntime.pendingSlot().text);
+    }
+
+    @Test
+    public void missingAudioKeepsPartialAsDraft() {
+        RamblerEditorSession.setStartedForTesting(normalEditor("origin", 1));
+        RamblerTextPipeline.onVoiceStart();
+        assertFalse(RamblerRecoveryRuntime.onInterceptVoiceText(new Object(),
+                new FakeVoiceText(Collections.singletonList(new FakeSpan("rascunho", false)))));
+        RamblerRecoveryRuntime.onEditorLeaving();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(
+                RamblerRecoveryRuntime.WATCHDOG_DELAY_MS + 10, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals("rascunho", RamblerRecoveryRuntime.pendingSlot().text);
+    }
+
+    @Test
+    public void explicitCancelBeforeExitDoesNotRecover() {
+        RamblerEditorSession.setStartedForTesting(normalEditor("origin", 1));
+        RamblerTextPipeline.onVoiceStart();
+        RamblerRecoveryRuntime.markExplicitUserCancel(RamblerCaptureMonitor.currentGeneration(), "test");
+        RamblerRecoveryRuntime.onEditorLeaving();
+        assertNull(RamblerRecoveryRuntime.activeTicketForTesting());
+        assertNull(RamblerRecoveryRuntime.pendingSlot());
+    }
 }

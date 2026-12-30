@@ -133,6 +133,17 @@ internal fun installExtensionActivateHook(targets: ActivateHookTargets) {
 internal fun installEditorLifecycleHook(context: BytecodePatchContext, audioCacheType: String?) {
     context.findMutableMethodOrThrow(GboardManualIncognitoTargets.onStartInputView)
         .applyVoidExitLifecycleDelegate(RuntimeCallId.RAMBLER_ON_INPUT_VIEW_STARTED, "p0 .. p0")
+    // Arm before the stock IME tears down the editor or clears the recording.
+    val ime = context.mutableClass("Lpki;")
+    for ((name, params) in listOf(
+        "onFinishInputView" to listOf("Z"),
+        "onFinishInput" to emptyList<String>(),
+        "onWindowHidden" to emptyList<String>(),
+    )) {
+        ime.methods.single {
+            it.name == name && it.returnType == "V" && it.parameterTypes.map { type -> type.toString() } == params
+        }.addInstructions(0, RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_EDITOR_LEAVING, ""))
+    }
     // Direct ABI hooks on native AudioCache (structurally resolved, Lslz; in 18.8.3) for zero-copy
     // exact stream sizes and synchronous buffer extraction right before clear().
     val targetCacheType = audioCacheType ?: "Lslz;"
