@@ -37,7 +37,7 @@ internal fun installVoiceTools(context: BytecodePatchContext) = with(RamblerDyna
     val pipeline = resolveCommitPipelineTargets(context, spacing)
     val recovery = resolveRecoveryTargets(context, ext, spacing.pcnType)
     wrapAppend(spacing)
-    wrapDiffCommit(spacing)
+    wrapDiffCommit(spacing, pipeline.endBatchMethodName)
     val lifecycle = resolveVoiceLifecycleTargets(ext)
     installCommitPipelineHook(pipeline)
     installVoiceLifecycleStatsHooks(lifecycle)
@@ -355,121 +355,141 @@ private fun wrapAppend(hit: AppendSpacingTargets) {
  * when editor changed/cancelled) and {@code RamblerTextPipeline.afterDiffCommit} (logging
  * {@code commit gen=} and updating stats/history when direct-append did not run).
  */
-private fun wrapDiffCommit(hit: AppendSpacingTargets) {
-    runCatching {
-        val insns = hit.targetMethod.implementation?.instructions?.toList() ?: return
-        val branchIdx = ((hit.callIndex - 1) downTo maxOf(0, hit.callIndex - 16))
-            .firstOrNull { idx -> insns[idx].opcode == Opcode.IF_EQZ } ?: return
-        val branchOffset = (insns[branchIdx] as? OffsetInstruction)?.codeOffset ?: return
-        var codeUnit = 0
-        val offsets = IntArray(insns.size)
-        for (i in insns.indices) {
-            offsets[i] = codeUnit
-            codeUnit += insns[i].codeUnits
-        }
-        val targetUnit = offsets[branchIdx] + branchOffset
-        val diffStartIdx = offsets.indexOfFirst { it == targetUnit }
-        if (diffStartIdx <= hit.callIndex) return
+internal fun wrapDiffCommit(hit: AppendSpacingTargets, endBatchMethodName: String) {
+    val code = checkNotNull(hit.targetMethod.implementation)
+    val insns = code.instructions.toList()
+    val branchIdx = ((hit.callIndex - 1) downTo maxOf(0, hit.callIndex - 16))
+        .firstOrNull { idx -> insns[idx].opcode == Opcode.IF_EQZ }
+        ?: error("Missing direct-append branch")
+    val branchOffset = (insns[branchIdx] as? OffsetInstruction)?.codeOffset
+        ?: error("Missing direct-append branch offset")
+    var codeUnit = 0
+    val offsets = IntArray(insns.size)
+    for (i in insns.indices) {
+        offsets[i] = codeUnit
+        codeUnit += insns[i].codeUnits
+    }
+    val diffStartIdx = offsets.indexOfFirst { it == offsets[branchIdx] + branchOffset }
+    check(diffStartIdx > hit.callIndex) { "Unexpected diff-commit branch" }
 
-        val owner = hit.extensionClass
-        val pcnType = hit.pcnType
-        val endBatchMethod = "communityDiffEndBatch"
+    val owner = hit.extensionClass
+    val pcnType = hit.pcnType
+    val endBatchMethod = "communityDiffFinishOuterBatch"
+    check(hit.targetMethod.accessFlags and AccessFlags.STATIC.value == 0 &&
+        hit.targetMethod.parameterTypes.firstOrNull()?.toString() == pcnType) {
+        "Unexpected native input connection parameter"
+    }
+    val outerRegister = code.registerCount - hit.targetMethod.parameterTypes.sumOf {
+        if (it.toString() == "J" || it.toString() == "D") 2 else 1
+    }
 
-        // Find endBatchEdit()V and mutating pcn calls inside [diffStartIdx, insns.size).
-        val replacements = mutableListOf<Pair<Int, String>>()
-        for (i in diffStartIdx until insns.size) {
-            val insn = insns[i]
-            if (insn.opcode != Opcode.INVOKE_INTERFACE && insn.opcode != Opcode.INVOKE_INTERFACE_RANGE) {
-                continue
-            }
-            val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference ?: continue
-            if (ref.definingClass != pcnType) continue
-            val params = ref.parameterTypes.map { it.toString() }
-            val ret = ref.returnType
-            val argCount = 1 + params.size
-            val regs = when (insn) {
-                is FiveRegisterInstruction -> {
-                    val all = listOf(insn.registerC, insn.registerD, insn.registerE, insn.registerF, insn.registerG)
-                    all.take(argCount).joinToString(", ") { "v$it" }
-                }
-                is RegisterRangeInstruction -> {
-                    (0 until argCount).joinToString(", ") { "v${insn.startRegister + it}" }
-                }
-                else -> continue
-            }
-            val isRange = insn.opcode == Opcode.INVOKE_INTERFACE_RANGE ||
-                (insn is FiveRegisterInstruction && listOf(insn.registerC, insn.registerD, insn.registerE, insn.registerF, insn.registerG).take(argCount).any { it > 15 })
+    // A real endBatchEdit may occur on a nested batch or in exception cleanup. Neither
+    // means the whole dictation has successfully returned to the editor. Only wrap the
+    // shared normal outer exit; leave every other native operation and all cleanup intact.
+    val outerEnds = (diffStartIdx until insns.size).filter { i ->
+        val instruction = insns[i]
+        val ref = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+        val receiver = when (instruction) {
+            is FiveRegisterInstruction -> instruction.registerC
+            is RegisterRangeInstruction -> instruction.startRegister
+            else -> -1
+        }
+        (instruction.opcode == Opcode.INVOKE_INTERFACE ||
+            instruction.opcode == Opcode.INVOKE_INTERFACE_RANGE) &&
+            ref != null && ref.definingClass == pcnType && ref.name == endBatchMethodName &&
+            ref.parameterTypes.isEmpty() && ref.returnType == "V" &&
+            receiver == outerRegister
+    }
+    check(outerEnds.size == 2 &&
+        insns.getOrNull(outerEnds.last() + 1)?.opcode == Opcode.THROW &&
+        insns.getOrNull(outerEnds.first() + 1)?.opcode != Opcode.THROW) {
+        "Could not distinguish normal outer endBatchEdit from exceptional cleanup"
+    }
+    val normalEnd = outerEnds.first()
+    check(owner.methods.none { it.name == endBatchMethod }) { "Duplicate diff batch hook" }
 
-            if (params.isEmpty() && ret == "V") {
-                // endBatchEdit()V -> invoke original then afterDiffCommit(pcn).
-                owner.addHelperMethodIfMissing(
-                    endBatchMethod,
-                    listOf(pcnType),
-                    "V",
-                    AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
-                    2,
-                    """
-                    invoke-interface {p0}, $pcnType->${ref.name}()V
-                    ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_AFTER_DIFF_COMMIT, "p0")}
-                    return-void
-                    """.trimIndent(),
-                )
-                val invokeOp = if (isRange) {
-                    val start = (insn as RegisterRangeInstruction).startRegister
-                    "invoke-static/range {v$start .. v$start}"
-                } else {
-                    "invoke-static {$regs}"
-                }
-                replacements.add(i to "$invokeOp, ${owner.type}->$endBatchMethod($pcnType)V")
-            } else if ((ret == "Z" || ret == "V") && params.size <= 4 &&
-                (params.contains("Ljava/lang/CharSequence;") || params == listOf("I", "I"))
-            ) {
-                // Guard mutating diff-edit calls on pcn with canAppend(pcn).
-                val helperName = "communityDiffGuard_${ref.name}_${params.size}_$ret"
-                val paramNames = (0 until argCount).joinToString(", ") { "p$it" }
-                val paramDesc = (listOf(pcnType) + params).joinToString("")
-                val body = if (ret == "Z") {
-                    """
-                    ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CAN_APPEND, "p0")}
-                    move-result v0
-                    if-eqz v0, :done
-                    invoke-interface {$paramNames}, $pcnType->${ref.name}(${params.joinToString("")})Z
-                    move-result v0
-                    :done
-                    return v0
-                    """.trimIndent()
-                } else {
-                    """
-                    ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CAN_APPEND, "p0")}
-                    move-result v0
-                    if-eqz v0, :done
-                    invoke-interface {$paramNames}, $pcnType->${ref.name}(${params.joinToString("")})V
-                    :done
-                    return-void
-                    """.trimIndent()
-                }
-                owner.addHelperMethodIfMissing(
-                    helperName,
-                    listOf(pcnType) + params,
-                    ret,
-                    AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
-                    argCount + 1,
-                    body,
-                )
-                val invokeOp = if (isRange) {
-                    val start = (insn as RegisterRangeInstruction).startRegister
-                    val end = start + argCount - 1
-                    "invoke-static/range {v$start .. v$end}"
-                } else {
-                    "invoke-static {$regs}"
-                }
-                replacements.add(i to "$invokeOp, ${owner.type}->$helperName($paramDesc)$ret")
+    val replacements = mutableListOf<Pair<Int, String>>()
+    for (i in diffStartIdx until insns.size) {
+        val insn = insns[i]
+        if (insn.opcode != Opcode.INVOKE_INTERFACE && insn.opcode != Opcode.INVOKE_INTERFACE_RANGE) continue
+        val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference ?: continue
+        if (ref.definingClass != pcnType) continue
+        val params = ref.parameterTypes.map { it.toString() }
+        val ret = ref.returnType
+        val argCount = 1 + params.size
+        val regs = when (insn) {
+            is FiveRegisterInstruction -> {
+                val all = listOf(insn.registerC, insn.registerD, insn.registerE, insn.registerF, insn.registerG)
+                all.take(argCount).joinToString(", ") { "v$it" }
             }
+            is RegisterRangeInstruction ->
+                (0 until argCount).joinToString(", ") { "v${insn.startRegister + it}" }
+            else -> continue
         }
-        for ((idx, smali) in replacements.asReversed()) {
-            hit.targetMethod.replaceInstruction(idx, smali)
+        val invokeOp = if (insn is RegisterRangeInstruction) {
+            val start = insn.startRegister
+            val end = start + argCount - 1
+            "invoke-static/range {v$start .. v$end}"
+        } else {
+            "invoke-static {$regs}"
         }
-    }.onFailure {
-        println("[Rambler] WARNING: wrapDiffCommit skipped: ${it.message}")
+
+        if (i == normalEnd) {
+            // The proven native end method runs unconditionally, before any optional
+            // reporting. Never wrap beginBatchEdit or substitute other ()V calls.
+            owner.addHelperMethodIfMissing(
+                endBatchMethod,
+                listOf(pcnType),
+                "V",
+                AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+                1,
+                """
+                invoke-interface {p0}, $pcnType->$endBatchMethodName()V
+                ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_AFTER_DIFF_COMMIT, "p0")}
+                return-void
+                """.trimIndent(),
+            )
+            replacements.add(i to "$invokeOp, ${owner.type}->$endBatchMethod($pcnType)V")
+        } else if ((ret == "Z" || ret == "V") && params.size <= 4 &&
+            (params.contains("Ljava/lang/CharSequence;") || params == listOf("I", "I"))
+        ) {
+            // Preserve the existing editor-identity/cancellation guard on diff mutations,
+            // while all native batch/composing operations remain untouched.
+            val helperName = "communityDiffGuard_${ref.name}_${params.size}_$ret"
+            val paramNames = (0 until argCount).joinToString(", ") { "p$it" }
+            val paramDesc = (listOf(pcnType) + params).joinToString("")
+            val body = if (ret == "Z") {
+                """
+                ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CAN_APPEND, "p0")}
+                move-result v0
+                if-eqz v0, :done
+                invoke-interface {$paramNames}, $pcnType->${ref.name}(${params.joinToString("")})Z
+                move-result v0
+                :done
+                return v0
+                """.trimIndent()
+            } else {
+                """
+                ${RuntimeCallEmitter.invoke(RuntimeCallId.RAMBLER_CAN_APPEND, "p0")}
+                move-result v0
+                if-eqz v0, :done
+                invoke-interface {$paramNames}, $pcnType->${ref.name}(${params.joinToString("")})V
+                :done
+                return-void
+                """.trimIndent()
+            }
+            owner.addHelperMethodIfMissing(
+                helperName,
+                listOf(pcnType) + params,
+                ret,
+                AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+                argCount + 1,
+                body,
+            )
+            replacements.add(i to "$invokeOp, ${owner.type}->$helperName($paramDesc)$ret")
+        }
+    }
+    for ((idx, smali) in replacements.asReversed()) {
+        hit.targetMethod.replaceInstruction(idx, smali)
     }
 }

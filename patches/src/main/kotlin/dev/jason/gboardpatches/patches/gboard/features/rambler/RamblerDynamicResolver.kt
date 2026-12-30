@@ -94,6 +94,7 @@ internal data class CommitPipelineTargets(
     val textRegister: Int,
     val pcnGetEditorInfoMethod: String,
     val pcnPerformActionMethod: String,
+    val endBatchMethodName: String,
 )
 
 internal data class VoiceLifecycleTargets(
@@ -412,6 +413,15 @@ internal object RamblerDynamicResolver {
                 "${spacing.extensionClass.type}->${spacing.targetMethod.name}",
         )
 
+        // The interface has several ()V methods (finish composing, begin/end batch,
+        // delete selection, etc). Their signatures alone cannot identify endBatchEdit.
+        // Resolve the tiny native delegates to InputConnectionWrapper's trace names.
+        val (beginBatchName, endBatchName) = resolveNativeBatchMethods(context, spacing.pcnType)
+        val beginRef = (insns[beginBatchIdx] as ReferenceInstruction).reference as MethodReference
+        check(beginRef.name == beginBatchName) {
+            "Commit pipeline did not resolve the actual beginBatchEdit method"
+        }
+
         val pcnClass = context.classDefByOrNull(spacing.pcnType) ?: throw PatchException(
             "Could not resolve input connection interface ${spacing.pcnType}",
         )
@@ -445,10 +455,43 @@ internal object RamblerDynamicResolver {
             textRegister = spacing.textRegister,
             pcnGetEditorInfoMethod = getEditorInfoMethod,
             pcnPerformActionMethod = resolvedPerformAction,
+            endBatchMethodName = endBatchName,
         )
     }
 
-    
+    private fun resolveNativeBatchMethods(
+        context: BytecodePatchContext,
+        connectionType: String,
+    ): Pair<String, String> {
+        val begin = mutableSetOf<String>()
+        val end = mutableSetOf<String>()
+        context.classDefForEach { cls ->
+            if (!cls.interfaces.contains(connectionType)) return@classDefForEach
+            for (method in cls.methods) {
+                if (method.parameterTypes.isNotEmpty() || method.returnType != "V") continue
+                // Do not mistake a composite operation such as hideTextViewHandles for
+                // a batch method: the actual interface implementation is a single delegate.
+                val calls = method.implementation?.instructions?.mapNotNull { instruction ->
+                    (instruction as? ReferenceInstruction)?.reference as? MethodReference
+                }?.toList() ?: continue
+                val ref = calls.singleOrNull() ?: continue
+                if (ref.returnType != "V") continue
+                val callee = context.classDefByOrNull(ref.definingClass)?.methods?.singleOrNull {
+                    it.name == ref.name && it.returnType == ref.returnType &&
+                        it.parameterTypes.map { p -> p.toString() } == ref.parameterTypes.map { p -> p.toString() }
+                } ?: continue
+                if (callee.containsString("InputConnectionWrapper.beginBatchEdit")) begin += method.name
+                if (callee.containsString("InputConnectionWrapper.endBatchEdit")) end += method.name
+            }
+        }
+        val beginName = begin.singleOrNull()
+            ?: throw PatchException("Could not uniquely resolve native beginBatchEdit on $connectionType")
+        val endName = end.singleOrNull()
+            ?: throw PatchException("Could not uniquely resolve native endBatchEdit on $connectionType")
+        check(beginName != endName) { "Native batch entry and exit must be distinct" }
+        return beginName to endName
+    }
+
     fun resolveVoiceLifecycleTargets(extensionClass: MutableClass): VoiceLifecycleTargets {
         val onVoiceStart = extensionClass.methods.firstOrNull { method ->
             method.returnType == "V" &&
