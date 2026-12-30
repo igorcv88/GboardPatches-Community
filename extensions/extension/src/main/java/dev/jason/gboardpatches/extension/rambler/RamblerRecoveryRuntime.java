@@ -200,6 +200,7 @@ public final class RamblerRecoveryRuntime {
         public final String text;
         public final String originPackage;
         public final long timestampMs;
+        volatile boolean copied;
 
         PendingRecoverySlot(long sessionGen, State state, String text, String originPackage, long timestampMs) {
             this.sessionGen = sessionGen;
@@ -729,8 +730,16 @@ public final class RamblerRecoveryRuntime {
             ticket.state = State.RECOVERED_AWAITING_USER;
             pendingSlot = slot;
         }
+        // Publish independently of IME visibility. Keep the insertion action and history intact.
+        Context context = RamblerEnhancementsSettings.context();
+        if (context == null) context = RamblerEditorSession.currentService();
+        if (context != null && ticket.originIdentity != null && ticket.originIdentity.info != null
+                && !manualOnly && !RamblerEditorSession.isSensitiveOrIncognito(ticket.originIdentity.info, context)) {
+            slot.copied = writeClipboard(context, text);
+        }
         RamblerEditorSession.log("recovery awaiting-user gen=" + ticket.sessionGen
-                + " chars=" + text.length());
+                + " chars=" + text.length() + " clipboard=" + slot.copied
+                + " elapsedMs=" + (clock.getAsLong() - ticket.createdElapsedMs));
         showBannerIfInputVisible();
     }
 
@@ -999,21 +1008,69 @@ public final class RamblerRecoveryRuntime {
         }
     }
 
-    public static boolean copyPending(Context context) {
-        PendingRecoverySlot slot = pendingSlot;
-        if (slot == null || slot.text == null || slot.text.isEmpty() || context == null) {
-            return false;
-        }
+    private static boolean writeClipboard(Context context, String text) {
         try {
+            if (context == null || text == null || text.trim().isEmpty()) return false;
             ClipboardManager cm = context.getSystemService(ClipboardManager.class);
             if (cm == null) return false;
-            cm.setPrimaryClip(ClipData.newPlainText("Rambler", slot.text));
-            clearPendingSlot("user-copy");
-            showToastSafe("Texto recuperado copiado");
+            cm.setPrimaryClip(ClipData.newPlainText("Rambler", text));
             return true;
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    public static boolean copyPending(Context context) {
+        PendingRecoverySlot slot = pendingSlot();
+        if (slot == null || !writeClipboard(context, slot.text)) return false;
+        if (pendingSlot == slot) clearPendingSlot("user-copy");
+        showToastSafe("Texto recuperado copiado");
+        return true;
+    }
+
+    // 18.8.3: fja.b's maybeStartRambler path checks ndi.c and mtq.u before
+    // mtq.m selects msa.d (RAMBLER). Never fall back to regular voice typing.
+    static void startNativeRambler(ClassLoader loader) throws ReflectiveOperationException {
+        Class<?> selector = Class.forName("ndi", false, loader);
+        Class<?> modes = Class.forName("mtq", false, loader);
+        if (!Boolean.TRUE.equals(selector.getDeclaredMethod("c").invoke(null))
+                || Boolean.TRUE.equals(modes.getDeclaredMethod("u").invoke(null))) {
+            throw new IllegalStateException("Rambler unavailable or already active");
+        }
+        modes.getDeclaredMethod("m").invoke(null);
+    }
+
+    static void resumeHere(InputMethodService ims, PendingRecoverySlot slot, Runnable start) {
+        if (ims == null || slot == null || slot.originPackage == null || slot.originPackage.isEmpty()
+                || RamblerCaptureMonitor.isActive() || manualOnly) return;
+        long id = binding.get();
+        long view = RamblerEditorSession.currentStartInputSeq();
+        InputConnection ic = ims.getCurrentInputConnection();
+        if (!insertSlot(ims, slot, false)) {
+            showToastSafe("Toque no campo e tente inserir novamente.");
+            return;
+        }
+        // Let the host apply the previous segment before Rambler reads the cursor.
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                if (ims != RamblerEditorSession.currentService() || !ims.isInputViewShown()
+                        || binding.get() != id || view != RamblerEditorSession.currentStartInputSeq()
+                        || ic == null || ic != ims.getCurrentInputConnection()
+                        || !acceptsSlot(slot, ims.getCurrentInputEditorInfo(), ims)
+                        || RamblerCaptureMonitor.isActive()) return;
+                long before = activeSessionGen;
+                start.run();
+                RamblerEditorSession.log("recovery resume requested gen=" + slot.sessionGen);
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    if (binding.get() == id && activeSessionGen == before && !RamblerCaptureMonitor.isActive()) {
+                        showToastSafe("Texto inserido. Toque no microfone para continuar.");
+                    }
+                }, 1800L);
+            } catch (Throwable failure) {
+                RamblerEditorSession.log("recovery resume unavailable " + failure.getClass().getSimpleName());
+                showToastSafe("Texto inserido. Toque no microfone para continuar.");
+            }
+        });
     }
 
     public static boolean retryPendingRecovery() {
@@ -1155,7 +1212,7 @@ public final class RamblerRecoveryRuntime {
                 TextView label = new TextView(ims);
                 label.setText(slot.state == State.RETRY_AVAILABLE
                         ? "Transcrição pendente"
-                        : "Retomar ditado?");
+                        : slot.copied ? "Copiado" : "Ditado");
                 label.setTextColor(Color.WHITE);
                 label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
                 label.setSingleLine(true);
@@ -1168,11 +1225,23 @@ public final class RamblerRecoveryRuntime {
                     bar.addView(makeActionChip(ims, "Tentar novamente", 0xFF8AB4F8, v -> { if (pendingSlot == slot) retryPendingRecovery(); }));
                     bar.addView(makeActionChip(ims, "Descartar", 0xFFBDC1C6, v -> { if (pendingSlot == slot) discardPending(); }));
                 } else {
-                    bar.addView(makeActionChip(ims, "Inserir aqui", 0xFF8AB4F8, v -> {
+                    if (!manualOnly && slot.originPackage != null && !slot.originPackage.isEmpty()) {
+                        bar.addView(makeActionChip(ims, "Retomar", 0xFF8AB4F8, v -> {
+                            if (viewSeq != RamblerEditorSession.currentStartInputSeq() || pendingSlot != slot) return;
+                            resumeHere(ims, slot, () -> {
+                                try {
+                                    startNativeRambler(ims.getClassLoader());
+                                } catch (ReflectiveOperationException e) {
+                                    throw new IllegalStateException(e);
+                                }
+                            });
+                        }));
+                    }
+                    bar.addView(makeActionChip(ims, "Inserir", 0xFF8AB4F8, v -> {
                         if (viewSeq != RamblerEditorSession.currentStartInputSeq() || pendingSlot != slot) return;
                         if (!insertSlot(ims, slot, false)) showToastSafe("Toque no campo e tente inserir novamente.");
                     }));
-                    bar.addView(makeActionChip(ims, "Copiar", 0xFFE8EAED, v -> { if (pendingSlot == slot) copyPending(ims); }));
+                    if (!slot.copied) bar.addView(makeActionChip(ims, "Copiar", 0xFFE8EAED, v -> { if (pendingSlot == slot) copyPending(ims); }));
                     bar.addView(makeActionChip(ims, "Descartar", 0xFFBDC1C6, v -> { if (pendingSlot == slot) discardPending(); }));
                 }
 
@@ -1184,6 +1253,8 @@ public final class RamblerRecoveryRuntime {
                 lp.setMargins(margin, margin, margin, 0);
                 root.addView(bar, lp);
                 activeBannerView = new WeakReference<>(bar);
+                RamblerEditorSession.log("recovery banner gen=" + slot.sessionGen
+                        + " sinceResultMs=" + (System.currentTimeMillis() - slot.timestampMs));
             } catch (Throwable ignored) {
             }
         });

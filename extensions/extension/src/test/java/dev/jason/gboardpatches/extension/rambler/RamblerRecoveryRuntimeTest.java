@@ -436,4 +436,31 @@ public final class RamblerRecoveryRuntimeTest {
         assertTrue(RamblerRecoveryRuntime.insertPendingHere());
         assertEquals(1, ime.commits);
     }
+
+    @Test public void clipboardReadyBeforeShowingKeyboardAndResumeAppendsOnce() {
+        ReturningIme ime = recoverHidden();
+        android.content.ClipboardManager clipboard = ime.getSystemService(android.content.ClipboardManager.class);
+        assertEquals("texto", clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+        RamblerRecoveryRuntime.PendingRecoverySlot slot = RamblerRecoveryRuntime.pendingSlot();
+        assertTrue(slot.copied);
+        RamblerTextPipeline.onVoiceStop();
+        AtomicInteger starts = new AtomicInteger();
+        RamblerRecoveryRuntime.resumeHere(ime, slot, starts::incrementAndGet);
+        assertEquals(1, ime.commits);
+        assertEquals(0, starts.get());
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(1, starts.get());
+        assertNull(RamblerRecoveryRuntime.pendingSlot());
+    }
+
+    @Test public void changingFieldAfterResumeTapPreventsMicStart() {
+        ReturningIme ime = recoverHidden();
+        RamblerTextPipeline.onVoiceStop();
+        AtomicInteger starts = new AtomicInteger();
+        RamblerRecoveryRuntime.resumeHere(ime, RamblerRecoveryRuntime.pendingSlot(), starts::incrementAndGet);
+        RamblerRecoveryRuntime.onBindingChanged();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(1, ime.commits);
+        assertEquals(0, starts.get());
+    }
 }
