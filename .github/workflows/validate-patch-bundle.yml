@@ -20,6 +20,12 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - name: Cache Robolectric Android runtimes
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('extensions/extension/build.gradle.kts') }}
+          restore-keys: robolectric-${{ runner.os }}-
       - name: Use hosted Android SDK
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
