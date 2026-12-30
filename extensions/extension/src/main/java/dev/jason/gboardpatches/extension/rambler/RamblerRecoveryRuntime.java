@@ -1031,19 +1031,12 @@ public final class RamblerRecoveryRuntime {
         return true;
     }
 
-    // 18.8.3: fja.b's maybeStartRambler path checks ndi.c and mtq.u before
-    // mtq.m selects msa.d (RAMBLER). Never fall back to regular voice typing.
-    static void startNativeRambler(ClassLoader loader) throws ReflectiveOperationException {
-        Class<?> selector = Class.forName("ndi", false, loader);
-        Class<?> modes = Class.forName("mtq", false, loader);
-        if (!Boolean.TRUE.equals(selector.getDeclaredMethod("c").invoke(null))
-                || Boolean.TRUE.equals(modes.getDeclaredMethod("u").invoke(null))) {
-            throw new IllegalStateException("Rambler unavailable or already active");
-        }
-        modes.getDeclaredMethod("m").invoke(null);
+    /** Starts the microphone; {@code stillWanted} turns false once the user has moved on. */
+    interface MicStarter {
+        void start(java.util.function.BooleanSupplier stillWanted) throws ReflectiveOperationException;
     }
 
-    static void resumeHere(InputMethodService ims, PendingRecoverySlot slot, Runnable start) {
+    static void resumeHere(InputMethodService ims, PendingRecoverySlot slot, MicStarter mic) {
         if (ims == null || slot == null || slot.originPackage == null || slot.originPackage.isEmpty()
                 || RamblerCaptureMonitor.isActive() || manualOnly) return;
         long id = binding.get();
@@ -1062,13 +1055,16 @@ public final class RamblerRecoveryRuntime {
                         || !acceptsSlot(slot, ims.getCurrentInputEditorInfo(), ims)
                         || RamblerCaptureMonitor.isActive()) return;
                 long before = activeSessionGen;
-                start.run();
+                // Opening the toolbar can restart the input view, so only the app and field type count here.
+                mic.start(() -> ims == RamblerEditorSession.currentService() && binding.get() == id
+                        && activeSessionGen == before && !RamblerCaptureMonitor.isActive()
+                        && acceptsSlot(slot, ims.getCurrentInputEditorInfo(), ims));
                 RamblerEditorSession.log("recovery resume requested gen=" + slot.sessionGen);
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     if (binding.get() == id && activeSessionGen == before && !RamblerCaptureMonitor.isActive()) {
                         showToastSafe("Texto inserido. Toque no microfone para continuar.");
                     }
-                }, 1800L);
+                }, RamblerNativeMic.GIVE_UP_MS + 1000L);
             } catch (Throwable failure) {
                 RamblerEditorSession.log("recovery resume unavailable " + failure.getClass().getSimpleName());
                 showToastSafe("Texto inserido. Toque no microfone para continuar.");
@@ -1276,13 +1272,8 @@ public final class RamblerRecoveryRuntime {
         } else if (canResume) {
             button.setOnClickListener(v -> {
                 if (viewSeq != RamblerEditorSession.currentStartInputSeq() || pendingSlot != slot) return;
-                resumeHere(ims, slot, () -> {
-                    try {
-                        startNativeRambler(ims.getClassLoader());
-                    } catch (ReflectiveOperationException e) {
-                        throw new IllegalStateException(e);
-                    }
-                });
+                resumeHere(ims, slot,
+                        stillWanted -> RamblerNativeMic.start(ims.getClassLoader(), stillWanted));
             });
             button.setOnLongClickListener(v -> {
                 insert.onClick(v);

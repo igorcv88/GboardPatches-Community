@@ -46,6 +46,7 @@ public final class RamblerOverlayRuntime {
      */
     public static Point place(View toolbar, CursorAnchorInfo info, Rect cursor, Rect display) {
         if (toolbar == null) return null;
+        RamblerNativeMic.onToolbarPlaced(toolbar);
         try {
             style(toolbar);
         } catch (Throwable failure) {

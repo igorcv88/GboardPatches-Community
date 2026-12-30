@@ -41,7 +41,44 @@ internal val gboardClipboardLoaderPatch = bytecodePatch(
         // can load just the requested previews instead.
         findMutableMethodOrThrow("Lfdy;", "b", "V", listOf("Ljava/lang/Object;"))
             .applyClipboardLazyThumbnailLoop()
+        // Every row with a gallery image costs one MediaStore query here; the runtime
+        // resolves all of them at once and leaves anything it does not know to stock.
+        findMutableMethodOrThrow(
+            CLIPBOARD_IMAGE_FILES_CLASS, "g", "Ljava/lang/String;",
+            listOf("Landroid/content/Context;", "Ljava/lang/String;"),
+        ).applyClipboardImageMimeCache()
     }
+}
+
+private const val CLIPBOARD_IMAGE_FILES_CLASS = "Lfsr;"
+
+internal fun MutableMethod.applyClipboardImageMimeCache() {
+    requireExactClipboardTarget(
+        CLIPBOARD_IMAGE_FILES_CLASS, "g", "Ljava/lang/String;",
+        listOf("Landroid/content/Context;", "Ljava/lang/String;"),
+    )
+    val code = checkNotNull(implementation)
+    val insns = code.instructions
+    // Reviewed shape: three locals, the URI parsed first, one MediaStore path lookup.
+    check(code.registerCount == 5 &&
+        insns[0].isInvoke("INVOKE_STATIC",
+            "Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;", 4) &&
+        insns[1].isRegisterOperation("MOVE_RESULT_OBJECT", 0) &&
+        insns.count { it.isMethodReference(
+            "Lfsr;->f(Landroid/content/Context;Landroid/net/Uri;)Ljava/lang/String;") } == 1) {
+        "Unexpected clipboard image type lookup"
+    }
+    addInstructions(0, """
+        ${RuntimeCallEmitter.invoke(RuntimeCallId.CLIPBOARD_IMAGE_MIME_CACHED, "p0, p1")}
+
+        move-result-object v0
+
+        if-eqz v0, :jasondev_stock_mime
+
+        return-object v0
+
+        :jasondev_stock_mime
+    """.trimIndent())
 }
 
 internal fun MutableMethod.applyClipboardLoaderDelegate() {

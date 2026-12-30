@@ -57,6 +57,8 @@ final class GboardClipboardRuntimeSupport {
     static final String SORT_TIMESTAMP_DESC = "timestamp DESC";
     static final long COUNTDOWN_UPDATE_INTERVAL_MS = 1_000L;
 
+    private static volatile Method epochMilliMethod;
+
     private volatile Context applicationContext;
     private volatile Field clipboardKeyboardContextField;
 
@@ -388,8 +390,12 @@ final class GboardClipboardRuntimeSupport {
         if (value == null) {
             throw new ReflectiveOperationException("clipboard timestamp is null");
         }
-        Method method = value.getClass().getDeclaredMethod("toEpochMilli");
-        method.setAccessible(true);
+        Method method = epochMilliMethod;
+        if (method == null || method.getDeclaringClass() != value.getClass()) {
+            method = value.getClass().getDeclaredMethod("toEpochMilli");
+            method.setAccessible(true);
+            epochMilliMethod = method;
+        }
         Object result = method.invoke(value);
         if (result instanceof Number) {
             return ((Number) result).longValue();

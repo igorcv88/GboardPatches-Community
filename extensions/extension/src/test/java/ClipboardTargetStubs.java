@@ -142,6 +142,7 @@ class fqz {
 
 class fsg {
     static final List<Object> items = new ArrayList<>();
+    static int queries;
     static final List<String> events = fsl.events;
     static final Uri URI = Uri.parse("content://clipboard1803/items");
 
@@ -149,6 +150,7 @@ class fsg {
 
     public static List<Object> j(Context context, String selection, String[] selectionArgs,
             String sortOrder) {
+        queries++;
         long timestamp = selectionArgs == null || selectionArgs.length == 0
                 ? Long.MIN_VALUE : Long.parseLong(selectionArgs[0]);
         List<Object> result = new ArrayList<>();
@@ -172,6 +174,14 @@ class fsg {
             context.getContentResolver().delete(URI, "_id = ?",
                     new String[] { Long.toString(id.longValue()) });
         }
+    }
+}
+
+/** Lsld.e(File): the type of a file name, or empty. */
+class sld {
+    public static String e(java.io.File file) {
+        String name = file.getName();
+        return name.endsWith(".png") ? "image/png" : name.endsWith(".jpg") ? "image/jpeg" : "";
     }
 }
 
