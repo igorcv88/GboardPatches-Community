@@ -1,17 +1,15 @@
 package dev.jason.gboardpatches.extension.keyboardstyle;
 
 /**
- * Alternative keyboard looks. Exactly one is active at a time; each style's runtime acts only
- * while it is the selected one, so two styles never draw the same surface. Effects that are not
- * styles (touch effects, icon packs) are independent and are not listed here.
+ * Keyboard base theme mode. {@link #NATIVE} preserves Gboard's stock or imported ZIP themes;
+ * {@link #THEME_BUILDER} activates the user's custom Theme Builder surface.
+ *
+ * <p>Surface effects (Frosted Glass, Glass Press Effect, Keyboard Icon Packs, Toolbar Round Chips)
+ * are orthogonal and independent of the base theme.</p>
  */
 public enum KeyboardStyle {
     NATIVE("native", "Gboard Nativo"),
-    FROSTED_GLASS("frosted", "Frosted Glass"),
-    MATERIAL3_EXPRESSIVE("material3_expressive", "Material 3 Expressive (Look)"),
-    EXPRESSIVE_KEYBOARD("expressive_keyboard", "Expressive Keyboard"),
-    THEME_BUILDER("theme_builder", "Theme Builder"),
-    IOS_STYLE("ios_style", "Estilo iOS");
+    THEME_BUILDER("theme_builder", "Theme Builder");
 
     public final String id;
     public final String title;

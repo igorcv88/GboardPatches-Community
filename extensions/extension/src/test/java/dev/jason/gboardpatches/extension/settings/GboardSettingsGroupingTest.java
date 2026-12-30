@@ -112,7 +112,6 @@ public final class GboardSettingsGroupingTest {
                 "new GboardOcrSettingsFeature(context)",
                 "new GboardFloatingWebSearchSettingsFeature(context)");
         assertInOrder(layoutGroupSource.substring(layoutGroupSource.indexOf("Arrays.asList(")),
-                "KeyboardStyleSettingsFeature(context)",
                 "new GboardFrostedGlassSettingsFeature(context)",
                 "new GboardCustomThemeSettingsFeature(context)",
                 "new GboardRoundedKeyboardSettingsFeature(context)",

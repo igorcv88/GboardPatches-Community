@@ -27,43 +27,52 @@ public final class KeyboardStyleSettingsTest {
         context = RuntimeEnvironment.getApplication();
         prefs = GboardPatchesSettings.preferences(context);
         prefs.edit().clear().commit();
+        StyleDeprecationMigrator.resetForTesting();
     }
 
     @Test
-    public void migrationKeepsTheLookOfExistingUsers() {
-        // Never chose a style: the legacy Frosted switch decides, nothing is written.
+    public void frostedGlassIsIndependentOfKeyboardStyleSelection() {
         assertNull(KeyboardStyleSettings.explicit(prefs));
         assertEquals(KeyboardStyle.NATIVE, KeyboardStyleSettings.effective(prefs, false));
-        prefs.edit().putBoolean(GboardFrostedGlassSettings.PREF_KEY_ENABLED, true).commit();
-        assertTrue(GboardFrostedGlassSettings.readEnabled(prefs));
-        assertEquals(KeyboardStyle.FROSTED_GLASS, KeyboardStyleSettings.effective(prefs, true));
-        assertFalse(prefs.contains(KeyboardStyleSettings.PREF_KEY));
-    }
 
-    @Test
-    public void anotherSelectedStyleSilencesFrostedWithoutLosingItsSetting() {
-        prefs.edit().putBoolean(GboardFrostedGlassSettings.PREF_KEY_ENABLED, true).commit();
-        KeyboardStyleSettings.write(prefs.edit(), KeyboardStyle.NATIVE);
-        assertFalse(GboardFrostedGlassSettings.readEnabled(prefs));
-        assertTrue(prefs.getBoolean(GboardFrostedGlassSettings.PREF_KEY_ENABLED, false));
-    }
-
-    @Test
-    public void frostedSwitchSelectsAndReleasesTheStyle() {
         assertTrue(GboardFrostedGlassSettings.writeEnabled(context, true));
-        assertEquals(KeyboardStyle.FROSTED_GLASS, KeyboardStyleSettings.explicit(prefs));
+        assertTrue(GboardFrostedGlassSettings.readEnabled(prefs));
+        assertEquals(KeyboardStyle.NATIVE, KeyboardStyleSettings.effective(prefs, true));
+
+        KeyboardStyleSettings.write(prefs.edit(), KeyboardStyle.THEME_BUILDER);
         assertTrue(GboardFrostedGlassSettings.readEnabled(prefs));
 
         assertTrue(GboardFrostedGlassSettings.writeEnabled(context, false));
-        assertEquals(KeyboardStyle.NATIVE, KeyboardStyleSettings.explicit(prefs));
         assertFalse(GboardFrostedGlassSettings.readEnabled(prefs));
+        assertEquals(KeyboardStyle.THEME_BUILDER, KeyboardStyleSettings.explicit(prefs));
     }
 
     @Test
-    public void turningFrostedOffDoesNotTouchAnotherSelectedStyle() {
-        KeyboardStyleSettings.write(prefs.edit(), KeyboardStyle.NATIVE);
-        assertTrue(GboardFrostedGlassSettings.writeEnabled(context, false));
+    public void migratesDiscontinuedStylesToNativeWithoutTouchingUserTheme() {
+        prefs.edit()
+                .putString(KeyboardStyleSettings.PREF_KEY, "expressive_keyboard")
+                .putBoolean(StyleDeprecationMigrator.LEGACY_PREF_EXPRESSIVE_KEYBOARD, true)
+                .putString("additional_keyboard_theme", "custom_rboard.zip")
+                .commit();
+
+        StyleDeprecationMigrator.migrateIfNeeded(prefs);
+
         assertEquals(KeyboardStyle.NATIVE, KeyboardStyleSettings.explicit(prefs));
+        assertFalse(prefs.getBoolean(StyleDeprecationMigrator.LEGACY_PREF_EXPRESSIVE_KEYBOARD, true));
+        assertEquals("custom_rboard.zip", prefs.getString("additional_keyboard_theme", null));
+        assertTrue(prefs.getBoolean(StyleDeprecationMigrator.PREF_MIGRATION_DONE, false));
+    }
+
+    @Test
+    public void migratesLegacyFrostedStyleSelectionIntoIndependentToggle() {
+        prefs.edit()
+                .putString(KeyboardStyleSettings.PREF_KEY, "frosted")
+                .commit();
+
+        StyleDeprecationMigrator.migrateIfNeeded(prefs);
+
+        assertEquals(KeyboardStyle.NATIVE, KeyboardStyleSettings.explicit(prefs));
+        assertTrue(GboardFrostedGlassSettings.readEnabled(prefs));
     }
 
     @Test

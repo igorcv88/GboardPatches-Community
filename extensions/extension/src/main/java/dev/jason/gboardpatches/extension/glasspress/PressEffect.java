@@ -75,11 +75,6 @@ public final class PressEffect {
             return;
         }
         try {
-            dev.jason.gboardpatches.extension.expressive.ExpressiveKeyboardRuntime
-                    .onInputViewTouch(inputView, event);
-        } catch (Throwable ignored) {
-        }
-        try {
             if (!isEnabled(inputView.getContext())) {
                 State stale = STATES.remove(inputView);
                 if (stale != null) {

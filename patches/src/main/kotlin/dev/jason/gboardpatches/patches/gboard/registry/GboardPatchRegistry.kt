@@ -7,9 +7,6 @@ import dev.jason.gboardpatches.patches.gboard.features.hidelongpressaccents.gboa
 import dev.jason.gboardpatches.patches.gboard.features.atmention.gboardAtMentionSuggestionStripPatch
 import dev.jason.gboardpatches.patches.gboard.features.cleanlinks.gboardCleanLinksPastePatch
 import dev.jason.gboardpatches.patches.gboard.features.amoledsettings.gboardAmoledSettingsPatch
-import dev.jason.gboardpatches.patches.gboard.features.expressivelook.gboardExpressiveLookPatch
-import dev.jason.gboardpatches.patches.gboard.features.expressivekeyboard.gboardExpressiveKeyboardFeatureMarkerPatch
-import dev.jason.gboardpatches.patches.gboard.features.expressivekeyboard.gboardExpressiveKeyboardSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.glasspress.gboardGlassPressEffectPatch
 import dev.jason.gboardpatches.patches.gboard.features.themebuilder.gboardThemeBuilderManifestPatch
 import dev.jason.gboardpatches.patches.gboard.features.themebuilder.gboardThemeBuilderSoftKeyPatch
@@ -19,7 +16,6 @@ import dev.jason.gboardpatches.patches.gboard.features.customholdpopups.gboardCu
 import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardToolbarRoundChipsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardSmoothSuggestionsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardToolbarRoundChipsSoftKeyPatch
-import dev.jason.gboardpatches.patches.gboard.features.iosstyle.gboardIosStylePressPatch
 import dev.jason.gboardpatches.patches.gboard.features.keyboardstyle.gboardKeyboardStyleThemePatch
 import dev.jason.gboardpatches.patches.gboard.features.backspacehaptics.gboardBackspaceRepeatHapticsPatch
 import dev.jason.gboardpatches.patches.gboard.features.learntypedwords.gboardLearnTypedWordsPatch
@@ -247,9 +243,6 @@ val gboardEditingAccessPointsPatch = gboardPublicResourcePatch(
         gboardLearnTypedWordsPatch,
         gboardAmoledSettingsPatch,
         gboardKeyboardStyleThemePatch,
-        gboardExpressiveLookPatch,
-        gboardExpressiveKeyboardFeatureMarkerPatch,
-        gboardExpressiveKeyboardSoftKeyPatch,
         gboardGlassPressEffectPatch,
         gboardThemeBuilderManifestPatch,
         gboardThemeBuilderSoftKeyPatch,
@@ -259,7 +252,6 @@ val gboardEditingAccessPointsPatch = gboardPublicResourcePatch(
         gboardToolbarRoundChipsFeatureMarkerPatch,
         gboardSmoothSuggestionsFeatureMarkerPatch,
         gboardToolbarRoundChipsSoftKeyPatch,
-        gboardIosStylePressPatch,
         gboardBackspaceRepeatHapticsPatch,
         gboardAccessPointContributions1803Patch,
     )

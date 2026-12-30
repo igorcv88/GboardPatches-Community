@@ -3,8 +3,7 @@ package dev.jason.gboardpatches.extension.frostedglass;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import dev.jason.gboardpatches.extension.keyboardstyle.KeyboardStyle;
-import dev.jason.gboardpatches.extension.keyboardstyle.KeyboardStyleSettings;
+import dev.jason.gboardpatches.extension.keyboardstyle.StyleDeprecationMigrator;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
 
 /** Settings owned by the module; the theme ZIP remains the source of palette and alpha. */
@@ -34,10 +33,10 @@ public final class GboardFrostedGlassSettings {
     private GboardFrostedGlassSettings() {
     }
 
-    /** Frosted Glass acts when its switch is on and no other keyboard style was selected. */
+    /** Frosted Glass is an independent surface effect compatible with any native/imported theme. */
     public static boolean readEnabled(SharedPreferences preferences) {
-        return readLegacyEnabled(preferences) && KeyboardStyleSettings.allows(
-                preferences, KeyboardStyle.FROSTED_GLASS);
+        StyleDeprecationMigrator.migrateIfNeeded(preferences);
+        return readLegacyEnabled(preferences);
     }
 
     /** The module's own switch, regardless of the selected style. */
@@ -172,16 +171,8 @@ public final class GboardFrostedGlassSettings {
         if (context == null) {
             return false;
         }
-        // Turning Frosted Glass on selects it as the keyboard style (replacing any other style);
-        // turning it off only releases the style when Frosted Glass was the selected one.
-        SharedPreferences.Editor editor = editor(context).putBoolean(PREF_KEY_ENABLED, enabled);
-        SharedPreferences current = GboardPatchesSettings.preferences(context);
-        if (enabled) {
-            editor.putString(KeyboardStyleSettings.PREF_KEY, KeyboardStyle.FROSTED_GLASS.id);
-        } else if (KeyboardStyleSettings.explicit(current) == KeyboardStyle.FROSTED_GLASS) {
-            editor.putString(KeyboardStyleSettings.PREF_KEY, KeyboardStyle.NATIVE.id);
-        }
-        return editor.commit();
+        // Frosted Glass is an independent surface effect compatible with any active theme.
+        return editor(context).putBoolean(PREF_KEY_ENABLED, enabled).commit();
     }
 
     public static boolean writeBlurStrength(Context context, int strength) {

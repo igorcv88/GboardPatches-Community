@@ -41,7 +41,7 @@ public class ThemeBuilderStyleTest {
         assertTrue(KeyboardThemeRuntime.isActive(context));
         assertEquals(KeyboardStyle.THEME_BUILDER, KeyboardStyleSettings.explicit(mainPrefs));
 
-        KeyboardStyleSettings.write(mainPrefs.edit(), KeyboardStyle.FROSTED_GLASS);
+        KeyboardStyleSettings.write(mainPrefs.edit(), KeyboardStyle.NATIVE);
         assertFalse(KeyboardThemeRuntime.isActive(context));
 
         KeyboardThemeRuntime.setEnabled(context, false);

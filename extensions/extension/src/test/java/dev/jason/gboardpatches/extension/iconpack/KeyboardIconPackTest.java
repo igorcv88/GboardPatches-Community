@@ -39,7 +39,7 @@ public class KeyboardIconPackTest {
         KeyboardStyleSettings.write(prefs.edit(), KeyboardStyle.NATIVE);
         assertTrue(KeyboardIconPackRuntime.isEnabled(context));
 
-        KeyboardStyleSettings.write(prefs.edit(), KeyboardStyle.FROSTED_GLASS);
+        KeyboardStyleSettings.write(prefs.edit(), KeyboardStyle.THEME_BUILDER);
         assertTrue(KeyboardIconPackRuntime.isEnabled(context));
 
         KeyboardIconPackRuntime.setEnabled(context, false);

@@ -38,13 +38,11 @@ public final class KeyboardStyleSettings {
         return selected == null || selected == style;
     }
 
-    /** The style in effect, given what the legacy Frosted Glass switch says. */
+    /** The style in effect; Frosted Glass is now an independent surface effect. */
     public static KeyboardStyle effective(SharedPreferences preferences, boolean legacyFrostedEnabled) {
+        StyleDeprecationMigrator.migrateIfNeeded(preferences);
         KeyboardStyle selected = explicit(preferences);
-        if (selected != null) {
-            return selected;
-        }
-        return legacyFrostedEnabled ? KeyboardStyle.FROSTED_GLASS : KeyboardStyle.NATIVE;
+        return selected != null ? selected : KeyboardStyle.NATIVE;
     }
 
     public static boolean write(SharedPreferences.Editor editor, KeyboardStyle style) {

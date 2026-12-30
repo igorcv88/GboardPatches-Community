@@ -108,13 +108,6 @@ internal enum class GboardSoftKeyFamilyFeature(
             RuntimeCallId.ZHUYIN_BOTTOM_ROW_WEIGHT_RUNTIME_AFTER_SOFT_KEY_BOUND,
         ),
     ),
-    EXPRESSIVE_KEYBOARD(
-        beforeOrder = null,
-        afterOrder = 550,
-        afterRuntimeCalls = listOf(
-            RuntimeCallId.EXPRESSIVE_KEYBOARD_RUNTIME_AFTER_SOFT_KEY_BOUND,
-        ),
-    ),
     THEME_BUILDER(
         beforeOrder = null,
         afterOrder = 600,
@@ -127,13 +120,6 @@ internal enum class GboardSoftKeyFamilyFeature(
         afterOrder = 650,
         afterRuntimeCalls = listOf(
             RuntimeCallId.ICON_PACK_AFTER_SOFT_KEY_BOUND,
-        ),
-    ),
-    IOS_STYLE(
-        beforeOrder = null,
-        afterOrder = 700,
-        afterRuntimeCalls = listOf(
-            RuntimeCallId.IOS_STYLE_AFTER_SOFT_KEY_BOUND,
         ),
     ),
     TOOLBAR_ROUND_CHIPS(
@@ -400,20 +386,16 @@ internal fun GboardSoftKeyFamilyFeature.beforeDelegate(): String = when (this) {
         move-result-object p1
     """.trimIndent().replace("->\n            ", "->")
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,
-    GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
     GboardSoftKeyFamilyFeature.THEME_BUILDER,
     GboardSoftKeyFamilyFeature.ICON_PACK,
-    GboardSoftKeyFamilyFeature.IOS_STYLE,
     GboardSoftKeyFamilyFeature.TOOLBAR_ROUND_CHIPS,
     -> error("$this has no before-stock contribution")
 }
 
 internal fun GboardSoftKeyFamilyFeature.afterDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.SPACEBAR_LOGO,
-    GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
     GboardSoftKeyFamilyFeature.THEME_BUILDER,
     GboardSoftKeyFamilyFeature.ICON_PACK,
-    GboardSoftKeyFamilyFeature.IOS_STYLE,
     -> emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0, p1")
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,

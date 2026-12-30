@@ -11,11 +11,10 @@ import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
  * Coordinates C0 keyboard styles with Gboard's native/imported themes without mutating the user's
  * {@code additional_keyboard_theme} or {@code enable_key_border} preferences.
  *
- * <p>{@link KeyboardStyle#NATIVE} and {@link KeyboardStyle#FROSTED_GLASS} preserve the user's
- * chosen native or imported ZIP theme verbatim. Full-surface styles
- * ({@link KeyboardStyle#EXPRESSIVE_KEYBOARD}, {@link KeyboardStyle#MATERIAL3_EXPRESSIVE},
- * {@link KeyboardStyle#IOS_STYLE}, and {@link KeyboardStyle#THEME_BUILDER}) neutralize the native
- * theme at runtime so stock Material 3 keytops provide a clean base.</p>
+ * <p>{@link KeyboardStyle#NATIVE} preserves the user's chosen native or imported ZIP theme
+ * verbatim (including when Frosted Glass is enabled as an independent surface effect).
+ * {@link KeyboardStyle#THEME_BUILDER} neutralizes the native theme at runtime so stock Material 3
+ * keytops provide a clean base for Theme Builder.</p>
  */
 public final class KeyboardStyleThemeCoordinator {
     /** Gboard 18.8.3 string resource ID for {@code enable_key_border}. */
@@ -38,19 +37,13 @@ public final class KeyboardStyleThemeCoordinator {
         if (prefs == null) {
             return false;
         }
-        KeyboardStyle active = KeyboardStyleSettings.effective(
-                prefs, GboardFrostedGlassSettings.readEnabled(prefs));
+        StyleDeprecationMigrator.migrateIfNeeded(prefs);
+        KeyboardStyle active = KeyboardStyleSettings.effective(prefs, false);
         return shouldNeutralize(active);
     }
 
     public static boolean shouldNeutralize(KeyboardStyle style) {
-        if (style == null) {
-            return false;
-        }
-        return style == KeyboardStyle.EXPRESSIVE_KEYBOARD
-                || style == KeyboardStyle.MATERIAL3_EXPRESSIVE
-                || style == KeyboardStyle.IOS_STYLE
-                || style == KeyboardStyle.THEME_BUILDER;
+        return style == KeyboardStyle.THEME_BUILDER;
     }
 
     /**
