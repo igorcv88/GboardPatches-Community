@@ -400,6 +400,12 @@ val generateSettingsText = tasks.register("generateSettingsText") {
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("user.language", "en")
     systemProperty("user.country", "US")
+    // Robolectric downloads its Android runtimes itself; use the mirror from settings.gradle.kts.
+    systemProperty("robolectric.dependency.repo.id", "maven-central-mirror")
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2",
+    )
 }
 
 val generateLanFtpMessageResource = tasks.register("generateLanFtpMessageResource") {

@@ -3,6 +3,9 @@ rootProject.name = "gboard-patches"
 dependencyResolutionManagement {
     repositories {
         google()
+        // Google's mirror of Maven Central comes first: Central answers CI with 429 at times,
+        // and Gradle fails on that instead of trying the next repository.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         mavenCentral()
     }
 }

@@ -2,11 +2,9 @@ package dev.jason.gboardpatches.extension.lanftp.runtime;
 
 import java.util.LinkedHashMap;
 import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
 import org.apache.ftpserver.ftpletcontainer.impl.DefaultFtpletContainer;
 import org.apache.ftpserver.impl.DefaultFtpServerContext;
-import org.apache.mina.filter.executor.OrderedThreadPoolExecutor;
 
 /** Apache FTP context with an owned, bounded control-event executor. */
 final class LanFtpBoundedServerContext extends DefaultFtpServerContext {
@@ -26,11 +24,9 @@ final class LanFtpBoundedServerContext extends DefaultFtpServerContext {
                 new LinkedHashMap<>(source.getFtpletContainer().getFtplets())));
         setMessageResource(source.getMessageResource());
         setFtpStatistics(source.getFtpStatistics());
-        executor = new OrderedThreadPoolExecutor(
-                0,
-                Math.max(1, maxThreads),
+        executor = new LanFtpSessionExecutor(
+                maxThreads,
                 30L,
-                TimeUnit.SECONDS,
                 new LanFtpControlQueueLimiter(
                         maxPendingEvents, maxControlConnections));
     }
