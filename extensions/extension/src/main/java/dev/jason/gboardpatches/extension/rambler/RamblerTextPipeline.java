@@ -508,12 +508,22 @@ public final class RamblerTextPipeline {
     }
 
     /**
-     * Hook wrapping {@code endBatchEdit()} for the {@code :cond_37} ({@code commitTextWithDiff})
-     * branch of {@code Lfiu;->G}. No-op when direct-append already consumed {@code pending}.
+     * Called only after the shared, native outer endBatchEdit() has returned normally.
+     * Never called from beginBatchEdit, nested batches, or exceptional cleanup.
+     * No-op when direct-append already consumed pending.
      */
     public static void afterDiffCommit(Object connection) {
-        if (pending == null) return;
-        afterAppend(connection, rejectReason(connection) == null);
+        try {
+            if (pending == null) return;
+            RamblerEditorSession.log("diff outer batch ended gen=" + generation);
+            afterAppend(connection, rejectReason(connection) == null);
+        } catch (Throwable failure) {
+            // Optional reporting must not make a completed native endBatchEdit look
+            // exceptional to the enclosing edit transaction.
+            pending = null;
+            RamblerEditorSession.log("diff completion reporting failed: "
+                    + failure.getClass().getSimpleName());
+        }
     }
 
     /** Explicit, once per dictation: a valid transcript never disappears silently. */
