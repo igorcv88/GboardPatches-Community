@@ -484,7 +484,7 @@ public final class RamblerRecoveryRuntimeTest {
         assertTrue(slot.copied);
         RamblerTextPipeline.onVoiceStop();
         AtomicInteger starts = new AtomicInteger();
-        RamblerRecoveryRuntime.resumeHere(ime, slot, starts::incrementAndGet);
+        RamblerRecoveryRuntime.resumeHere(ime, slot, stillWanted -> starts.incrementAndGet());
         assertEquals(1, ime.commits);
         assertEquals(0, starts.get());
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
@@ -496,7 +496,7 @@ public final class RamblerRecoveryRuntimeTest {
         ReturningIme ime = recoverHidden();
         RamblerTextPipeline.onVoiceStop();
         AtomicInteger starts = new AtomicInteger();
-        RamblerRecoveryRuntime.resumeHere(ime, RamblerRecoveryRuntime.pendingSlot(), starts::incrementAndGet);
+        RamblerRecoveryRuntime.resumeHere(ime, RamblerRecoveryRuntime.pendingSlot(), stillWanted -> starts.incrementAndGet());
         RamblerRecoveryRuntime.onBindingChanged();
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         assertEquals(1, ime.commits);
